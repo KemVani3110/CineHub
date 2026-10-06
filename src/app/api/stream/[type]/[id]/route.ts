@@ -1,29 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/firebase-admin";
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
-
-const STREAMING_SERVICES = {
-  movies111: {
-    movie: (id: string) => `https://111movies.net/movie/${id}`,
-    tv: (id: string, season: string, episode: string) => 
-      `https://111movies.net/tv/${id}/${season}/${episode}`,
-  },
-  videasy: {
-    movie: (id: string) => `https://player.videasy.net/movie/${id}`,
-    tv: (id: string, season: string, episode: string) =>
-      `https://player.videasy.net/tv/${id}/${season}/${episode}`,
-  },
-  multiembed: {
-    movie: (id: string) => `https://multiembed.mov/?video_id=${id}&tmdb=1`,
-    tv: (id: string, season: string, episode: string) =>
-      `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${season}&e=${episode}`,
-  },
-  embed2: {
-    movie: (id: string) => `https://www.2embed.cc/embed/${id}`,
-    tv: (id: string, season: string, episode: string) =>
-      `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${episode}`,
-  },
-};
+import { getStreamingSources } from "@/lib/stream-providers";
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -134,87 +112,17 @@ export async function GET(
       type === "movie"
         ? mediaData.imdb_id
         : mediaData.external_ids?.imdb_id;
-    const fallbackProviderId = imdbId || id;
 
-    // Generate streaming URLs from multiple services.
-    // Prefer providers that explicitly resolve TMDB IDs to reduce wrong-title matches.
-    const streamingSources = [];
-
-    // Add VidEasy source first because its embed API is TMDB-based.
-    if (type === 'movie') {
-      streamingSources.push({
-        name: 'VidEasy',
-        url: STREAMING_SERVICES.videasy.movie(id),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    } else {
-      streamingSources.push({
-        name: 'VidEasy',
-        url: STREAMING_SERVICES.videasy.tv(id, season, episode),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    }
-
-    // Add MultiEmbed source with an explicit TMDB flag.
-    if (type === 'movie') {
-      streamingSources.push({
-        name: 'MultiEmbed',
-        url: STREAMING_SERVICES.multiembed.movie(id),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    } else {
-      streamingSources.push({
-        name: 'MultiEmbed',
-        url: STREAMING_SERVICES.multiembed.tv(id, season, episode),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    }
-
-    // Add 111Movies fallback. IMDb IDs are less ambiguous for this provider when available.
-    if (type === 'movie') {
-      streamingSources.push({
-        name: '111Movies',
-        url: STREAMING_SERVICES.movies111.movie(fallbackProviderId),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    } else {
-      streamingSources.push({
-        name: '111Movies',
-        url: STREAMING_SERVICES.movies111.tv(fallbackProviderId, season, episode),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    }
-
-    // Add 2Embed fallback
-    if (type === 'movie') {
-      streamingSources.push({
-        name: '2Embed',
-        url: STREAMING_SERVICES.embed2.movie(id),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    } else {
-      streamingSources.push({
-        name: '2Embed',
-        url: STREAMING_SERVICES.embed2.tv(id, season, episode),
-        quality: 'HD',
-        type: 'iframe',
-        embed: true
-      });
-    }
+    const streamingSources = await getStreamingSources({
+      mediaType: type as "movie" | "tv",
+      tmdbId: id,
+      imdbId,
+      title: mediaData.title || mediaData.name,
+      originalTitle: mediaData.original_title || mediaData.original_name,
+      releaseDate: mediaData.release_date || mediaData.first_air_date,
+      seasonNumber: type === "tv" ? season : null,
+      episodeNumber: type === "tv" ? episode : null,
+    });
 
     const sourceHealthMap = await getSourceHealthMap({
       mediaType: type as "movie" | "tv",

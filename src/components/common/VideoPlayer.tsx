@@ -124,9 +124,14 @@ export function VideoPlayer({
       );
       const candidateSources = healthySources.length ? healthySources : sources;
       const stableSource =
+        candidateSources.find((s) => s.name.startsWith("KKPhim")) ||
+        candidateSources.find((s) => s.name.startsWith("NguonC")) ||
+        candidateSources.find((s) => s.name.startsWith("VSMov")) ||
+        candidateSources.find((s) => s.name.startsWith("OPhim")) ||
         candidateSources.find((s) => s.name === "VidEasy") ||
         candidateSources.find((s) => s.name === "MultiEmbed") ||
-        candidateSources.find((s) => s.name === "111Movies");
+        candidateSources.find((s) => s.name === "Movies111") ||
+        candidateSources.find((s) => s.name === "2Embed");
       const defaultSource = stableSource || candidateSources[0];
       setSelectedSource(defaultSource);
       setIsIframeMode(defaultSource.type === "iframe");

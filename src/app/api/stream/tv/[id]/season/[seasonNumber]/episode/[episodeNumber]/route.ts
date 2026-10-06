@@ -1,25 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/firebase-admin";
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
-
-const STREAMING_SERVICES = {
-  movies111: {
-    tv: (id: string, season: string, episode: string) => 
-      `https://111movies.net/tv/${id}/${season}/${episode}`,
-  },
-  videasy: {
-    tv: (id: string, season: string, episode: string) =>
-      `https://player.videasy.net/tv/${id}/${season}/${episode}`,
-  },
-  multiembed: {
-    tv: (id: string, season: string, episode: string) =>
-      `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${season}&e=${episode}`,
-  },
-  embed2: {
-    tv: (id: string, season: string, episode: string) =>
-      `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${episode}`,
-  },
-};
+import { getStreamingSources } from "@/lib/stream-providers";
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -116,47 +98,15 @@ export async function GET(
       );
     }
 
-    const imdbId = tvShowData.external_ids?.imdb_id;
-    const fallbackProviderId = imdbId || id;
-
-    // Generate streaming URLs from multiple services.
-    // Prefer providers that explicitly resolve TMDB IDs to reduce wrong-title matches.
-    const streamingSources = [];
-    
-    // Add VidEasy source first because its embed API is TMDB-based.
-    streamingSources.push({
-      name: 'VidEasy',
-      url: STREAMING_SERVICES.videasy.tv(id, seasonNumber, episodeNumber),
-      quality: 'HD',
-      type: 'iframe',
-      embed: true
-    });
-
-    // Add MultiEmbed source with an explicit TMDB flag.
-    streamingSources.push({
-      name: 'MultiEmbed',
-      url: STREAMING_SERVICES.multiembed.tv(id, seasonNumber, episodeNumber),
-      quality: 'HD',
-      type: 'iframe',
-      embed: true
-    });
-
-    // Add 111Movies fallback. IMDb IDs are less ambiguous for this provider when available.
-    streamingSources.push({
-      name: '111Movies',
-      url: STREAMING_SERVICES.movies111.tv(fallbackProviderId, seasonNumber, episodeNumber),
-      quality: 'HD',
-      type: 'iframe',
-      embed: true
-    });
-
-    // Add 2Embed fallback
-    streamingSources.push({
-      name: '2Embed',
-      url: STREAMING_SERVICES.embed2.tv(id, seasonNumber, episodeNumber),
-      quality: 'HD',
-      type: 'iframe',
-      embed: true
+    const streamingSources = await getStreamingSources({
+      mediaType: "tv",
+      tmdbId: id,
+      imdbId: tvShowData.external_ids?.imdb_id,
+      title: tvShowData.name,
+      originalTitle: tvShowData.original_name,
+      releaseDate: tvShowData.first_air_date,
+      seasonNumber,
+      episodeNumber,
     });
 
     const sourceHealthMap = await getSourceHealthMap({
