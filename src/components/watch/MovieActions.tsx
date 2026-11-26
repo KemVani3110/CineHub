@@ -1,17 +1,13 @@
+import MovieRating from "@/components/movie/MovieRating";
 import { Button } from "@/components/ui/button";
 import { 
   Share2, 
-  Heart, 
-  Download, 
   Star, 
-  MessageCircle,
   Trophy,
   Zap,
-  BookmarkPlus
 } from "lucide-react";
 import { WatchlistButton } from "@/components/common/WatchlistButton";
 import { useState } from "react";
-import { cn } from "@/lib/utils";
 
 interface MovieActionsProps {
   title: string;
@@ -24,16 +20,7 @@ interface MovieActionsProps {
 }
 
 export function MovieActions({ title, onShare, id, posterPath, voteAverage, voteCount, popularity }: MovieActionsProps) {
-  const [isLiked, setIsLiked] = useState(false);
-  const [isRated, setIsRated] = useState(false);
-
-  const handleLike = () => {
-    setIsLiked(!isLiked);
-  };
-
-  const handleRate = () => {
-    setIsRated(!isRated);
-  };
+  const [ratingOpen, setRatingOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -57,56 +44,11 @@ export function MovieActions({ title, onShare, id, posterPath, voteAverage, vote
         </Button>
       </div>
 
-      {/* Secondary Actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleLike}
-          className={cn(
-            "flex-col h-auto py-4 px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 hover:from-slate-700/70 hover:to-slate-800/70 transition-all duration-300 hover:scale-105 backdrop-blur-sm rounded-xl cursor-pointer shadow-lg hover:shadow-xl",
-            isLiked ? "text-red-400 border-red-400/40 bg-gradient-to-br from-red-500/20 to-red-600/20 shadow-red-500/20" : "text-slate-300 hover:text-red-400 hover:border-red-400/40"
-          )}
-        >
-          <Heart className={cn("w-6 h-6 mb-2", isLiked && "fill-current")} />
-          <span className="text-xs font-semibold">
-            {isLiked ? "Liked" : "Like"}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleRate}
-          className={cn(
-            "flex-col h-auto py-4 px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 hover:from-slate-700/70 hover:to-slate-800/70 transition-all duration-300 hover:scale-105 backdrop-blur-sm rounded-xl cursor-pointer shadow-lg hover:shadow-xl",
-            isRated ? "text-yellow-400 border-yellow-400/40 bg-gradient-to-br from-yellow-500/20 to-yellow-600/20 shadow-yellow-500/20" : "text-slate-300 hover:text-yellow-400 hover:border-yellow-400/40"
-          )}
-        >
-          <Star className={cn("w-6 h-6 mb-2", isRated && "fill-current")} />
-          <span className="text-xs font-semibold">
-            {isRated ? "Rated" : "Rate"}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="flex-col h-auto py-4 px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 text-slate-300 hover:from-cinehub-accent/15 hover:to-cinehub-accent-hover/15 hover:text-cinehub-accent hover:border-cinehub-accent/40 transition-all duration-300 hover:scale-105 backdrop-blur-sm rounded-xl cursor-pointer shadow-lg hover:shadow-xl hover:shadow-cinehub-accent/20"
-        >
-          <MessageCircle className="w-6 h-6 mb-2" />
-          <span className="text-xs font-semibold">Review</span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="flex-col h-auto py-4 px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 text-slate-300 hover:from-cinehub-accent/15 hover:to-cinehub-accent-hover/15 hover:text-cinehub-accent hover:border-cinehub-accent/40 transition-all duration-300 hover:scale-105 backdrop-blur-sm rounded-xl cursor-pointer shadow-lg hover:shadow-xl hover:shadow-cinehub-accent/20"
-        >
-          <Download className="w-6 h-6 mb-2" />
-          <span className="text-xs font-semibold">Download</span>
-        </Button>
-      </div>
+      <Button variant="outline" aria-expanded={ratingOpen} onClick={() => setRatingOpen(!ratingOpen)}>
+        <Star className="mr-2 h-4 w-4" />
+        Rate &amp; review
+      </Button>
+      {ratingOpen && <MovieRating movieId={id} tmdbRating={voteAverage} />}
 
       {/* Action Stats */}
       <div className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 rounded-xl sm:rounded-2xl border border-slate-700/40 backdrop-blur-sm shadow-xl p-3 sm:p-6">

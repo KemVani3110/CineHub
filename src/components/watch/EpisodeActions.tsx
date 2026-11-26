@@ -1,10 +1,8 @@
+import TVShowRating from "@/components/tv/TVShowRating";
 import { Button } from "@/components/ui/button";
 import {
   Share2,
-  Heart,
-  Download,
   Star,
-  MessageCircle,
   Trophy,
   Zap,
   Calendar,
@@ -22,6 +20,7 @@ import {
 } from "@/components/ui/select";
 
 interface EpisodeActionsProps {
+  showRating: number;
   showTitle: string;
   episodeTitle: string;
   onShare: () => void;
@@ -50,6 +49,7 @@ interface EpisodeActionsProps {
 }
 
 export function EpisodeActions({
+  showRating,
   showTitle,
   episodeTitle,
   onShare,
@@ -70,8 +70,7 @@ export function EpisodeActions({
   nextEpisodeAirDate,
   previousEpisodeAirDate,
 }: EpisodeActionsProps) {
-  const [isLiked, setIsLiked] = useState(false);
-  const [isRated, setIsRated] = useState(false);
+  const [ratingOpen, setRatingOpen] = useState(false);
 
   // Check if current episode is available (aired)
   const isCurrentEpisodeAvailable = !airDate || new Date(airDate) <= new Date();
@@ -99,18 +98,6 @@ export function EpisodeActions({
 
     const checkDate = season.earliest_episode_air_date || season.air_date;
     return new Date(checkDate) > new Date();
-  };
-
-  const handleLike = () => {
-    if (isCurrentEpisodeAvailable) {
-      setIsLiked(!isLiked);
-    }
-  };
-
-  const handleRate = () => {
-    if (isCurrentEpisodeAvailable) {
-      setIsRated(!isRated);
-    }
   };
 
   const handleSeasonChange = (seasonNumberString: string) => {
@@ -349,90 +336,11 @@ export function EpisodeActions({
         </div>
       </div>
 
-      {/* Secondary Actions */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleLike}
-          disabled={!isCurrentEpisodeAvailable}
-          className={cn(
-            "flex-col h-auto py-3 sm:py-4 px-2 sm:px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 transition-all duration-300 backdrop-blur-sm rounded-xl shadow-lg",
-            !isCurrentEpisodeAvailable
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:from-slate-700/70 hover:to-slate-800/70 hover:scale-105 cursor-pointer hover:shadow-xl",
-            isLiked && isCurrentEpisodeAvailable
-              ? "text-red-400 border-red-400/40 bg-gradient-to-br from-red-500/20 to-red-600/20 shadow-red-500/20"
-              : isCurrentEpisodeAvailable
-              ? "text-slate-300 hover:text-red-400 hover:border-red-400/40"
-              : "text-slate-500"
-          )}
-        >
-          <Heart
-            className={cn(
-              "w-5 h-5 sm:w-6 sm:h-6 mb-1 sm:mb-2",
-              isLiked && "fill-current"
-            )}
-          />
-          <span className="text-[10px] sm:text-xs font-semibold">
-            {!isCurrentEpisodeAvailable ? "N/A" : isLiked ? "Liked" : "Like"}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleRate}
-          disabled={!isCurrentEpisodeAvailable}
-          className={cn(
-            "flex-col h-auto py-3 sm:py-4 px-2 sm:px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 transition-all duration-300 backdrop-blur-sm rounded-xl shadow-lg",
-            !isCurrentEpisodeAvailable
-              ? "opacity-50 cursor-not-allowed"
-              : "hover:from-slate-700/70 hover:to-slate-800/70 hover:scale-105 cursor-pointer hover:shadow-xl",
-            isRated && isCurrentEpisodeAvailable
-              ? "text-yellow-400 border-yellow-400/40 bg-gradient-to-br from-yellow-500/20 to-yellow-600/20 shadow-yellow-500/20"
-              : isCurrentEpisodeAvailable
-              ? "text-slate-300 hover:text-yellow-400 hover:border-yellow-400/40"
-              : "text-slate-500"
-          )}
-        >
-          <Star
-            className={cn(
-              "w-5 h-5 sm:w-6 sm:h-6 mb-1 sm:mb-2",
-              isRated && "fill-current"
-            )}
-          />
-          <span className="text-[10px] sm:text-xs font-semibold">
-            {!isCurrentEpisodeAvailable ? "N/A" : isRated ? "Rated" : "Rate"}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={!isCurrentEpisodeAvailable}
-          className={cn(
-            "flex-col h-auto py-3 sm:py-4 px-2 sm:px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 transition-all duration-300 backdrop-blur-sm rounded-xl shadow-lg",
-            !isCurrentEpisodeAvailable
-              ? "opacity-50 cursor-not-allowed text-slate-500"
-              : "text-slate-300 hover:from-cinehub-accent/15 hover:to-cinehub-accent-hover/15 hover:text-cinehub-accent hover:border-cinehub-accent/40 hover:scale-105 cursor-pointer hover:shadow-xl hover:shadow-cinehub-accent/20"
-          )}
-        >
-          <MessageCircle className="w-5 h-5 sm:w-6 sm:h-6 mb-1 sm:mb-2" />
-          <span className="text-[10px] sm:text-xs font-semibold">
-            {!isCurrentEpisodeAvailable ? "N/A" : "Review"}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          className="flex-col h-auto py-3 sm:py-4 px-2 sm:px-3 bg-gradient-to-br from-slate-800/60 to-slate-900/60 border border-slate-700/40 text-slate-300 hover:from-cinehub-accent/15 hover:to-cinehub-accent-hover/15 hover:text-cinehub-accent hover:border-cinehub-accent/40 transition-all duration-300 hover:scale-105 backdrop-blur-sm rounded-xl cursor-pointer shadow-lg hover:shadow-xl hover:shadow-cinehub-accent/20"
-        >
-          <Download className="w-5 h-5 sm:w-6 sm:h-6 mb-1 sm:mb-2" />
-          <span className="text-[10px] sm:text-xs font-semibold">Download</span>
-        </Button>
-      </div>
+      <Button variant="outline" aria-expanded={ratingOpen} onClick={() => setRatingOpen(!ratingOpen)}>
+        <Star className="mr-2 h-4 w-4" />
+        Rate &amp; review show
+      </Button>
+      {ratingOpen && <TVShowRating tvShowId={showId} tmdbRating={showRating} />}
 
       {/* Episode Stats */}
       <div className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 rounded-xl sm:rounded-2xl border border-slate-700/40 backdrop-blur-sm shadow-xl p-3 sm:p-6">

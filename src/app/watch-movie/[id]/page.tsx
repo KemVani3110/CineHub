@@ -16,11 +16,17 @@ import {
   Globe,
   Play,
   RefreshCw,
+  Monitor,
+  Maximize,
 } from "lucide-react";
-import { VideoPlayer } from "@/components/common/VideoPlayer";
+import {
+  enterMobileStreamFullscreen,
+  VideoPlayer,
+} from "@/components/common/VideoPlayer";
 import { MovieActions } from "@/components/watch/MovieActions";
-import { SimilarMovies } from "@/components/watch/SimilarMovies";
+import SimilarMovies from "@/components/movie/SimilarMovies";
 import { cn } from "@/lib/utils";
+import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
 
@@ -44,7 +50,7 @@ export default function WatchMoviePage() {
   const router = useRouter();
   const [movie, setMovie] = useState<TMDBMovieDetails | null>(null);
   const [streamingSources, setStreamingSources] = useState<StreamingSource[]>(
-    []
+    [],
   );
   const [loading, setLoading] = useState(true);
   const [loadingStreams, setLoadingStreams] = useState(false);
@@ -62,7 +68,7 @@ export default function WatchMoviePage() {
         if (isFutureDate(data.release_date)) {
           const trailerSource = createTrailerSource(data.videos);
           setTrailerNotice(
-            `${data.title} has not been released yet. Playing the official trailer instead.`
+            `${data.title} has not been released yet. Playing the official trailer instead.`,
           );
 
           if (trailerSource) {
@@ -70,7 +76,9 @@ export default function WatchMoviePage() {
             setStreamError(null);
           } else {
             setStreamingSources([]);
-            setStreamError("This movie has not been released yet and no trailer is available.");
+            setStreamError(
+              "This movie has not been released yet and no trailer is available.",
+            );
           }
         } else {
           setTrailerNotice(null);
@@ -110,13 +118,23 @@ export default function WatchMoviePage() {
   const handleShare = async () => {
     if (!movie) return;
     try {
+      if (!navigator.share) {
+        await navigator.clipboard.writeText(window.location.href);
+        toast({ title: "Watch link copied" });
+        return;
+      }
       await navigator.share({
         title: movie.title,
         text: `Watch ${movie.title} on CineHub!`,
         url: window.location.href,
       });
     } catch (error) {
-      console.error("Error sharing:", error);
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        toast({
+          title: "Could not share link",
+          description: window.location.href,
+        });
+      }
     }
   };
 
@@ -159,7 +177,7 @@ export default function WatchMoviePage() {
     <div
       className={cn(
         "min-h-screen text-foreground transition-all duration-500",
-        isTheaterMode ? "bg-black" : "bg-main"
+        isTheaterMode ? "bg-black" : "bg-main",
       )}
     >
       {/* Header with Back Button and Movie Title */}
@@ -168,7 +186,7 @@ export default function WatchMoviePage() {
           "fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
             ? "bg-black/95 border-slate-800/50"
-            : "bg-main/95 border-custom"
+            : "bg-main/95 border-custom",
         )}
       >
         <div className="container mx-auto px-3 sm:px-4 py-2 sm:py-4">
@@ -226,6 +244,37 @@ export default function WatchMoviePage() {
                 )}
               </div>
             </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={isTheaterMode}
+              onClick={() => setIsTheaterMode((current) => !current)}
+              className="shrink-0 border-foreground/15 bg-foreground/5"
+            >
+              <Monitor className="h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">
+                {isTheaterMode ? "Exit theater" : "Theater mode"}
+              </span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Fullscreen landscape"
+              onClick={async () => {
+                if (!(await enterMobileStreamFullscreen())) {
+                  toast({
+                    title: "Fullscreen unavailable",
+                    description:
+                      "Your mobile browser does not support this mode.",
+                  });
+                }
+              }}
+              className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
+            >
+              <Maximize className="h-4 w-4" />
+            </Button>
           </div>
         </div>
       </div>
@@ -235,9 +284,9 @@ export default function WatchMoviePage() {
         {/* Video Player Section - Horizontal Layout */}
         <div className="w-full">
           <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6">
-            <div className="relative w-full aspect-video sm:aspect-[21/9] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-slate-700/50">
+            <div className="relative w-full">
               {streamError ? (
-                <div className="absolute inset-0 bg-gradient-to-br from-red-900/20 via-black/80 to-black/90 flex items-center justify-center">
+                <div className="aspect-video sm:aspect-[21/9] bg-gradient-to-br from-red-900/20 via-black/80 to-black/90 flex items-center justify-center">
                   <div className="max-w-md p-5 text-center text-white sm:p-8">
                     <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-red-500/20 flex items-center justify-center border border-red-500/30">
                       <Play className="w-10 h-10 text-red-400" />
@@ -265,14 +314,16 @@ export default function WatchMoviePage() {
                       ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
                       : undefined
                   }
-                  title={trailerNotice ? `${movie.title} - Trailer` : movie.title}
+                  title={
+                    trailerNotice ? `${movie.title} - Trailer` : movie.title
+                  }
                   duration={movie.runtime}
                   mediaType={trailerNotice ? undefined : "movie"}
                   mediaId={trailerNotice ? undefined : (id as string)}
-                  onTheaterModeChange={setIsTheaterMode}
+                  theaterMode={isTheaterMode}
                 />
               ) : (
-                <div className="absolute inset-0 bg-gradient-to-br from-[#4FD1C5]/15 via-black/60 to-black/90 flex items-center justify-center">
+                <div className="aspect-video sm:aspect-[21/9] bg-gradient-to-br from-[#4FD1C5]/15 via-black/60 to-black/90 flex items-center justify-center">
                   <div className="text-center text-white">
                     {loadingStreams ? (
                       <div className="space-y-4">
@@ -308,7 +359,12 @@ export default function WatchMoviePage() {
               )}
             </div>
             {trailerNotice && (
-              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <div
+                className={cn(
+                  "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
+                  isTheaterMode ? "invisible" : "opacity-100",
+                )}
+              >
                 {trailerNotice}
               </div>
             )}
@@ -319,7 +375,7 @@ export default function WatchMoviePage() {
         <div
           className={cn(
             "max-w-6xl mx-auto px-3 sm:px-4 mt-6 sm:mt-8 transition-all duration-500",
-            isTheaterMode ? "opacity-20 pointer-events-none" : "opacity-100"
+            isTheaterMode ? "opacity-0 pointer-events-none" : "opacity-100",
           )}
         >
           {/* Movie Details Section */}
@@ -556,13 +612,6 @@ export default function WatchMoviePage() {
             <div className="mt-12">
               <Card className="bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90 border-slate-700/50 backdrop-blur-sm shadow-2xl hover:shadow-3xl transition-all duration-300">
                 <CardContent className="p-4 sm:p-6 md:p-8">
-                  <div className="mb-6 flex items-center gap-3 sm:mb-8 sm:gap-4">
-                    <div className="w-1 h-10 bg-gradient-to-b from-[#4FD1C5] to-[#38B2AC] rounded-full"></div>
-                    <h3 className="text-2xl font-bold text-white sm:text-3xl">
-                      You might also like
-                    </h3>
-                    <div className="flex-1 h-px bg-gradient-to-r from-slate-600 via-slate-500 to-transparent"></div>
-                  </div>
                   <SimilarMovies movies={movie.similar} />
                 </CardContent>
               </Card>

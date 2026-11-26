@@ -20,11 +20,18 @@ import {
   RefreshCw,
   Globe,
   ArrowRight,
+  Monitor,
+  Maximize,
 } from "lucide-react";
-import { VideoPlayer } from "@/components/common/VideoPlayer";
+import {
+  enterMobileStreamFullscreen,
+  VideoPlayer,
+} from "@/components/common/VideoPlayer";
 import { EpisodeActions } from "@/components/watch/EpisodeActions";
+import SimilarTVShows from "@/components/tv/SimilarTVShows";
 import { EpisodesList } from "@/components/watch/EpisodesList";
 import { cn } from "@/lib/utils";
+import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
 
@@ -50,7 +57,7 @@ export default function WatchTVEpisodePage() {
   const [tvShow, setTVShow] = useState<TMDBTVDetails | null>(null);
   const [season, setSeason] = useState<TMDBSeasonDetails | null>(null);
   const [streamingSources, setStreamingSources] = useState<StreamingSource[]>(
-    []
+    [],
   );
   const [episodeInfo, setEpisodeInfo] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +78,7 @@ export default function WatchTVEpisodePage() {
         setSeason(seasonData);
 
         const currentEpisode = seasonData.episodes?.find(
-          (episode: any) => episode.episode_number === Number(episodeNumber)
+          (episode: any) => episode.episode_number === Number(episodeNumber),
         );
         if (currentEpisode) {
           setEpisodeInfo(currentEpisode);
@@ -81,14 +88,14 @@ export default function WatchTVEpisodePage() {
           const episodeVideos = await fetchEpisodeVideos(
             Number(id),
             Number(seasonNumber),
-            Number(episodeNumber)
+            Number(episodeNumber),
           );
           const trailerSource =
             createTrailerSource(episodeVideos, "Episode Trailer") ||
             createTrailerSource(tvShowData.videos, "Official Trailer");
 
           setTrailerNotice(
-            `${tvShowData.name} S${seasonNumber}E${episodeNumber} has not aired yet. Playing the trailer instead.`
+            `${tvShowData.name} S${seasonNumber}E${episodeNumber} has not aired yet. Playing the trailer instead.`,
           );
 
           if (trailerSource) {
@@ -96,7 +103,9 @@ export default function WatchTVEpisodePage() {
             setStreamError(null);
           } else {
             setStreamingSources([]);
-            setStreamError("This episode has not aired yet and no trailer is available.");
+            setStreamError(
+              "This episode has not aired yet and no trailer is available.",
+            );
           }
         } else {
           setTrailerNotice(null);
@@ -118,7 +127,7 @@ export default function WatchTVEpisodePage() {
       setStreamError(null);
 
       const response = await authenticatedFetch(
-        `/api/stream/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}`
+        `/api/stream/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}`,
       );
       const data: StreamingResponse = await response.json();
 
@@ -139,13 +148,23 @@ export default function WatchTVEpisodePage() {
   const handleShare = async () => {
     if (!tvShow || !episodeInfo) return;
     try {
+      if (!navigator.share) {
+        await navigator.clipboard.writeText(window.location.href);
+        toast({ title: "Watch link copied" });
+        return;
+      }
       await navigator.share({
         title: `${tvShow.name} - S${seasonNumber}E${episodeNumber}`,
         text: `Watch ${tvShow.name} Season ${seasonNumber} Episode ${episodeNumber} on CineHub!`,
         url: window.location.href,
       });
     } catch (error) {
-      console.error("Error sharing:", error);
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        toast({
+          title: "Could not share link",
+          description: window.location.href,
+        });
+      }
     }
   };
 
@@ -191,7 +210,7 @@ export default function WatchTVEpisodePage() {
     <div
       className={cn(
         "min-h-screen text-foreground transition-all duration-500",
-        isTheaterMode ? "bg-black" : "bg-main"
+        isTheaterMode ? "bg-black" : "bg-main",
       )}
     >
       {/* Header with Back Button and Episode Title */}
@@ -200,7 +219,7 @@ export default function WatchTVEpisodePage() {
           "fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
             ? "bg-black/95 border-slate-800/50"
-            : "bg-main/95 border-custom"
+            : "bg-main/95 border-custom",
         )}
       >
         <div className="container mx-auto px-3 sm:px-4 py-2 sm:py-4">
@@ -279,6 +298,37 @@ export default function WatchTVEpisodePage() {
               </div>
             </div>
 
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={isTheaterMode}
+              onClick={() => setIsTheaterMode((current) => !current)}
+              className="shrink-0 border-foreground/15 bg-foreground/5"
+            >
+              <Monitor className="h-4 w-4 sm:mr-2" />
+              <span className="hidden lg:inline">
+                {isTheaterMode ? "Exit theater" : "Theater mode"}
+              </span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Fullscreen landscape"
+              onClick={async () => {
+                if (!(await enterMobileStreamFullscreen())) {
+                  toast({
+                    title: "Fullscreen unavailable",
+                    description:
+                      "Your mobile browser does not support this mode.",
+                  });
+                }
+              }}
+              className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
+            >
+              <Maximize className="h-4 w-4" />
+            </Button>
+
             {/* Episode Navigation */}
             <div className="flex shrink-0 gap-1">
               <Button
@@ -288,7 +338,7 @@ export default function WatchTVEpisodePage() {
                 onClick={() => {
                   const newEpisode = Number(episodeNumber) - 1;
                   router.push(
-                    `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`
+                    `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`,
                   );
                 }}
                 disabled={Number(episodeNumber) <= 1}
@@ -302,7 +352,7 @@ export default function WatchTVEpisodePage() {
                 onClick={() => {
                   const newEpisode = Number(episodeNumber) + 1;
                   router.push(
-                    `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`
+                    `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`,
                   );
                 }}
                 disabled={
@@ -321,9 +371,9 @@ export default function WatchTVEpisodePage() {
         {/* Video Player Section */}
         <div className="w-full">
           <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4">
-            <div className="relative w-full aspect-video sm:aspect-[21/9] bg-black rounded-xl sm:rounded-2xl overflow-hidden shadow-2xl border border-slate-700/50">
+            <div className="relative w-full">
               {streamError ? (
-                <div className="absolute inset-0 bg-black/80 flex items-center justify-center">
+                <div className="aspect-video sm:aspect-[21/9] bg-black/80 flex items-center justify-center">
                   <div className="p-5 text-center text-white sm:p-8">
                     <Play className="w-16 h-16 mx-auto mb-4 opacity-50" />
                     <h3 className="text-lg font-semibold mb-2">
@@ -348,8 +398,8 @@ export default function WatchTVEpisodePage() {
                     episodeInfo?.still_path
                       ? `https://image.tmdb.org/t/p/original${episodeInfo.still_path}`
                       : tvShow.backdrop_path
-                      ? `https://image.tmdb.org/t/p/original${tvShow.backdrop_path}`
-                      : undefined
+                        ? `https://image.tmdb.org/t/p/original${tvShow.backdrop_path}`
+                        : undefined
                   }
                   title={trailerNotice ? `${showTitle} - Trailer` : showTitle}
                   duration={
@@ -357,12 +407,16 @@ export default function WatchTVEpisodePage() {
                   }
                   mediaType={trailerNotice ? undefined : "tv"}
                   mediaId={trailerNotice ? undefined : (id as string)}
-                  seasonNumber={trailerNotice ? undefined : (seasonNumber as string)}
-                  episodeNumber={trailerNotice ? undefined : (episodeNumber as string)}
-                  onTheaterModeChange={setIsTheaterMode}
+                  seasonNumber={
+                    trailerNotice ? undefined : (seasonNumber as string)
+                  }
+                  episodeNumber={
+                    trailerNotice ? undefined : (episodeNumber as string)
+                  }
+                  theaterMode={isTheaterMode}
                 />
               ) : (
-                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <div className="aspect-video sm:aspect-[21/9] bg-black/50 flex items-center justify-center">
                   <div className="text-center text-white">
                     {loadingStreams ? (
                       <>
@@ -388,7 +442,12 @@ export default function WatchTVEpisodePage() {
               )}
             </div>
             {trailerNotice && (
-              <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
+              <div
+                className={cn(
+                  "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
+                  isTheaterMode ? "invisible" : "opacity-100",
+                )}
+              >
                 {trailerNotice}
               </div>
             )}
@@ -399,7 +458,7 @@ export default function WatchTVEpisodePage() {
         <div
           className={cn(
             "max-w-6xl mx-auto px-3 sm:px-4 mt-6 sm:mt-8 transition-all duration-500",
-            isTheaterMode ? "opacity-20 pointer-events-none" : "opacity-100"
+            isTheaterMode ? "opacity-0 pointer-events-none" : "opacity-100",
           )}
         >
           {/* Episode Details Section */}
@@ -528,6 +587,7 @@ export default function WatchTVEpisodePage() {
                     Episode Actions
                   </h3>
                   <EpisodeActions
+                    showRating={tvShow.vote_average}
                     showTitle={tvShow.name}
                     episodeTitle={
                       episodeInfo?.name || `Episode ${episodeNumber}`
@@ -547,7 +607,7 @@ export default function WatchTVEpisodePage() {
                     seasons={tvShow.seasons}
                     onSeasonChange={(newSeason: string) =>
                       router.push(
-                        `/watch-tv/${id}/season/${newSeason}/episode/1`
+                        `/watch-tv/${id}/season/${newSeason}/episode/1`,
                       )
                     }
                     onEpisodeChange={(direction: "next" | "prev") => {
@@ -556,10 +616,19 @@ export default function WatchTVEpisodePage() {
                           ? Number(episodeNumber) + 1
                           : Number(episodeNumber) - 1;
                       router.push(
-                        `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`
+                        `/watch-tv/${id}/season/${seasonNumber}/episode/${newEpisode}`,
                       );
                     }}
-                    hasNextEpisode={true}
+                    hasNextEpisode={
+                      !!season?.episodes.some(
+                        (e) => e.episode_number === Number(episodeNumber) + 1,
+                      )
+                    }
+                    nextEpisodeAirDate={
+                      season?.episodes.find(
+                        (e) => e.episode_number === Number(episodeNumber) + 1,
+                      )?.air_date
+                    }
                     hasPreviousEpisode={Number(episodeNumber) > 1}
                   />
                 </CardContent>
@@ -570,7 +639,9 @@ export default function WatchTVEpisodePage() {
                 <CardContent className="p-4 sm:p-6 md:p-8">
                   <div className="mb-6 flex items-center gap-3 sm:mb-8 sm:gap-4">
                     <div className="w-1 h-10 bg-gradient-to-b from-[#4FD1C5] to-[#38B2AC] rounded-full"></div>
-                    <h3 className="text-2xl font-bold text-white sm:text-3xl">Episodes</h3>
+                    <h3 className="text-2xl font-bold text-white sm:text-3xl">
+                      Episodes
+                    </h3>
                     <div className="flex-1 h-px bg-gradient-to-r from-slate-600 via-slate-500 to-transparent"></div>
                   </div>
                   <EpisodesList
@@ -730,6 +801,13 @@ export default function WatchTVEpisodePage() {
               )}
             </div>
           </div>
+          {!!tvShow.similar?.length && (
+            <Card className="mt-12 border-slate-700/50 bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90">
+              <CardContent className="p-4 sm:p-6 md:p-8">
+                <SimilarTVShows tvShow={tvShow} />
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
     </div>
