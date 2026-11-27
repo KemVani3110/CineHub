@@ -138,7 +138,7 @@ export default function TVShowDetail() {
       >
         {/* Content Container */}
         <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 min-h-screen flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl pb-20 pt-24 lg:pt-28">
             {/* TV Show Poster */}
             <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start order-1 lg:order-1">
               <div className="relative group w-full max-w-sm mx-auto lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">

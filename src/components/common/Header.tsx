@@ -49,9 +49,10 @@ import NotificationBell from "./NotificationBell";
 
 interface HeaderProps {
   onSidebarChange?: (isOpen: boolean) => void;
+  appearance?: "default" | "detail";
 }
 
-const Header = ({ onSidebarChange }: HeaderProps) => {
+const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
   const pathname = usePathname();
   const {
     isMobileMenuOpen,
@@ -157,7 +158,11 @@ const Header = ({ onSidebarChange }: HeaderProps) => {
   return (
     <>
       <header
-        className={`w-full bg-gradient-to-r from-slate-900/95 via-cinehub-accent/20 to-slate-800/95 backdrop-blur-md border-b border-cinehub-accent/30 sticky top-0 z-40 transition-all duration-300 shadow-lg shadow-cinehub-accent/10 ${
+        className={`sticky top-0 z-40 w-full border-b transition-all duration-300 ${
+          appearance === "detail"
+            ? "col-start-1 row-start-1 self-start border-white/10 bg-slate-950/45 backdrop-blur-[3px]"
+            : "border-cinehub-accent/30 bg-gradient-to-r from-slate-900/95 via-cinehub-accent/20 to-slate-800/95 shadow-lg shadow-cinehub-accent/10 backdrop-blur-md"
+        } ${
           isSidebarOpen ? "hidden" : "block"
         }`}
       >

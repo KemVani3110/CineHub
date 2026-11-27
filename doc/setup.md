@@ -1,6 +1,6 @@
 # CineHub Setup Guide
 
-This guide explains how to run CineHub v2.13.0 locally. CineHub uses Firebase Authentication, Firestore, Firebase Admin, TMDB, and SMTP email. It does not require MySQL, NextAuth, or legacy JWT environment variables.
+This guide explains how to run CineHub v2.13.1 locally. CineHub uses Firebase Authentication, Firestore, Firebase Admin, TMDB, and SMTP email. It does not require MySQL, NextAuth, or legacy JWT environment variables.
 
 ## Requirements
 

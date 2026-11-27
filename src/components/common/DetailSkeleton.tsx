@@ -39,7 +39,7 @@ const DetailSkeleton = ({ type = "movie" }: DetailSkeletonProps) => {
 
         {/* Content Container */}
         <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 min-h-screen flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl pb-20 pt-24 lg:pt-28">
             {/* Poster Skeleton */}
             <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start">
               <div className="relative w-full max-w-sm">
