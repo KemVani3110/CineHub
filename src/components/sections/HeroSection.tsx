@@ -393,17 +393,13 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
             >
               <Image
                 src={getImageUrl(item.backdrop_path || null, "original")}
-                alt={
-                  activeTab === "movies"
-                    ? (item as TMDBMovie).title
-                    : (item as TMDBTVShow).name
-                }
+                alt=""
                 fill
-                className="object-cover"
+                className="pointer-events-none object-cover"
                 priority={index === 0}
               />
               {/* Background Gradients */}
-              <div className="absolute inset-0 bg-gradient-to-t from-bg-main/95 via-bg-main/70 to-bg-main/20" />
+              <div className="absolute inset-0 bg-gradient-to-t from-bg-main/95 via-bg-main/55 to-bg-main/15" />
               <div className="absolute inset-0 bg-gradient-to-r from-bg-main/80 via-bg-main/30 to-bg-main/50" />
               <div className="absolute inset-0 bg-gradient-to-br from-slate-900/40 via-transparent to-cinehub-accent/10" />
               <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-bg-main/60" />
@@ -584,7 +580,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
                       variants={itemVariants}
                       className="relative mb-4 sm:mb-6 hidden sm:block"
                     >
-                      <div className="text-text-sub text-xs sm:text-sm md:text-base max-w-2xl leading-relaxed h-[120px] md:h-[150px] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                      <div className="text-text-sub text-xs sm:text-sm md:text-base max-w-2xl leading-relaxed h-[clamp(3.5rem,15vh,9.375rem)] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                         <p className="min-h-[120px] md:min-h-[150px] flex items-start">
                           {activeTab === "movies"
                             ? (item as TMDBMovie).overview
@@ -603,6 +599,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
       {/*  Navigation Buttons */}
       <div className="absolute top-3 sm:top-4 lg:top-6 left-3 sm:left-4 lg:left-6 flex gap-2 sm:gap-3 z-20">
         <motion.button
+          aria-label="Previous featured title"
           onClick={scrollPrev}
           className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent p-2 sm:p-2.5 rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden"
           whileHover={{ scale: 1.1 }}
@@ -618,6 +615,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
         </motion.button>
 
         <motion.button
+          aria-label="Next featured title"
           onClick={scrollNext}
           className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent p-2 sm:p-2.5 rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden"
           whileHover={{ scale: 1.1 }}

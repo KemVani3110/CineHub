@@ -1,6 +1,6 @@
 # CineHub Documentation Index
 
-This folder contains the main technical documentation for CineHub v2.12.0.
+This folder contains the main technical documentation for CineHub v2.13.0.
 
 ## Read First
 
@@ -15,7 +15,7 @@ This folder contains the main technical documentation for CineHub v2.12.0.
 ## Current App Version
 
 ```text
-2.12.0
+2.13.0
 ```
 
 ## Main Product Areas

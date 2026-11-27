@@ -183,6 +183,11 @@ const safeTmdbGet = async <T>(url: string, fallback: T): Promise<T> => {
   }
 };
 
+export const fetchMovieMetadata = async (movieId: number, language: string) => {
+  const { data } = await cachedTmdbGet<TMDBMovie>(`/movie/${movieId}`, { params: { language } });
+  return data;
+};
+
 export const fetchMovieDetails = async (movieId: number) => {
   try {
     const movieDetails = await cachedTmdbGet<any>(`/movie/${movieId}`);

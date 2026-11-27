@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Download, ExternalLink, Flag, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
-import { format } from "date-fns";
+import { ChevronDown, Download, ExternalLink, Flag, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { isActiveSourceReport } from "@/lib/admin-work-queue";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ const statusOptions = [
 
 const statusFilterOptions = [
   { value: "all", label: "All statuses" },
+  { value: "active", label: "Open or reviewing" },
   ...statusOptions,
 ];
 
@@ -77,7 +78,7 @@ function statusClass(status: string) {
 
 function mediaHref(report: SourceReport) {
   if (report.media_type === "movie") return `/watch-movie/${report.media_id}`;
-  if (report.season_number && report.episode_number) {
+  if (report.season_number != null && report.episode_number != null) {
     return `/watch-tv/${report.media_id}/season/${report.season_number}/episode/${report.episode_number}`;
   }
   return `/tv/${report.media_id}`;
@@ -121,16 +122,49 @@ function downloadCsv(filename: string, rows: SourceReport[]) {
   URL.revokeObjectURL(url);
 }
 
-export function SourceReportsTable({ reports: initialReports }: { reports: SourceReport[] }) {
+function issueKey(report: SourceReport) {
+  return JSON.stringify([
+    report.media_type,
+    report.media_id,
+    report.media_type === "tv" ? report.season_number : null,
+    report.media_type === "tv" ? report.episode_number : null,
+    report.source_name.trim().toLowerCase(),
+  ]);
+}
+
+const reportDateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+function reportTime(date: string) {
+  const timestamp = Date.parse(date);
+  return Number.isFinite(timestamp) ? reportDateFormat.format(timestamp) + " UTC" : "Date unavailable";
+}
+
+export function SourceReportsTable({
+  reports: initialReports,
+  initialStatus,
+}: {
+  reports: SourceReport[];
+  initialStatus?: string;
+}) {
   const [reports, setReports] = useState(initialReports);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(
+    statusFilterOptions.find((option) => option.value === initialStatus)?.value ?? "all"
+  );
   const [mediaFilter, setMediaFilter] = useState("all");
   const [reasonFilter, setReasonFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const router = useRouter();
   const { toast } = useToast();
+
+  useEffect(() => {
+    setReports(initialReports);
+  }, [initialReports]);
 
   const filteredReports = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -151,7 +185,8 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
       const matchesSearch =
         !normalizedSearch || searchableText.includes(normalizedSearch);
       const matchesStatus =
-        statusFilter === "all" || report.status === statusFilter;
+        statusFilter === "all" || report.status === statusFilter ||
+        (statusFilter === "active" && isActiveSourceReport(report.status));
       const matchesMedia =
         mediaFilter === "all" || report.media_type === mediaFilter;
       const matchesReason =
@@ -163,12 +198,21 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
 
   const visibleOpenCount = filteredReports.filter((report) => report.status === "open").length;
   const visibleReviewingCount = filteredReports.filter((report) => report.status === "reviewing").length;
-  const totalPages = Math.max(1, Math.ceil(filteredReports.length / PAGE_SIZE));
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const paginatedReports = filteredReports.slice(pageStart, pageStart + PAGE_SIZE);
-  const affectedSourceCount = new Set(
-    filteredReports.map((report) => `${report.media_type}:${report.media_id}:${report.source_name}`)
-  ).size;
+  const groups = useMemo(() => {
+    const groupedReports = new Map<string, SourceReport[]>();
+    for (const report of filteredReports) {
+      const key = issueKey(report);
+      const group = groupedReports.get(key);
+      if (group) group.push(report);
+      else groupedReports.set(key, [report]);
+    }
+    return Array.from(groupedReports, ([key, reports]) => ({ key, reports }));
+  }, [filteredReports]);
+
+  const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
+  const page = Math.min(currentPage, totalPages);
+  const pageStart = (page - 1) * PAGE_SIZE;
+  const paginatedGroups = groups.slice(pageStart, pageStart + PAGE_SIZE);
   const hasActiveFilters =
     searchTerm || statusFilter !== "all" || mediaFilter !== "all" || reasonFilter !== "all";
 
@@ -192,7 +236,8 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
   };
 
   const updateStatus = async (reportId: string, status: string) => {
-    const previousReports = reports;
+    const previousReport = reports.find((report) => report.id === reportId);
+    if (!previousReport || previousReport.status === status || pendingId) return;
 
     setPendingId(reportId);
     setReports((current) =>
@@ -221,7 +266,9 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
       });
       router.refresh();
     } catch (error) {
-      setReports(previousReports);
+      setReports((current) =>
+        current.map((report) => report.id === reportId ? previousReport : report)
+      );
       toast({
         title: "Update failed",
         description:
@@ -255,7 +302,7 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
             <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">
-              {filteredReports.length} visible
+              {filteredReports.length} matching reports
             </Badge>
             <Badge variant="outline" className="border-red-500/40 bg-red-500/10 text-red-300">
               {visibleOpenCount} open
@@ -264,35 +311,37 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
               {visibleReviewingCount} reviewing
             </Badge>
             <span className="text-xs text-slate-500">
-              {affectedSourceCount} affected sources
+              {groups.length} playback issues
             </span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={resetFilters}
-            disabled={!hasActiveFilters}
-            className="min-h-10 w-full border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            <RotateCcw className="mr-2 h-4 w-4" />
-            Reset filters
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => downloadCsv("cinehub-source-reports.csv", filteredReports)}
-            className="min-h-10 w-full border-slate-700 text-slate-200 hover:bg-slate-800 sm:w-auto"
-          >
-            <Download className="mr-2 h-4 w-4" />
-            Export CSV
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={resetFilters}
+              disabled={!hasActiveFilters}
+              className="min-h-10 w-full border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reset filters
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => downloadCsv("cinehub-source-reports.csv", filteredReports)}
+              className="min-h-10 w-full border-slate-700 text-slate-200 hover:bg-slate-800 sm:w-auto"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Export CSV
+            </Button>
+          </div>
         </div>
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(220px,1fr)_repeat(3,minmax(150px,190px))]">
-          <div className="relative">
+        <div className="grid gap-3 sm:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,10rem))]">
+          <div className="relative sm:col-span-3 2xl:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               value={searchTerm}
@@ -300,13 +349,14 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
                 setSearchTerm(event.target.value);
                 setCurrentPage(1);
               }}
+              aria-label="Search reports"
               placeholder="Search title, source, URL, note..."
               className="min-h-11 border-slate-700 bg-slate-950/70 pl-10 text-slate-100 placeholder:text-slate-500 focus-visible:ring-primary/40"
             />
           </div>
 
           <Select value={statusFilter} onValueChange={(value) => setFilterPage(setStatusFilter, value)}>
-            <SelectTrigger className="min-h-11 border-slate-700 bg-slate-950/70 text-slate-200">
+            <SelectTrigger aria-label="Report status" className="min-h-11 w-full border-slate-700 bg-slate-950/70 text-slate-200">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -319,7 +369,7 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
           </Select>
 
           <Select value={mediaFilter} onValueChange={(value) => setFilterPage(setMediaFilter, value)}>
-            <SelectTrigger className="min-h-11 border-slate-700 bg-slate-950/70 text-slate-200">
+            <SelectTrigger aria-label="Media type" className="min-h-11 w-full border-slate-700 bg-slate-950/70 text-slate-200">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -332,7 +382,7 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
           </Select>
 
           <Select value={reasonFilter} onValueChange={(value) => setFilterPage(setReasonFilter, value)}>
-            <SelectTrigger className="min-h-11 border-slate-700 bg-slate-950/70 text-slate-200">
+            <SelectTrigger aria-label="Report reason" className="min-h-11 w-full border-slate-700 bg-slate-950/70 text-slate-200">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -359,102 +409,86 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
           </div>
         </div>
       ) : (
-        <>
-      <div className="grid gap-4">
-        {paginatedReports.map((report) => (
-          <article
-            key={report.id}
-            className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="line-clamp-2 font-semibold text-white">
-                    {report.title}
-                  </h3>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                    <Badge variant="outline" className="capitalize border-slate-600 text-slate-300">
-                      {report.media_type}
-                    </Badge>
-                    <span>ID {report.media_id}</span>
-                    {report.media_type === "tv" && report.season_number && report.episode_number && (
-                      <span>
-                        S{report.season_number}E{report.episode_number}
-                      </span>
-                    )}
+        <div className="grid gap-3 p-4">
+          {paginatedGroups.map(({ key, reports: group }) => {
+            const [latest] = group;
+            const activeCount = group.filter((report) => isActiveSourceReport(report.status)).length;
+
+            return (
+              <details key={key} className="group rounded-xl border border-slate-800 bg-slate-950/70">
+                <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl p-4 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="break-words font-semibold text-white">{latest.title}</h3>
+                    <p className="break-words text-sm text-slate-400">
+                      {latest.media_type === "movie" ? "Movie" : "TV"}
+                      {latest.media_type === "tv" && latest.season_number != null && latest.episode_number != null
+                        ? " · S" + latest.season_number + "E" + latest.episode_number
+                        : ""}
+                      {" · "}{latest.source_name}
+                    </p>
+                    <p className="text-xs text-slate-400">Latest report · {reportTime(latest.created_at)}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Badge variant="outline" className="border-slate-700 text-slate-200">
+                        {group.length} {group.length === 1 ? "report" : "reports"}
+                      </Badge>
+                      {activeCount > 0 && (
+                        <Badge variant="outline" className="border-amber-500/40 text-amber-200">
+                          {activeCount} active
+                        </Badge>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <Badge variant="outline" className={statusClass(report.status)}>
-                  {report.status}
-                </Badge>
-              </div>
+                  <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400 motion-safe:transition-transform group-open:rotate-180" />
+                </summary>
 
-              <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-3 text-sm">
-                <div className="font-medium text-slate-200">{report.source_name}</div>
-                <a
-                  href={report.source_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-1 block truncate text-xs text-primary hover:underline"
-                  title={report.source_url}
-                >
-                  {report.source_url}
-                </a>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-amber-200">
-                  {reasonLabels[report.reason] || reasonLabels.other}
-                </Badge>
-                <span className="text-xs text-slate-500">
-                  {format(new Date(report.created_at), "MMM d, yyyy HH:mm")}
-                </span>
-              </div>
-
-              {report.notes && (
-                <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-3 text-sm text-slate-300">
-                  {report.notes}
-                </div>
-              )}
-
-              <div className="grid grid-cols-[1fr_auto] gap-2">
-                <Select
-                  value={report.status}
-                  disabled={pendingId === report.id}
-                  onValueChange={(status) => updateStatus(report.id, status)}
-                >
-                  <SelectTrigger className="w-full border-slate-700 text-slate-200">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {statusOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
+                <div className="space-y-3 border-t border-slate-800 p-4">
+                  <Button asChild variant="outline" size="sm" className="border-slate-700 text-slate-200">
+                    <Link href={mediaHref(latest)}>
+                      <ExternalLink aria-hidden="true" className="h-4 w-4" /> Open watch page
+                    </Link>
+                  </Button>
+                  <ul className="space-y-2">
+                    {group.map((report) => (
+                      <li key={report.id} className="grid min-w-0 gap-3 rounded-lg border border-slate-800 bg-slate-900/60 p-3 sm:grid-cols-[minmax(0,1fr)_9rem] sm:items-start">
+                        <div className="min-w-0 space-y-1">
+                          <p className="text-sm font-medium text-slate-200">
+                            {reasonLabels[report.reason] || reasonLabels.other}
+                          </p>
+                          <p className="text-xs text-slate-400">{reportTime(report.created_at)}</p>
+                          {report.notes && <p className="break-words text-sm text-slate-300">{report.notes}</p>}
+                          {/^https?:[/][/]/i.test(report.source_url) && (
+                            <a href={report.source_url} target="_blank" rel="noreferrer" className="block truncate text-xs text-primary hover:underline" title={report.source_url}>
+                              {report.source_url}
+                            </a>
+                          )}
+                        </div>
+                        <Select
+                          value={report.status}
+                          disabled={pendingId !== null}
+                          onValueChange={(status) => void updateStatus(report.id, status)}
+                        >
+                          <SelectTrigger aria-label={"Status for " + latest.title + " report " + report.id} className={"w-full " + statusClass(report.status)}>
+                            {pendingId === report.id ? "Saving…" : <SelectValue />}
+                          </SelectTrigger>
+                          <SelectContent>
+                            {statusOptions.map((option) => (
+                              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </li>
                     ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  asChild
-                  variant="outline"
-                  className="border-slate-700 text-slate-200 hover:bg-slate-800"
-                >
-                  <Link href={mediaHref(report)}>
-                    <ExternalLink className="h-4 w-4" />
-                    <span className="sr-only">Open report media</span>
-                  </Link>
-                </Button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-        </>
+                  </ul>
+                </div>
+              </details>
+            );
+          })}
+        </div>
       )}
-      {filteredReports.length > PAGE_SIZE && (
+      {groups.length > PAGE_SIZE && (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-800 p-4 sm:flex-row">
           <p className="text-sm text-slate-400">
-            Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, filteredReports.length)} of {filteredReports.length}
+            Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, groups.length)} of {groups.length} issues
           </p>
           <div className="flex items-center gap-2">
             <Button
@@ -462,20 +496,20 @@ export function SourceReportsTable({ reports: initialReports }: { reports: Sourc
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              disabled={currentPage === 1}
+              disabled={page === 1}
               className="border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Previous
             </Button>
             <Badge variant="outline" className="border-slate-700 text-slate-300">
-              {currentPage}/{totalPages}
+              {page}/{totalPages}
             </Badge>
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-              disabled={currentPage === totalPages}
+              disabled={page === totalPages}
               className="border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next

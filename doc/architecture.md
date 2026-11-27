@@ -1,6 +1,6 @@
 # CineHub Architecture
 
-CineHub v2.12.0 is a Next.js App Router application with Firebase as the authentication and data backbone. TMDB provides public movie and TV metadata, Firestore stores user/admin data, and route handlers protect server-side writes and operational workflows.
+CineHub v2.13.0 is a Next.js App Router application with Firebase as the authentication and data backbone. TMDB provides public movie and TV metadata, Firestore stores user/admin data, and route handlers protect server-side writes and operational workflows.
 
 ## High-Level System
 
@@ -246,6 +246,8 @@ Keep `NEXT_PUBLIC_APP_URL` accurate in production so metadata, sitemap, and robo
 - Never expose SMTP passwords or Firebase Admin keys in client components.
 
 ## Current Version Focus
+
+Version 2.13.0 adds a Firestore-backed Vietnamese film schedule, a Continue Watching row, and streamlined admin work queues.
 
 Version 2.12.0 focuses on:
 

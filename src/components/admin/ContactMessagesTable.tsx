@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { format } from "date-fns";
 import { Download, Mail, Reply, Send } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { isPendingContactMessage } from "@/lib/admin-work-queue";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,8 +79,10 @@ function downloadCsv(filename: string, rows: ContactMessage[]) {
 
 export function ContactMessagesTable({
   messages: initialMessages,
+  pendingOnly,
 }: {
   messages: ContactMessage[];
+  pendingOnly: boolean;
 }) {
   const [messages, setMessages] = useState(initialMessages);
   const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null);
@@ -86,10 +90,16 @@ export function ContactMessagesTable({
   const [isSending, setIsSending] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const { toast } = useToast();
+  const router = useRouter();
 
-  const totalPages = Math.max(1, Math.ceil(messages.length / PAGE_SIZE));
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
+
+  const visibleMessages = pendingOnly ? messages.filter((message) => isPendingContactMessage(message.status)) : messages;
+  const totalPages = Math.max(1, Math.ceil(visibleMessages.length / PAGE_SIZE));
   const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const paginatedMessages = messages.slice(pageStart, pageStart + PAGE_SIZE);
+  const paginatedMessages = visibleMessages.slice(pageStart, pageStart + PAGE_SIZE);
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -146,6 +156,7 @@ export function ContactMessagesTable({
       );
       setSelectedMessage(null);
       setReplyMessage("");
+      router.refresh();
 
       toast({
         title: "Reply sent",
@@ -170,8 +181,8 @@ export function ContactMessagesTable({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => downloadCsv("cinehub-contact-messages.csv", messages)}
-          disabled={!messages.length}
+          onClick={() => downloadCsv("cinehub-contact-messages.csv", visibleMessages)}
+          disabled={!visibleMessages.length}
           className="min-h-10 border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Download className="mr-2 h-4 w-4" />
@@ -179,7 +190,7 @@ export function ContactMessagesTable({
         </Button>
       </div>
       <div className="grid gap-4">
-        {messages.length ? (
+        {visibleMessages.length ? (
           paginatedMessages.map((message) => (
             <article
               key={message.id}
@@ -241,15 +252,15 @@ export function ContactMessagesTable({
           ))
         ) : (
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 py-12 text-center text-slate-400">
-            No contact messages yet
+            {pendingOnly ? "No messages waiting for a reply" : "No contact messages yet"}
           </div>
         )}
       </div>
 
-      {messages.length > PAGE_SIZE && (
+      {visibleMessages.length > PAGE_SIZE && (
         <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-800 p-4 sm:flex-row">
           <p className="text-sm text-slate-400">
-            Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, messages.length)} of {messages.length}
+            Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, visibleMessages.length)} of {visibleMessages.length}
           </p>
           <div className="flex items-center gap-2">
             <Button

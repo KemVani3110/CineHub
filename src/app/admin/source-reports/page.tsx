@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { AlertTriangle, CheckCircle2, Clock, Flag, Gauge, ShieldAlert, type LucideIcon } from "lucide-react";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { SourceReport, SourceReportsTable } from "@/components/admin/SourceReportsTable";
+import { type SourceReport, SourceReportsTable } from "@/components/admin/SourceReportsTable";
 import { Badge } from "@/components/ui/badge";
 import { buildSourceHealthSummary } from "@/lib/source-health";
 
@@ -27,7 +27,7 @@ function serializeReport(id: string, data: any): SourceReport {
     status: data.status || "open",
     user_id: data.user_id || null,
     notes: data.notes || "",
-    created_at: toIsoString(data.created_at),
+    created_at: data.created_at ? toIsoString(data.created_at) : "",
     updated_at: toIsoString(data.updated_at),
   };
 }
@@ -35,11 +35,11 @@ function serializeReport(id: string, data: any): SourceReport {
 async function getSourceReports() {
   const snapshot = await adminDb
     .collection("source_reports")
-    .orderBy("created_at", "desc")
-    .limit(100)
     .get();
 
-  return snapshot.docs.map((doc) => serializeReport(doc.id, doc.data()));
+  return snapshot.docs
+    .map((doc) => serializeReport(doc.id, doc.data()))
+    .sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0));
 }
 
 function countByStatus(reports: SourceReport[], status: string) {
@@ -81,8 +81,12 @@ function StatCard({
   );
 }
 
-export default async function SourceReportsPage() {
-  const reports = await getSourceReports();
+export default async function SourceReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const [{ status }, reports] = await Promise.all([searchParams, getSourceReports()]);
   const openCount = countByStatus(reports, "open");
   const reviewingCount = countByStatus(reports, "reviewing");
   const resolvedCount = countByStatus(reports, "resolved");
@@ -109,7 +113,7 @@ export default async function SourceReportsPage() {
         <StatCard
           title="Total Reports"
           value={reports.length}
-          detail="Latest 100 reports from Firestore"
+          detail="All submitted playback reports"
           icon={Flag}
         />
         <StatCard
@@ -131,6 +135,15 @@ export default async function SourceReportsPage() {
           icon={CheckCircle2}
         />
       </div>
+
+      <Card className="border-slate-700 bg-slate-900">
+        <CardHeader className="border-b border-slate-800">
+          <CardTitle className="text-white">Playback issues</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <SourceReportsTable key={status} reports={reports} initialStatus={status} />
+        </CardContent>
+      </Card>
 
       <Card className="overflow-hidden border-slate-700 bg-slate-900">
         <CardHeader className="border-b border-slate-800">
@@ -223,15 +236,6 @@ export default async function SourceReportsPage() {
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-slate-700 bg-slate-900">
-        <CardHeader className="border-b border-slate-800">
-          <CardTitle className="text-white">Recent Source Reports</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <SourceReportsTable reports={reports} />
         </CardContent>
       </Card>
     </div>

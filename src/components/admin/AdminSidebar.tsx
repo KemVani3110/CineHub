@@ -20,6 +20,7 @@ import {
   MessageSquare,
   Settings,
   Gauge,
+  Clapperboard,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -70,6 +71,13 @@ const navItems = [
     title: "User Management",
     href: "/admin/users",
     icon: Users,
+    badge: null,
+    section: "Management",
+  },
+  {
+    title: "Vietnamese Films",
+    href: "/admin/vietnamese-films",
+    icon: Clapperboard,
     badge: null,
     section: "Management",
   },

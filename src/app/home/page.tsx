@@ -25,7 +25,9 @@ import {
   withLazyLoading,
   MovieCard,
 } from "@/components/lazy";
+import ContinueWatching from "@/components/sections/ContinueWatching";
 import HeroSection from "@/components/sections/HeroSection";
+import VietnameseFilmBanner from "@/components/sections/VietnameseFilmBanner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BackToTop from "@/components/common/BackToTop";
 import Loading from "@/components/common/Loading";
@@ -81,72 +83,13 @@ const queryClient = new QueryClient({
   },
 });
 
-const backgroundParticles = Array.from({ length: 20 }, (_, index) => ({
-  left: `${(index * 37) % 100}%`,
-  top: `${(index * 53) % 100}%`,
-  animationDelay: `${((index * 17) % 30) / 10}s`,
-  speed: 0.05 + ((index * 13) % 10) / 100,
-}));
-
-// Parallax Background Component
-const ParallaxBackground = () => {
-  const [scrollY, setScrollY] = useState(0);
-
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  return (
-    <div className="fixed inset-0 pointer-events-none overflow-hidden">
-
-      {/* Animated floating orbs */}
-      <div
-        className="absolute top-20 left-10 w-32 h-32 bg-[#4FD1C5]/8 rounded-full blur-3xl animate-pulse"
-        style={{ transform: `translateY(${scrollY * 0.1}px)` }}
-      />
-      <div
-        className="absolute top-40 right-20 w-24 h-24 bg-[#63B3ED]/8 rounded-full blur-2xl animate-pulse delay-1000"
-        style={{ transform: `translateY(${scrollY * 0.15}px)` }}
-      />
-      <div
-        className="absolute bottom-20 left-1/4 w-40 h-40 bg-[#4FD1C5]/5 rounded-full blur-3xl animate-pulse delay-2000"
-        style={{ transform: `translateY(${scrollY * -0.1}px)` }}
-      />
-      <div
-        className="absolute top-1/2 right-1/3 w-28 h-28 bg-[#38B2AC]/6 rounded-full blur-2xl animate-pulse delay-3000"
-        style={{ transform: `translateY(${scrollY * 0.2}px)` }}
-      />
-
-      {/* Floating particles */}
-      <div className="absolute inset-0">
-        {backgroundParticles.map((particle, i) => (
-          <div
-            key={i}
-            className="absolute w-1 h-1 bg-[#4FD1C5]/20 rounded-full animate-pulse"
-            style={{
-              left: particle.left,
-              top: particle.top,
-              animationDelay: particle.animationDelay,
-              transform: `translateY(${scrollY * particle.speed}px)`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Grid pattern overlay */}
-      <div
-        className="absolute inset-0 opacity-[0.03]"
-        style={{
-          backgroundImage: `radial-gradient(circle at 1px 1px, #4FD1C5 1px, transparent 0)`,
-          backgroundSize: "50px 50px",
-          transform: `translateY(${scrollY * 0.05}px)`,
-        }}
-      />
-    </div>
-  );
-};
+const PageBackdrop = () => (
+  <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+    <div className="absolute left-10 top-20 h-32 w-32 rounded-full bg-[#4FD1C5]/8 blur-3xl" />
+    <div className="absolute right-20 top-40 h-24 w-24 rounded-full bg-[#63B3ED]/8 blur-2xl" />
+    <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,#4FD1C5_1px,transparent_0)] bg-[length:50px_50px] opacity-[0.03]" />
+  </div>
+);
 
 // Section Divider
 const SectionDivider = () => (
@@ -325,11 +268,10 @@ export default function HomePage() {
   return (
     <QueryClientProvider client={queryClient}>
       <div
-        className="min-h-screen relative overflow-x-hidden"
+        className="min-h-screen relative overflow-x-clip"
         style={{ backgroundColor: "#0D1B2A", color: "#E0E6ED" }}
       >
-        {/* Parallax Background */}
-        <ParallaxBackground />
+        <PageBackdrop />
 
         <LazyHeader
           onSidebarChange={(open: boolean) => setIsSidebarOpen(open)}
@@ -371,6 +313,7 @@ export default function HomePage() {
 
             {canLoadBelowFold && (
               <>
+                <ContinueWatching />
                 <SectionDivider />
 
                 {/* Recommendations Section */}
@@ -437,7 +380,7 @@ export default function HomePage() {
                       </React.Suspense>
                     </section>
 
-                <SectionDivider />
+                    <VietnameseFilmBanner />
 
                 <section className="relative">
                   <SectionTitle

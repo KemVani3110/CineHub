@@ -37,6 +37,7 @@ import {
   MovieMedia,
 } from "@/components/lazy";
 import MovieRating from "@/components/movie/MovieRating";
+import DetailParallaxHero from "@/components/common/DetailParallaxHero";
 import DetailSkeleton from "@/components/common/DetailSkeleton";
 
 const movieTabs: DetailTabItem[] = [
@@ -126,24 +127,9 @@ export default function MovieDetail() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
-      {/* Hero Section with Backdrop */}
-      <div className="relative min-h-screen overflow-hidden">
-        {/* Background Image */}
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat scale-105"
-          style={{
-            backgroundImage: `url(${getImageUrl(
-              movie.backdrop_path || null,
-              "original"
-            )})`,
-          }}
-        >
-          {/* Multi-layer gradient overlays for better text readability */}
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/60 to-slate-950/40" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-slate-950/20 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/30 via-transparent to-slate-950/70" />
-        </div>
-
+      <DetailParallaxHero
+        backdropUrl={movie.backdrop_path ? getImageUrl(movie.backdrop_path, "original") : undefined}
+      >
         {/* Content Container */}
         <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 min-h-screen flex items-center">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl py-20">
@@ -323,7 +309,7 @@ export default function MovieDetail() {
             </div>
           </div>
         </div>
-      </div>
+      </DetailParallaxHero>
 
       {/* Content Section  */}
       <div className="relative z-10 bg-gradient-to-b from-slate-950 to-slate-900">

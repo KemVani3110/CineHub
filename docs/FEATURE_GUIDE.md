@@ -1,9 +1,11 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v2.12.0.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v2.13.0.
 
 ## Home
 
+- Continue Watching links signed-in users to recently opened films and episodes.
+- The Vietnamese film banner changes at midnight in Vietnam. Admins can override the rotating selection for any date.
 - Hero section renders with a stable fallback-backed item so the first screen does not wait for every below-fold request.
 - Recommended section uses user watchlist/history signals when available and trending fallbacks when needed.
 - Recommendations also use high ratings, favorite actors, and genre taste signals when available.
@@ -129,6 +131,7 @@ Admin starts at Dashboard for the most practical operational view.
 | Dashboard | Fast overview of users, activity, reports, messages, and system state. |
 | Analytics | Product and usage signals with paginated data sections. |
 | User Management | User list, detail dialog, status/role actions, and pagination. |
+| Vietnamese Films | Choose a film for one day or save changes for the selected week. |
 | Source Reports | Review reported playback issues and update status. |
 | Contact Messages | Read messages and reply by email. |
 | Activity Logs | Review admin actions and audit context. |

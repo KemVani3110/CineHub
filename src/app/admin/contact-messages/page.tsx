@@ -1,4 +1,6 @@
 import { Metadata } from "next";
+import Link from "next/link";
+import { isPendingContactMessage } from "@/lib/admin-work-queue";
 import { Mail, MessageSquare, User } from "lucide-react";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import {
@@ -30,19 +32,27 @@ function serializeMessage(id: string, data: any): ContactMessage {
   };
 }
 
-async function getContactMessages() {
-  const snapshot = await adminDb
-    .collection("contact_messages")
-    .orderBy("created_at", "desc")
-    .limit(100)
-    .get();
+async function getContactMessages(pendingOnly: boolean) {
+  const collection = adminDb.collection("contact_messages");
+  const snapshot = pendingOnly
+    ? await collection.get()
+    : await collection.orderBy("created_at", "desc").limit(100).get();
 
-  return snapshot.docs.map((doc) => serializeMessage(doc.id, doc.data()));
+  const messages = snapshot.docs.map((doc) => serializeMessage(doc.id, doc.data()));
+  return pendingOnly
+    ? messages.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
+    : messages;
 }
 
-export default async function ContactMessagesPage() {
-  const messages = await getContactMessages();
-  const newMessages = messages.filter((message) => message.status === "new").length;
+export default async function ContactMessagesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
+  const { status } = await searchParams;
+  const pendingOnly = status === "pending";
+  const messages = await getContactMessages(pendingOnly);
+  const pendingMessages = messages.filter((message) => isPendingContactMessage(message.status));
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-6">
@@ -73,7 +83,7 @@ export default async function ContactMessagesPage() {
               {messages.length.toLocaleString()}
             </div>
             <p className="mt-2 text-xs text-slate-400">
-              Latest 100 messages from Firestore
+              {pendingOnly ? "All contact messages" : "Latest 100 messages"}
             </p>
           </CardContent>
         </Card>
@@ -81,13 +91,13 @@ export default async function ContactMessagesPage() {
         <Card className="border-slate-700 bg-slate-900">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <CardTitle className="text-sm font-medium text-slate-300">
-              New Messages
+              Waiting for a reply
             </CardTitle>
             <Mail className="h-5 w-5 text-primary" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">
-              {newMessages.toLocaleString()}
+              {pendingMessages.length.toLocaleString()}
             </div>
             <p className="mt-2 text-xs text-slate-400">
               Waiting for your review
@@ -114,11 +124,21 @@ export default async function ContactMessagesPage() {
       </div>
 
       <Card className="border-slate-700 bg-slate-900">
-        <CardHeader className="border-b border-slate-800">
-          <CardTitle className="text-white">Recent Messages</CardTitle>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b border-slate-800">
+          <CardTitle className="text-white">{pendingOnly ? "Needs a reply" : "Recent Messages"}</CardTitle>
+          <Link
+            href={pendingOnly ? "/admin/contact-messages" : "/admin/contact-messages?status=pending"}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            {pendingOnly ? "View recent messages" : "Show messages needing a reply"}
+          </Link>
         </CardHeader>
         <CardContent className="p-0">
-          <ContactMessagesTable messages={messages} />
+          <ContactMessagesTable
+            key={String(pendingOnly)}
+            messages={pendingOnly ? pendingMessages : messages}
+            pendingOnly={pendingOnly}
+          />
         </CardContent>
       </Card>
     </div>
