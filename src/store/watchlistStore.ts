@@ -83,7 +83,8 @@ export const useWatchlistStore = create<WatchlistStore>()(
       },
 
       removeFromWatchlist: async (id, mediaType) => {
-        const previousItems = get().items;
+        const { items: previousItems, currentUserEmail: owner } = get();
+        const removed = previousItems.find((item) => item.id === id && item.mediaType === mediaType);
 
         // Optimistically update the UI
         set((state) => ({
@@ -98,23 +99,23 @@ export const useWatchlistStore = create<WatchlistStore>()(
           });
 
           if (!response.ok) {
-            // If the API call fails, revert the optimistic update
-            set(() => ({
-              items: previousItems,
-              error: 'Failed to remove from watchlist',
-            }));
             throw new Error('Failed to remove from watchlist');
           }
         } catch (error) {
-          set({
-            items: previousItems,
-            error: error instanceof Error ? error.message : 'An error occurred'
-          });
+          if (get().currentUserEmail === owner) {
+            set((state) => ({
+              items: removed && !state.items.some((item) => item.id === id && item.mediaType === mediaType)
+                ? [...state.items, removed]
+                : state.items,
+              error: error instanceof Error ? error.message : 'An error occurred',
+            }));
+          }
           throw error;
         }
       },
 
       fetchWatchlist: async () => {
+        const owner = get().currentUserEmail;
         try {
           set({ isLoading: true, error: null });
           const response = await authenticatedFetch('/api/watchlist');
@@ -138,9 +139,11 @@ export const useWatchlistStore = create<WatchlistStore>()(
               addedAt: item.added_at || new Date().toISOString(),
             }));
           
-          set({ items: watchlistItems, isLoading: false });
+          if (get().currentUserEmail === owner) set({ items: watchlistItems, isLoading: false });
         } catch (error) {
-          set({ error: error instanceof Error ? error.message : 'An error occurred', isLoading: false });
+          if (get().currentUserEmail === owner) {
+            set({ error: error instanceof Error ? error.message : 'An error occurred', isLoading: false });
+          }
         }
       },
 

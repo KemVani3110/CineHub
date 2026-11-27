@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { TMDBMovie, TMDBResponse, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre } from '@/types/tmdb';
+import { TMDBMovie, TMDBMovieDetails, TMDBResponse, TMDBTVDetails, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre } from '@/types/tmdb';
 
 export type TMDBMovieListType = 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
 export type TMDBTVListType = 'popular' | 'top_rated' | 'on_the_air';
@@ -184,7 +184,7 @@ const safeTmdbGet = async <T>(url: string, fallback: T): Promise<T> => {
 };
 
 export const fetchMovieMetadata = async (movieId: number, language: string) => {
-  const { data } = await cachedTmdbGet<TMDBMovie>(`/movie/${movieId}`, { params: { language } });
+  const { data } = await cachedTmdbGet<TMDBMovieDetails>(`/movie/${movieId}`, { params: { language } });
   return data;
 };
 
@@ -214,6 +214,11 @@ export const fetchMovieDetails = async (movieId: number) => {
     console.error('Error fetching movie details:', error);
     throw error;
   }
+};
+
+export const fetchTVShowMetadata = async (id: number) => {
+  const { data } = await cachedTmdbGet<TMDBTVDetails>(`/tv/${id}`);
+  return data;
 };
 
 export const fetchTVShowDetails = async (tvShowId: number) => {

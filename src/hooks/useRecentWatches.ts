@@ -6,7 +6,7 @@ import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 
-type RecentWatch = {
+export type RecentWatch = {
   media_type: "movie" | "tv";
   movie_id: number | null;
   tv_id: number | null;

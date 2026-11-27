@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
@@ -22,8 +23,11 @@ import { useToast } from "@/components/ui/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { fetchMovieDetails, fetchTVShowDetails, getImageUrl } from "@/services/tmdb";
+import { fetchMovieMetadata, fetchTVShowMetadata, getImageUrl } from "@/services/tmdb";
 import BackToTop from "@/components/common/BackToTop";
+import { useRecentWatches, type RecentWatch } from "@/hooks/useRecentWatches";
+import { isFutureDate } from "@/lib/trailer-utils";
+import CatalogBackdrop, { catalogBackdropScope } from "@/components/sections/CatalogBackdrop";
 
 type MediaType = "movie" | "tv";
 type FilterType = "all" | MediaType;
@@ -33,6 +37,7 @@ interface WatchlistDetails {
   id: number;
   mediaType: MediaType;
   title: string;
+  originalTitle?: string;
   posterPath: string;
   backdropPath: string;
   releaseDate: string | null;
@@ -43,7 +48,7 @@ interface WatchlistDetails {
   status: string;
 }
 
-interface EnrichedWatchlistItem extends WatchlistDetails {
+export interface EnrichedWatchlistItem extends WatchlistDetails {
   addedAt: string;
 }
 
@@ -65,7 +70,7 @@ function formatRuntime(minutes?: number | null) {
 }
 
 function getStatus(releaseDate?: string | null, fallback?: string) {
-  if (releaseDate && new Date(releaseDate).getTime() > Date.now()) {
+  if (isFutureDate(releaseDate)) {
     return "Upcoming";
   }
   return fallback || "Released";
@@ -137,27 +142,48 @@ function StatCard({
 
 function WatchlistCard({
   item,
+  opened,
+  removing,
   onRemove,
 }: {
   item: EnrichedWatchlistItem;
+  opened?: RecentWatch;
+  removing?: boolean;
   onRemove: (item: EnrichedWatchlistItem) => void;
 }) {
   const detailHref = item.mediaType === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`;
-  const actionHref = item.mediaType === "movie" ? `/watch-movie/${item.id}` : `/tv/${item.id}`;
-  const actionLabel = item.mediaType === "movie" ? "Watch" : "Episodes";
-  const posterUrl = item.posterPath ? getImageUrl(item.posterPath, "w500") : "/images/no-poster.jpg";
+  const upcoming = isFutureDate(item.releaseDate);
+  const season = opened?.current_season;
+  const episode = opened?.current_episode;
+  const canResume = item.mediaType === "tv" && !upcoming &&
+    typeof season === "number" && Number.isInteger(season) && season >= 0 &&
+    typeof episode === "number" && Number.isInteger(episode) && episode > 0;
+  let actionHref = detailHref;
+  let actionLabel = "Details";
+  if (canResume) {
+    actionHref = `/watch-tv/${item.id}/season/${season}/episode/${episode}`;
+    actionLabel = `Resume S${season} E${episode}`;
+  } else if (!upcoming && item.mediaType === "movie") {
+    actionHref = `/watch-movie/${item.id}`;
+    actionLabel = opened ? "Watch again" : "Watch";
+  } else if (!upcoming) {
+    actionLabel = "Episodes";
+  }
+  const posterUrl = item.posterPath ? getImageUrl(item.posterPath, "w500") : null;
 
   return (
     <article className="group overflow-hidden rounded-xl border border-slate-800 bg-slate-950/75 shadow-lg shadow-black/20 transition-colors hover:border-cyan-400/40">
       <Link href={detailHref} className="block">
         <div className="relative aspect-[2/3] overflow-hidden bg-slate-900">
-          <Image
+          {posterUrl ? <Image
             src={posterUrl}
             alt={`${item.title} poster`}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
-          />
+            className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-105"
+          /> : (
+            <div className="absolute inset-0 grid place-items-center text-slate-400"><Film aria-hidden="true" className="size-9" /></div>
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-90" />
 
           <div className="absolute left-3 top-3 flex flex-wrap gap-2">
@@ -231,6 +257,7 @@ function WatchlistCard({
             variant="outline"
             size="icon"
             className="border-red-400/30 text-red-200 hover:bg-red-500/15 hover:text-red-100"
+            disabled={removing}
             onClick={() => onRemove(item)}
             aria-label={`Remove ${item.title} from watchlist`}
           >
@@ -242,139 +269,58 @@ function WatchlistCard({
   );
 }
 
-export function WatchlistPage() {
-  const { items, fetchWatchlist, removeFromWatchlist, isLoading } = useWatchlistStore();
-  const { toast } = useToast();
-  const [detailsByKey, setDetailsByKey] = useState<Record<string, WatchlistDetails>>({});
-  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
+export function WatchlistView({
+  enrichedItems,
+  history,
+  loading,
+  loadError,
+  loadingDetails,
+  removing,
+  onRetry,
+  onRemove,
+}: {
+  enrichedItems: EnrichedWatchlistItem[];
+  history?: RecentWatch[];
+  loading?: boolean;
+  loadError?: boolean;
+  loadingDetails?: boolean;
+  removing?: boolean;
+  onRetry: () => void;
+  onRemove: (item: EnrichedWatchlistItem) => void;
+}) {
   const [filter, setFilter] = useState<FilterType>("all");
   const [sortMode, setSortMode] = useState<SortMode>("recent");
   const [query, setQuery] = useState("");
+  const [onlyUnstarted, setOnlyUnstarted] = useState(false);
 
-  useEffect(() => {
-    fetchWatchlist();
-  }, [fetchWatchlist]);
+  const openedByKey = useMemo(() => {
+    const opened = new Map<string, RecentWatch>();
+    for (const entry of history ?? []) {
+      const id = entry.media_type === "movie" ? entry.movie_id : entry.tv_id;
+      if (id && !opened.has(itemKey(entry.media_type, id))) {
+        opened.set(itemKey(entry.media_type, id), entry);
+      }
+    }
+    return opened;
+  }, [history]);
 
-  useEffect(() => {
-    const safeItems = Array.isArray(items) ? items : [];
-    const missingItems = safeItems.filter((item) => !detailsByKey[itemKey(item.mediaType, item.id)]);
-
-    if (missingItems.length === 0) return;
-
-    let cancelled = false;
-    setIsLoadingDetails(true);
-
-    Promise.all(
-      missingItems.map(async (item) => {
-        try {
-          if (item.mediaType === "movie") {
-            const movie = await fetchMovieDetails(item.id);
-            return {
-              key: itemKey("movie", item.id),
-              details: {
-                id: item.id,
-                mediaType: "movie" as const,
-                title: movie.title || item.title,
-                posterPath: movie.poster_path || item.posterPath,
-                backdropPath: movie.backdrop_path || "",
-                releaseDate: movie.release_date || null,
-                rating: movie.vote_average || 0,
-                overview: movie.overview || "",
-                genres: Array.isArray(movie.genres) ? movie.genres.map((genre: { name: string }) => genre.name) : [],
-                runtimeLabel: formatRuntime(movie.runtime),
-                status: getStatus(movie.release_date, movie.status),
-              },
-            };
-          }
-
-          const show = await fetchTVShowDetails(item.id);
-          return {
-            key: itemKey("tv", item.id),
-            details: {
-              id: item.id,
-              mediaType: "tv" as const,
-              title: show.name || item.title,
-              posterPath: show.poster_path || item.posterPath,
-              backdropPath: show.backdrop_path || "",
-              releaseDate: show.first_air_date || null,
-              rating: show.vote_average || 0,
-              overview: show.overview || "",
-              genres: Array.isArray(show.genres) ? show.genres.map((genre: { name: string }) => genre.name) : [],
-              runtimeLabel: show.number_of_seasons
-                ? `${show.number_of_seasons} ${show.number_of_seasons === 1 ? "season" : "seasons"}`
-                : formatRuntime(show.episode_run_time?.[0]),
-              status: getStatus(show.first_air_date, show.status),
-            },
-          };
-        } catch (error) {
-          console.error(`Error loading ${item.mediaType} ${item.id}:`, error);
-          return {
-            key: itemKey(item.mediaType, item.id),
-            details: {
-              id: item.id,
-              mediaType: item.mediaType,
-              title: item.title,
-              posterPath: item.posterPath,
-              backdropPath: "",
-              releaseDate: null,
-              rating: 0,
-              overview: "",
-              genres: [],
-              runtimeLabel: item.mediaType === "movie" ? "Runtime unknown" : "Seasons unknown",
-              status: "Saved",
-            },
-          };
-        }
-      })
-    )
-      .then((results) => {
-        if (cancelled) return;
-        setDetailsByKey((current) => {
-          const next = { ...current };
-          results.forEach((result) => {
-            next[result.key] = result.details;
-          });
-          return next;
-        });
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingDetails(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [detailsByKey, items]);
-
-  const enrichedItems = useMemo<EnrichedWatchlistItem[]>(() => {
-    const safeItems = Array.isArray(items) ? items : [];
-    return safeItems.map((item) => {
-      const details = detailsByKey[itemKey(item.mediaType, item.id)];
-      return {
-        id: item.id,
-        mediaType: item.mediaType,
-        title: details?.title || item.title,
-        posterPath: details?.posterPath || item.posterPath,
-        backdropPath: details?.backdropPath || "",
-        releaseDate: details?.releaseDate || null,
-        rating: details?.rating || 0,
-        overview: details?.overview || "",
-        genres: details?.genres || [],
-        runtimeLabel: details?.runtimeLabel || (item.mediaType === "movie" ? "Runtime unknown" : "Seasons unknown"),
-        status: details?.status || "Saved",
-        addedAt: item.addedAt,
-      };
-    });
-  }, [detailsByKey, items]);
+  const backgroundPath = useMemo(() => enrichedItems.reduce<EnrichedWatchlistItem | undefined>((latest, item) => {
+    if (!item.backdropPath) return latest;
+    const savedAt = Date.parse(item.addedAt) || 0;
+    const latestSavedAt = latest ? Date.parse(latest.addedAt) || 0 : 0;
+    return !latest || savedAt > latestSavedAt ? item : latest;
+  }, undefined)?.backdropPath, [enrichedItems]);
 
   const filteredItems = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const normalize = (title: string) => title.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").replaceAll("đ", "d");
+    const normalizedQuery = normalize(query.trim());
 
     return enrichedItems
       .filter((item) => filter === "all" || item.mediaType === filter)
+      .filter((item) => !onlyUnstarted || !history || !openedByKey.has(itemKey(item.mediaType, item.id)))
       .filter((item) => {
         if (!normalizedQuery) return true;
-        return item.title.toLowerCase().includes(normalizedQuery);
+        return [item.title, item.originalTitle].some((title) => title && normalize(title).includes(normalizedQuery));
       })
       .sort((a, b) => {
         if (sortMode === "rating") return b.rating - a.rating;
@@ -384,7 +330,7 @@ export function WatchlistPage() {
         }
         return new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime();
       });
-  }, [enrichedItems, filter, query, sortMode]);
+  }, [enrichedItems, filter, history, onlyUnstarted, openedByKey, query, sortMode]);
 
   const stats = useMemo(() => {
     const movies = enrichedItems.filter((item) => item.mediaType === "movie").length;
@@ -402,34 +348,20 @@ export function WatchlistPage() {
     };
   }, [enrichedItems]);
 
-  const handleRemove = async (item: EnrichedWatchlistItem) => {
-    try {
-      await removeFromWatchlist(item.id, item.mediaType);
-      setDetailsByKey((current) => {
-        const next = { ...current };
-        delete next[itemKey(item.mediaType, item.id)];
-        return next;
-      });
-      toast({
-        title: "Removed from Watchlist",
-        description: `${item.title} has been removed.`,
-      });
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Failed to remove from watchlist. Please try again.",
-        variant: "destructive",
-      });
-    }
-  };
-
-  if (isLoading && enrichedItems.length === 0) return <WatchlistSkeleton />;
-  if (!isLoading && enrichedItems.length === 0) return <EmptyWatchlist />;
+  if (loading) return <WatchlistSkeleton />;
+  if (loadError) return (
+    <div role="alert" className="mx-auto mt-8 max-w-xl rounded-xl border border-slate-800 bg-slate-950 p-6">
+      <p className="text-white">We couldn’t load your watchlist.</p>
+      <Button type="button" variant="outline" className="mt-3" onClick={onRetry}>Try again</Button>
+    </div>
+  );
+  if (enrichedItems.length === 0) return <EmptyWatchlist />;
 
   return (
-    <div className="min-h-screen bg-background">
+    <main className={catalogBackdropScope + " relative isolate min-h-screen overflow-clip bg-background"}>
+      <CatalogBackdrop path={backgroundPath} />
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <section className="mb-8 overflow-hidden rounded-xl border border-slate-800 bg-slate-950/80">
+        <section className="mb-8 rounded-xl border border-slate-800 bg-slate-950">
           <div className="grid gap-6 p-5 lg:grid-cols-[1fr_auto] lg:items-end lg:p-7">
             <div>
               <div className="mb-4 inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-100">
@@ -438,8 +370,8 @@ export function WatchlistPage() {
               </div>
               <h1 className="text-3xl font-bold text-white sm:text-4xl">Watchlist</h1>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
-                A practical queue for saved movies and TV shows, sorted with real metadata from TMDB.
-                {isLoadingDetails ? " Updating details..." : ""}
+                Your saved movies and TV shows.
+                {loadingDetails ? " Updating details…" : ""}
               </p>
             </div>
 
@@ -466,6 +398,7 @@ export function WatchlistPage() {
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search your watchlist"
                 placeholder="Search your watchlist"
                 className="border-slate-700 bg-slate-900/80 pl-9 text-white placeholder:text-slate-500"
               />
@@ -480,6 +413,7 @@ export function WatchlistPage() {
                 <button
                   key={option.value}
                   type="button"
+                  aria-pressed={filter === option.value}
                   onClick={() => setFilter(option.value as FilterType)}
                   className={`rounded-md px-3 py-2 text-sm transition-colors ${
                     filter === option.value
@@ -495,6 +429,7 @@ export function WatchlistPage() {
             <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-300">
               <ListFilter className="h-4 w-4 text-cyan-300" />
               <select
+                aria-label="Sort watchlist"
                 value={sortMode}
                 onChange={(event) => setSortMode(event.target.value as SortMode)}
                 className="bg-transparent text-sm text-white outline-none"
@@ -506,13 +441,20 @@ export function WatchlistPage() {
               </select>
             </label>
           </div>
+          {history && (
+            <label className="mt-3 inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-slate-300">
+              <input type="checkbox" checked={onlyUnstarted} onChange={(event) => setOnlyUnstarted(event.target.checked)}
+                className="size-4 rounded border-slate-600 accent-cyan-400" />
+              Not started
+            </label>
+          )}
         </section>
 
         {filteredItems.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-10 text-center">
             <Grid3X3 className="mx-auto h-10 w-10 text-slate-500" />
             <h2 className="mt-4 text-xl font-semibold text-white">No titles match your filters</h2>
-            <p className="mt-2 text-sm text-slate-400">Try clearing the search text or changing the media filter.</p>
+            <p className="mt-2 text-sm text-slate-400">Try clearing the search or adjusting the filters.</p>
           </div>
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -520,7 +462,9 @@ export function WatchlistPage() {
               <WatchlistCard
                 key={`${item.mediaType}-${item.id}-${item.addedAt}`}
                 item={item}
-                onRemove={handleRemove}
+                opened={openedByKey.get(itemKey(item.mediaType, item.id))}
+                removing={removing}
+                onRemove={onRemove}
               />
             ))}
           </div>
@@ -528,6 +472,85 @@ export function WatchlistPage() {
 
         <BackToTop />
       </div>
-    </div>
+    </main>
+  );
+}
+
+export function WatchlistPage({ userEmail }: { userEmail: string }) {
+  const { items, currentUserEmail, setCurrentUser, fetchWatchlist, removeFromWatchlist } = useWatchlistStore();
+  const { toast } = useToast();
+  const history = useRecentWatches();
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
+  const [removing, setRemoving] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setCurrentUser(userEmail);
+    void fetchWatchlist().then(() => {
+      if (!active) return;
+      setLoadState(useWatchlistStore.getState().error ? "error" : "ready");
+    });
+    return () => { active = false; };
+  }, [fetchWatchlist, loadAttempt, setCurrentUser, userEmail]);
+
+  const saved = currentUserEmail === userEmail && loadState === "ready" && Array.isArray(items) ? items : [];
+  const metadata = useQueries({
+    queries: saved.map((item) => ({
+      queryKey: ["watchlist-metadata", item.mediaType, item.id],
+      staleTime: 10 * 60_000,
+      retry: false,
+      queryFn: async () => item.mediaType === "movie"
+        ? fetchMovieMetadata(item.id, "en-US")
+        : fetchTVShowMetadata(item.id),
+    })),
+  });
+  const enrichedItems: EnrichedWatchlistItem[] = saved.map((item, index) => {
+    const details = metadata[index]?.data;
+    const movie = details && "title" in details ? details : undefined;
+    const show = details && "name" in details ? details : undefined;
+    const releaseDate = movie?.release_date || show?.first_air_date || null;
+
+    return {
+      ...item,
+      title: movie?.title || show?.name || item.title,
+      originalTitle: movie?.original_title || show?.original_name,
+      posterPath: details?.poster_path || item.posterPath,
+      backdropPath: details?.backdrop_path || "",
+      releaseDate,
+      rating: details?.vote_average || 0,
+      overview: details?.overview || "",
+      genres: details?.genres?.map((genre) => genre.name) || [],
+      runtimeLabel: show?.number_of_seasons
+        ? show.number_of_seasons + (show.number_of_seasons === 1 ? " season" : " seasons")
+        : item.mediaType === "movie" ? formatRuntime(movie?.runtime) : "Seasons unknown",
+      status: getStatus(releaseDate, details ? details.status : "Saved"),
+    };
+  });
+
+  const remove = async (item: EnrichedWatchlistItem) => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      await removeFromWatchlist(item.id, item.mediaType);
+      toast({ title: "Removed from Watchlist", description: item.title });
+    } catch {
+      toast({ title: "Couldn’t remove title", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <WatchlistView
+      enrichedItems={enrichedItems}
+      history={history}
+      loading={loadState === "loading"}
+      loadError={loadState === "error"}
+      loadingDetails={metadata.some((item) => item.isPending)}
+      removing={removing}
+      onRetry={() => { setLoadState("loading"); setLoadAttempt((attempt) => attempt + 1); }}
+      onRemove={(item) => void remove(item)}
+    />
   );
 }

@@ -21,7 +21,7 @@ function serializeHistory(doc: FirebaseFirestore.QueryDocumentSnapshot | Firebas
     title: data.title || "",
     poster_path: data.poster_path || "",
     watched_at: toIsoString(data.watched_at),
-    current_season: data.current_season || null,
+    current_season: data.current_season ?? null,
     current_episode: data.current_episode || null,
     created_at: toIsoString(data.created_at),
     updated_at: toIsoString(data.updated_at),

@@ -35,7 +35,7 @@ export default function Page() {
   return (
     <>
       <Header />
-      <WatchlistPage />
+      <WatchlistPage key={user.email} userEmail={user.email} />
     </>
   );
 } 
