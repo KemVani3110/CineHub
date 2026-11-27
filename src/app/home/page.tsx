@@ -25,6 +25,8 @@ import {
   withLazyLoading,
   MovieCard,
 } from "@/components/lazy";
+import CatalogBackdrop, { catalogBackdropScope } from "@/components/sections/CatalogBackdrop";
+import { useCatalogBackdrops } from "@/hooks/useCatalogBackdrops";
 import ContinueWatching from "@/components/sections/ContinueWatching";
 import HeroSection from "@/components/sections/HeroSection";
 import VietnameseFilmBanner from "@/components/sections/VietnameseFilmBanner";
@@ -91,25 +93,15 @@ const PageBackdrop = () => (
   </div>
 );
 
-// Section Divider
-const SectionDivider = () => (
-  <div className="relative my-20 flex items-center justify-center">
-    <div className="w-full max-w-md mx-auto">
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gradient-to-r from-transparent via-[#4FD1C5]/30 to-transparent" />
-        </div>
-        <div className="relative flex justify-center">
-          <div className="bg-[#0D1B2A] px-6 py-2 rounded-full border border-[#4FD1C5]/20 backdrop-blur-sm">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 bg-[#4FD1C5] rounded-full animate-pulse" />
-              <div className="w-1 h-1 bg-[#63B3ED] rounded-full animate-pulse delay-300" />
-              <div className="w-1.5 h-1.5 bg-[#4FD1C5] rounded-full animate-pulse delay-600" />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+const SectionDivider = ({ className = "my-12 sm:my-16" }: { className?: string }) => (
+  <div aria-hidden="true" className={"mx-auto flex w-full max-w-3xl items-center " + className}>
+    <span className="h-px flex-1 bg-gradient-to-r from-transparent to-teal-300/25" />
+    <span className="flex items-center gap-2 rounded-full border border-teal-300/15 bg-[#0D1B2A] px-6 py-2">
+      <span className="size-2 rounded-full bg-teal-300/65" />
+      <span className="size-1.5 rounded-full bg-sky-300/60" />
+      <span className="size-2 rounded-full bg-teal-300/65" />
+    </span>
+    <span className="h-px flex-1 bg-gradient-to-l from-transparent to-teal-300/25" />
   </div>
 );
 
@@ -242,6 +234,46 @@ const MovieCardWithPrefetch = ({ movie }: { movie: any }) => {
   );
 };
 
+const catalogShelves = {
+  movies: [
+    { title: "Trending Movies", icon: Flame, subtitle: "Discover what everyone's watching right now", List: LazyPopularMovies },
+    { title: "Top Rated Movies", icon: Trophy, subtitle: "Critically acclaimed and audience favorites", List: LazyTopRatedMovies },
+    { title: "Now Playing", icon: PlayCircle, subtitle: "Currently playing in theaters", List: LazyNowPlayingMovies },
+    { title: "Upcoming Releases", icon: Clock3, subtitle: "Coming soon to theaters", List: LazyUpcomingMovies },
+  ],
+  tv: [
+    { title: "Trending TV Shows", icon: Sparkles, subtitle: "Discover what everyone's watching right now", List: LazyPopularTVShows },
+    { title: "Top Rated TV Shows", icon: Star, subtitle: "Critically acclaimed and audience favorites", List: LazyTopRatedTVShows },
+    { title: "Hot TV Shows", icon: Flame, subtitle: "What's trending right now", List: LazyHotTVShows },
+    { title: "On The Air TV Shows", icon: Star, subtitle: "Currently airing on TV", List: LazyOnTheAirTVShows },
+  ],
+};
+
+function CatalogShelves({ activeSection }: { activeSection: "movies" | "tv" }) {
+  const paths = useCatalogBackdrops(activeSection === "movies" ? "movie" : "tv");
+
+  return catalogShelves[activeSection].map(({ title, icon, subtitle, List }, index) => (
+    <React.Fragment key={title}>
+      {index > 0 && <SectionDivider className="my-6 sm:my-9" />}
+      <section className={catalogBackdropScope + " relative isolate overflow-clip py-7 sm:py-12"}>
+        <CatalogBackdrop path={paths[index]} />
+        <div className="container mx-auto px-4">
+          <SectionTitle icon={icon} subtitle={subtitle}>{title}</SectionTitle>
+          <List />
+        </div>
+      </section>
+      {activeSection === "movies" && index === 0 && (
+        <>
+          <SectionDivider className="my-6 sm:my-9" />
+          <div className="container mx-auto px-4">
+            <VietnameseFilmBanner />
+          </div>
+        </>
+      )}
+    </React.Fragment>
+  ));
+}
+
 export default function HomePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<"movies" | "tv">("movies");
@@ -307,7 +339,7 @@ export default function HomePage() {
             isSidebarOpen ? "ml-70" : ""
           }`}
         >
-          <div className="container mx-auto px-4 py-8">
+          <div className="container mx-auto px-4 pt-8">
             {/* Hero Section */}
             <HeroSection onReady={() => setCanLoadBelowFold(true)} />
 
@@ -337,7 +369,17 @@ export default function HomePage() {
                 </section>
 
                 <SectionDivider />
+              </>
+            )}
+          </div>
 
+          {canLoadBelowFold && (
+            <section
+              id="catalog"
+              aria-label="Browse movies and TV shows"
+              className="scroll-mt-24 pb-8"
+            >
+              <div className="container mx-auto px-4">
                 {/* Enhanced Section Toggle - Mobile Responsive */}
                 <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 mb-20 justify-center items-center px-2">
                   <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 lg:gap-6 w-full max-w-md lg:max-w-none">
@@ -357,180 +399,10 @@ export default function HomePage() {
                     />
                   </div>
                 </div>
-
-                {/* Movies Section */}
-                {activeSection === "movies" && (
-                  <div className="space-y-20">
-                    <section className="relative">
-                      <SectionTitle
-                        icon={Flame}
-                        subtitle="Discover what everyone's watching right now"
-                      >
-                        Trending Movies
-                      </SectionTitle>
-                      <React.Suspense
-                        fallback={
-                          <Loading
-                            message="Loading trending movies..."
-                            showBackdrop={false}
-                          />
-                        }
-                      >
-                        <LazyPopularMovies />
-                      </React.Suspense>
-                    </section>
-
-                    <VietnameseFilmBanner />
-
-                <section className="relative">
-                  <SectionTitle
-                    icon={Trophy}
-                    subtitle="Critically acclaimed and audience favorites"
-                  >
-                    Top Rated Movies
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading top rated movies..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyTopRatedMovies />
-                  </React.Suspense>
-                </section>
-
-                <SectionDivider />
-
-                <section className="relative">
-                  <SectionTitle
-                    icon={PlayCircle}
-                    subtitle="Currently playing in theaters"
-                  >
-                    Now Playing
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading now playing movies..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyNowPlayingMovies />
-                  </React.Suspense>
-                </section>
-
-                <SectionDivider />
-
-                <section className="relative">
-                  <SectionTitle
-                    icon={Clock3}
-                    subtitle="Coming soon to theaters"
-                  >
-                    Upcoming Releases
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading upcoming movies..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyUpcomingMovies />
-                  </React.Suspense>
-                </section>
-                  </div>
-                )}
-
-                {/* TV Shows Section */}
-                {activeSection === "tv" && (
-                  <div className="space-y-20">
-                    <section className="relative">
-                      <SectionTitle
-                        icon={Sparkles}
-                        subtitle="Discover what everyone's watching right now"
-                      >
-                        Trending TV Shows
-                      </SectionTitle>
-                      <React.Suspense
-                        fallback={
-                          <Loading
-                            message="Loading trending TV shows..."
-                            showBackdrop={false}
-                          />
-                        }
-                      >
-                        <LazyPopularTVShows />
-                      </React.Suspense>
-                    </section>
-
-                <SectionDivider />
-
-                <section className="relative">
-                  <SectionTitle
-                    icon={Star}
-                    subtitle="Critically acclaimed and audience favorites"
-                  >
-                    Top Rated TV Shows
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading top rated TV shows..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyTopRatedTVShows />
-                  </React.Suspense>
-                </section>
-
-                <SectionDivider />
-
-                <section className="relative">
-                  <SectionTitle
-                    icon={Flame}
-                    subtitle="What's trending right now"
-                  >
-                    Hot TV Shows
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading hot TV shows..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyHotTVShows />
-                  </React.Suspense>
-                </section>
-
-                <SectionDivider />
-
-                <section className="relative">
-                  <SectionTitle icon={Star} subtitle="Currently airing on TV">
-                    On The Air TV Shows
-                  </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading on the air TV shows..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyOnTheAirTVShows />
-                  </React.Suspense>
-                </section>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+              </div>
+              <CatalogShelves activeSection={activeSection} />
+            </section>
+          )}
         </main>
 
         <LazyFooter isSidebarOpen={isSidebarOpen} />

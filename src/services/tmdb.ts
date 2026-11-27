@@ -188,6 +188,11 @@ export const fetchMovieMetadata = async (movieId: number, language: string) => {
   return data;
 };
 
+export const fetchMediaBackdrop = async (mediaType: "movie" | "tv", id: number) => {
+  const { data } = await cachedTmdbGet<{ backdrop_path: string | null }>(`/${mediaType}/${id}`);
+  return data.backdrop_path;
+};
+
 export const fetchMovieDetails = async (movieId: number) => {
   try {
     const movieDetails = await cachedTmdbGet<any>(`/movie/${movieId}`);

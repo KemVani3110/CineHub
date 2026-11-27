@@ -1,0 +1,31 @@
+@media (prefers-reduced-motion: no-preference) {
+  .catalog .stage {
+    position: sticky;
+    top: 0;
+  }
+
+  @supports (animation-timeline: view()) {
+    .catalog {
+      view-timeline-name: --home-catalog;
+    }
+
+    .catalog .image {
+      inset-block: -56px;
+      animation-name: drift;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --home-catalog;
+    }
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translateY(-52px);
+  }
+
+  to {
+    transform: translateY(52px);
+  }
+}

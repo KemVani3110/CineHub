@@ -1,10 +1,11 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v2.13.1.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v2.13.2.
 
 ## Home
 
 - Continue Watching links signed-in users to recently opened films and episodes.
+- Movie and TV shelves use distinct full-width parallax backdrops. Recent viewing takes priority, with daily picks from each shelf filling the remaining slots.
 - The Vietnamese film banner changes at midnight in Vietnam. Admins can override the rotating selection for any date.
 - Hero section renders with a stable fallback-backed item so the first screen does not wait for every below-fold request.
 - Recommended section uses user watchlist/history signals when available and trending fallbacks when needed.
