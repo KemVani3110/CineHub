@@ -46,6 +46,7 @@ import { useHistoryStore } from "@/store/historyStore";
 import { useHeaderStore } from "@/store/headerStore";
 import { APP_VERSION } from "@/lib/app-info";
 import NotificationBell from "./NotificationBell";
+import ParallaxToggle from "./ParallaxToggle";
 
 interface HeaderProps {
   onSidebarChange?: (isOpen: boolean) => void;
@@ -54,6 +55,7 @@ interface HeaderProps {
 
 const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
   const pathname = usePathname();
+  const hasParallax = pathname === "/home" || pathname === "/watchlist" || appearance === "detail";
   const {
     isMobileMenuOpen,
     isSidebarOpen,
@@ -219,6 +221,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
 
             {/* Right Section */}
             <div className="flex items-center space-x-2 sm:space-x-3">
+              {hasParallax && <ParallaxToggle />}
               {authUser ? (
                 <>
                   {/* Notifications Button */}

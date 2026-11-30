@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useParallaxPreference } from "@/hooks/useParallaxPreference";
 
 export default function DetailParallaxHero({
   backdropUrl,
@@ -11,7 +12,7 @@ export default function DetailParallaxHero({
   children: ReactNode;
 }) {
   const heroRef = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  const { enabled } = useParallaxPreference();
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ["start 12%", "end start"],
@@ -25,10 +26,10 @@ export default function DetailParallaxHero({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-slate-900">
         {backdropUrl && (
           <motion.div
-            className="absolute inset-x-0 -top-[35%] bottom-0 bg-cover bg-center bg-no-repeat motion-reduce:top-0"
+            className={"absolute inset-x-0 bottom-0 bg-cover bg-center bg-no-repeat " + (enabled ? "-top-[35%]" : "top-0")}
             style={{
               backgroundImage: `url(${backdropUrl})`,
-              y: reduceMotion ? 0 : backdropY,
+              y: enabled ? backdropY : 0,
             }}
           />
         )}
