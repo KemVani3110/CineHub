@@ -29,11 +29,15 @@ import {
 } from "@/components/common/VideoPlayer";
 import { EpisodeActions } from "@/components/watch/EpisodeActions";
 import SimilarTVShows from "@/components/tv/SimilarTVShows";
-import { EpisodesList } from "@/components/watch/EpisodesList";
+import { EpisodesList, EpisodesListSkeleton } from "@/components/watch/EpisodesList";
 import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
+
+const playerLayoutClass = "mx-auto max-w-7xl px-3 py-4 sm:px-4";
+const episodeGridClass = "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-4";
+const episodeColumnClass = "mt-4 lg:relative lg:col-start-2 lg:row-start-1 lg:mt-0";
 
 interface StreamingSource {
   name: string;
@@ -174,7 +178,7 @@ export default function WatchTVEpisodePage() {
   };
 
   if (loading) {
-    return <WatchPageSkeleton />;
+    return <WatchPageSkeleton showEpisodes={!isTheaterMode} />;
   }
 
   if (!tvShow) {
@@ -370,8 +374,13 @@ export default function WatchTVEpisodePage() {
       <div className="pt-20 pb-8 sm:pt-24">
         {/* Video Player Section */}
         <div className="w-full">
-          <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4">
-            <div className="relative w-full">
+          <div
+            className={cn(
+              playerLayoutClass,
+              !isTheaterMode && season && episodeGridClass,
+            )}
+          >
+            <div className="relative w-full min-w-0">
               {streamError ? (
                 <div className="aspect-video sm:aspect-[21/9] bg-black/80 flex items-center justify-center">
                   <div className="p-5 text-center text-white sm:p-8">
@@ -449,6 +458,19 @@ export default function WatchTVEpisodePage() {
                 )}
               >
                 {trailerNotice}
+              </div>
+            )}
+            {!isTheaterMode && season && (
+              <div className={episodeColumnClass}>
+                <div className="lg:absolute lg:inset-0">
+                  <EpisodesList
+                    key={`${id}-${season.season_number}`}
+                    showId={Number(id)}
+                    seasons={tvShow.seasons ?? []}
+                    currentSeason={season}
+                    currentEpisodeNumber={Number(episodeNumber)}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -634,24 +656,6 @@ export default function WatchTVEpisodePage() {
                 </CardContent>
               </Card>
 
-              {/* Episodes List */}
-              <Card className="bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90 border-slate-700/50 backdrop-blur-sm shadow-2xl hover:shadow-3xl transition-all duration-300">
-                <CardContent className="p-4 sm:p-6 md:p-8">
-                  <div className="mb-6 flex items-center gap-3 sm:mb-8 sm:gap-4">
-                    <div className="w-1 h-10 bg-gradient-to-b from-[#4FD1C5] to-[#38B2AC] rounded-full"></div>
-                    <h3 className="text-2xl font-bold text-white sm:text-3xl">
-                      Episodes
-                    </h3>
-                    <div className="flex-1 h-px bg-gradient-to-r from-slate-600 via-slate-500 to-transparent"></div>
-                  </div>
-                  <EpisodesList
-                    episodes={season?.episodes || []}
-                    showId={Number(id)}
-                    seasonNumber={Number(seasonNumber)}
-                    currentEpisodeNumber={Number(episodeNumber)}
-                  />
-                </CardContent>
-              </Card>
             </div>
 
             {/* Sidebar */}
@@ -815,7 +819,7 @@ export default function WatchTVEpisodePage() {
 }
 
 // Loading skeleton component
-function WatchPageSkeleton() {
+function WatchPageSkeleton({ showEpisodes }: { showEpisodes: boolean }) {
   return (
     <div className="min-h-screen bg-main">
       {/* Header Skeleton */}
@@ -839,15 +843,42 @@ function WatchPageSkeleton() {
         </div>
       </div>
 
-      <div className="pt-20 pb-8">
-        <div className="max-w-7xl mx-auto px-4">
-          {/* Video Player Skeleton */}
-          <div className="py-6 mb-8">
-            <div className="skeleton w-full aspect-[16/9] sm:aspect-[21/9] rounded-2xl bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 animate-pulse shadow-2xl" />
+      <div className="pt-20 pb-8 sm:pt-24">
+        <div className={cn(playerLayoutClass, showEpisodes && episodeGridClass)}>
+          <div aria-hidden="true" className="min-w-0 space-y-4 motion-safe:animate-pulse">
+            <div className="aspect-video w-full rounded-xl border border-slate-700/50 bg-slate-900 shadow-2xl sm:aspect-[21/9] sm:rounded-2xl" />
+            <div
+              className={cn(
+                "space-y-4 rounded-xl border border-slate-700/50 bg-slate-900 p-4 sm:rounded-2xl sm:p-6",
+                !showEpisodes && "invisible",
+              )}
+            >
+              <div className="space-y-2">
+                <div className="h-5 w-1/3 rounded bg-slate-700" />
+                <div className="h-3 w-1/4 rounded bg-slate-800" />
+              </div>
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                <div className="h-4 w-28 rounded bg-slate-700" />
+                <div className="flex gap-2">
+                  <div className="h-9 w-20 rounded-lg bg-slate-800" />
+                  <div className="h-9 w-20 rounded-lg bg-slate-800" />
+                </div>
+              </div>
+              <div className="h-4 w-24 rounded bg-slate-800" />
+            </div>
           </div>
+          {showEpisodes && (
+            <div className={episodeColumnClass}>
+              <div className="lg:absolute lg:inset-0">
+                <EpisodesListSkeleton />
+              </div>
+            </div>
+          )}
+        </div>
 
+        <div className="max-w-7xl mx-auto px-4">
           {/* Content Skeleton */}
-          <div className="max-w-6xl mx-auto mt-8">
+          <div className="max-w-6xl mx-auto mt-6 sm:mt-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               <div className="lg:col-span-2 space-y-8">
                 {/* Episode Info Card Skeleton */}
@@ -887,25 +918,6 @@ function WatchPageSkeleton() {
                       <div className="skeleton h-10 w-32 rounded-full bg-gradient-to-r from-slate-700 to-slate-600 animate-pulse" />
                       <div className="skeleton h-10 w-24 rounded-full bg-gradient-to-r from-slate-700 to-slate-600 animate-pulse" />
                       <div className="skeleton h-10 w-28 rounded-full bg-gradient-to-r from-slate-700 to-slate-600 animate-pulse" />
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Episodes List Card Skeleton */}
-                <Card className="bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90 border-slate-700/50">
-                  <CardContent className="p-8">
-                    <div className="flex items-center gap-4 mb-8">
-                      <div className="w-1 h-10 bg-gradient-to-b from-[#4FD1C5] to-[#38B2AC] rounded-full" />
-                      <div className="skeleton h-8 w-24 rounded-lg bg-gradient-to-r from-slate-700 to-slate-600 animate-pulse" />
-                      <div className="flex-1 h-px bg-gradient-to-r from-slate-600 to-transparent" />
-                    </div>
-                    <div className="space-y-4">
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        <div
-                          key={i}
-                          className="skeleton h-[120px] w-full rounded-xl bg-gradient-to-r from-slate-700 to-slate-600 animate-pulse"
-                        />
-                      ))}
                     </div>
                   </CardContent>
                 </Card>

@@ -1,340 +1,226 @@
 "use client";
 
-import { TMDBEpisode } from "@/types/tmdb";
-import { format } from "date-fns";
-import { Calendar, Clock, Star, Play, Grid, List } from "lucide-react";
-import { getImageUrl } from "@/services/tmdb";
-import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, Clapperboard, ListVideo, Search } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { isFutureDate } from "@/lib/trailer-utils";
+import { cn } from "@/lib/utils";
+import { fetchSeasonDetails } from "@/services/tmdb";
+import type { TMDBSeason, TMDBSeasonDetails } from "@/types/tmdb";
 
 interface EpisodesListProps {
-  episodes: TMDBEpisode[];
   showId: number;
-  seasonNumber: number;
-  currentEpisodeNumber?: number;
+  seasons: TMDBSeason[];
+  currentSeason: TMDBSeasonDetails;
+  currentEpisodeNumber: number;
+}
+
+const panelClass =
+  "flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-700/60 bg-slate-950/90 shadow-xl";
+const panelHeaderClass =
+  "space-y-3 border-b border-slate-700/60 bg-slate-900/80 p-3 sm:p-4";
+const listClass = "max-h-[22rem] min-h-0 flex-1 p-2 lg:max-h-none";
+const rowClass = "flex min-h-16 items-center gap-2 rounded-lg border px-2 py-1.5";
+const thumbnailClass = "aspect-video w-20 shrink-0 rounded-md bg-slate-800";
+
+function EpisodeThumbnail({ stillPath }: { stillPath?: string }) {
+  const [failed, setFailed] = useState(false);
+
+  return (
+    <span className={cn(thumbnailClass, "relative grid place-items-center overflow-hidden")}>
+      {stillPath && !failed ? (
+        <Image
+          src={`https://image.tmdb.org/t/p/w185${stillPath}`}
+          alt=""
+          fill
+          sizes="80px"
+          className="object-cover"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Clapperboard aria-hidden="true" className="size-4 text-slate-400" />
+      )}
+    </span>
+  );
+}
+
+function EpisodeRowsSkeleton() {
+  return (
+    <div role="status">
+      <span className="sr-only">Loading episodes…</span>
+      <div aria-hidden="true" className="space-y-1.5 motion-safe:animate-pulse">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className={cn(rowClass, "border-transparent")}>
+            <div className="grid w-6 shrink-0 place-items-center">
+              <div className="h-3 w-2 rounded bg-slate-800" />
+            </div>
+            <div className={thumbnailClass} />
+            <div className={cn("h-3 rounded bg-slate-800", index % 2 === 0 ? "w-2/5" : "w-1/3")} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function EpisodesListSkeleton() {
+  return (
+    <div className={panelClass}>
+      <div aria-hidden="true" className={cn(panelHeaderClass, "motion-safe:animate-pulse")}>
+        <div className="flex h-6 items-center justify-between">
+          <div className="h-4 w-24 rounded bg-slate-700" />
+          <div className="h-3 w-16 rounded bg-slate-700" />
+        </div>
+        <div className="h-10 rounded-lg bg-slate-800" />
+        <div className="h-10 rounded-lg bg-slate-800" />
+      </div>
+      <div className={cn(listClass, "overflow-hidden")}>
+        <EpisodeRowsSkeleton />
+      </div>
+    </div>
+  );
 }
 
 export function EpisodesList({
-  episodes,
   showId,
-  seasonNumber,
+  seasons,
+  currentSeason,
   currentEpisodeNumber,
 }: EpisodesListProps) {
-  const router = useRouter();
-  type ViewMode = "detailed" | "compact";
-  const [viewMode, setViewMode] = useState<ViewMode>("detailed");
+  const [selectedSeason, setSelectedSeason] = useState(currentSeason.season_number);
+  const [search, setSearch] = useState("");
+  const isCurrentSeason = selectedSeason === currentSeason.season_number;
+  const seasonQuery = useQuery<TMDBSeasonDetails>({
+    queryKey: ["watch-tv-season", showId, selectedSeason],
+    queryFn: () => fetchSeasonDetails(showId, selectedSeason),
+    enabled: !isCurrentSeason,
+  });
+  const season = isCurrentSeason ? currentSeason : seasonQuery.data;
+  const episodes = season?.episodes ?? [];
+  const query = search.trim().toLowerCase();
+  const visibleEpisodes = episodes.filter((episode) =>
+    `${episode.episode_number} ${episode.name}`.toLowerCase().includes(query),
+  );
+  const seasonOptions = seasons.some((item) => item.season_number === currentSeason.season_number)
+    ? seasons
+    : [currentSeason, ...seasons];
+  const isLoading = !isCurrentSeason && seasonQuery.isPending;
+  const hasError = !isCurrentSeason && seasonQuery.isError && !season;
 
-  const handleEpisodeClick = (episodeNumber: number, episode: TMDBEpisode) => {
-    // Check if episode is available (aired)
-    const isAvailable =
-      !episode.air_date || new Date(episode.air_date) <= new Date();
-
-    if (isAvailable) {
-      router.push(
-        `/watch-tv/${showId}/season/${seasonNumber}/episode/${episodeNumber}`
-      );
-    }
-  };
-
-  // Detailed View (Original)
-  if (viewMode === "detailed") {
-    return (
-      <div className="space-y-4">
-        {/* View Toggle */}
-        <div className="flex justify-end">
-          <div className="flex gap-1 bg-card-custom border border-custom rounded-lg p-1">
-            <Button
-              variant={
-                viewMode === ("detailed" as ViewMode) ? "default" : "ghost"
-              }
-              size="sm"
-              onClick={() => setViewMode("detailed")}
-              className="px-3 py-1.5 text-xs cursor-pointer"
-            >
-              <List className="w-3 h-3 mr-1" />
-              Detailed
-            </Button>
-            <Button
-              variant={
-                viewMode === ("compact" as ViewMode) ? "default" : "ghost"
-              }
-              size="sm"
-              onClick={() => setViewMode("compact")}
-              className="px-3 py-1.5 text-xs cursor-pointer"
-            >
-              <Grid className="w-3 h-3 mr-1" />
-              Compact
-            </Button>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          {episodes.map((episode) => {
-            // Check if episode is available (aired)
-            const isAvailable =
-              !episode.air_date || new Date(episode.air_date) <= new Date();
-            const isComingSoon =
-              episode.air_date && new Date(episode.air_date) > new Date();
-
-            return (
-              <div
-                key={episode.id}
-                className={`flex gap-4 p-4 bg-card-custom rounded-lg border border-custom transition-all duration-300 group ${
-                  isAvailable
-                    ? "hover:bg-accent/5 hover:border-accent/20 cursor-pointer"
-                    : "opacity-60 cursor-not-allowed border-border/20"
-                } ${
-                  currentEpisodeNumber === episode.episode_number
-                    ? "ring-2 ring-accent bg-accent/5 border-accent/20"
-                    : ""
-                }`}
-                onClick={() =>
-                  handleEpisodeClick(episode.episode_number, episode)
-                }
-              >
-                {/* Episode Thumbnail */}
-                <div className="relative w-24 h-16 sm:w-32 sm:h-20 flex-shrink-0 rounded-lg overflow-hidden bg-muted">
-                  {episode.still_path ? (
-                    <img
-                      src={getImageUrl(episode.still_path, "w500")}
-                      alt={episode.name}
-                      className="w-full h-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-muted">
-                      <Play className="w-6 h-6 text-muted-foreground" />
-                    </div>
-                  )}
-
-                  {/* Play Button Overlay or Coming Soon */}
-                  {isComingSoon ? (
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col items-center justify-center">
-                      <div className="bg-gradient-to-r from-[#f4b400] to-[#e6a800] rounded-full px-3 py-1.5 shadow-lg mb-2 border border-[#f4b400]/30">
-                        <span className="text-[#0d1b2a] text-xs font-bold">
-                          Coming Soon
-                        </span>
-                      </div>
-                      {episode.air_date && (
-                        <div className="bg-black/70 backdrop-blur-sm rounded-full px-2 py-1">
-                          <span className="text-white text-xs font-medium">
-                            {format(new Date(episode.air_date), "MMM d, yyyy")}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                      <div className="w-10 h-10 bg-accent rounded-full flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-300">
-                        <Play
-                          className="w-5 h-5 text-white ml-0.5"
-                          fill="currentColor"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Episode Number Badge */}
-                  <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded">
-                    {episode.episode_number}
-                  </div>
-                </div>
-
-                {/* Episode Info */}
-                <div className="flex-1 min-w-0 space-y-2">
-                  {/* Title and Rating */}
-                  <div className="flex items-start justify-between gap-2">
-                    <h5
-                      className={`font-semibold text-sm sm:text-base line-clamp-2 transition-colors ${
-                        isAvailable
-                          ? "text-foreground group-hover:text-accent"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      {episode.name}
-                    </h5>
-                    {episode.vote_average > 0 && (
-                      <div className="flex items-center gap-1 flex-shrink-0 bg-accent/20 px-2 py-1 rounded-full">
-                        <Star className="w-3 h-3 text-accent fill-current" />
-                        <span className="text-accent text-xs font-medium">
-                          {episode.vote_average.toFixed(1)}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Air Date and Runtime */}
-                  <div className="flex items-center gap-4 text-xs sm:text-sm text-sub">
-                    {episode.air_date && (
-                      <div className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />
-                        <span
-                          className={
-                            isComingSoon ? "text-[#f4b400] font-medium" : ""
-                          }
-                        >
-                          {format(new Date(episode.air_date), "MMM d, yyyy")}
-                          {isComingSoon && " (upcoming)"}
-                        </span>
-                      </div>
-                    )}
-                    {episode.runtime && (
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        <span>{episode.runtime} min</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Overview */}
-                  {episode.overview && (
-                    <p className="text-xs sm:text-sm text-sub line-clamp-2 leading-relaxed">
-                      {episode.overview}
-                    </p>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // Compact Grid View
   return (
-    <div className="space-y-4">
-      {/* View Toggle */}
-      <div className="flex justify-end">
-        <div className="flex gap-1 bg-card-custom border border-custom rounded-lg p-1">
-          <Button
-            variant={
-              viewMode === ("detailed" as ViewMode) ? "default" : "ghost"
-            }
-            size="sm"
-            onClick={() => setViewMode("detailed")}
-            className="px-3 py-1.5 text-xs cursor-pointer"
+    <section aria-labelledby="watch-episodes-heading" className={panelClass}>
+      <div className={panelHeaderClass}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="watch-episodes-heading" className="flex items-center gap-2 text-base font-semibold text-white">
+            <ListVideo aria-hidden="true" className="size-5 text-teal-300" />
+            Episodes
+          </h2>
+          {season && (
+            <span className="text-xs tabular-nums text-slate-300">
+              {episodes.length} {episodes.length === 1 ? "episode" : "episodes"}
+            </span>
+          )}
+        </div>
+        <div className="relative">
+          <select
+            aria-label="Season"
+            value={selectedSeason}
+            onChange={(event) => {
+              setSelectedSeason(Number(event.target.value));
+              setSearch("");
+            }}
+            className="h-10 w-full appearance-none rounded-lg border border-slate-700 bg-slate-800 py-1 pl-3 pr-9 text-sm text-white focus-visible:outline-2 focus-visible:outline-teal-300"
           >
-            <List className="w-3 h-3 mr-1" />
-            Detailed
-          </Button>
-          <Button
-            variant={viewMode === ("compact" as ViewMode) ? "default" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("compact")}
-            className="px-3 py-1.5 text-xs cursor-pointer"
-          >
-            <Grid className="w-3 h-3 mr-1" />
-            Compact
-          </Button>
+            {seasonOptions.map((item) => (
+              <option key={item.season_number} value={item.season_number}>
+                {item.name || `Season ${item.season_number}`}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-3 size-4 text-slate-300" />
+        </div>
+        <div className="relative">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
+          <input
+            type="search"
+            aria-label="Search episodes in this season"
+            placeholder="Search episodes"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="h-10 w-full rounded-lg border border-slate-700 bg-slate-950 py-1 pl-9 pr-3 text-sm text-white placeholder:text-slate-400 focus-visible:outline-2 focus-visible:outline-teal-300"
+          />
         </div>
       </div>
 
-      {/* Grid Layout */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-        {episodes.map((episode) => {
-          // Check if episode is available (aired)
-          const isAvailable =
-            !episode.air_date || new Date(episode.air_date) <= new Date();
-          const isComingSoon =
-            episode.air_date && new Date(episode.air_date) > new Date();
-
-          return (
-            <div
-              key={episode.id}
-              className={`bg-card-custom rounded-lg border border-custom transition-all duration-300 group overflow-hidden ${
-                isAvailable
-                  ? "hover:bg-accent/5 hover:border-accent/20 cursor-pointer"
-                  : "opacity-60 cursor-not-allowed border-border/20"
-              } ${
-                currentEpisodeNumber === episode.episode_number
-                  ? "ring-2 ring-accent bg-accent/5 border-accent/20"
-                  : ""
-              }`}
-              onClick={() =>
-                handleEpisodeClick(episode.episode_number, episode)
-              }
+      <div key={selectedSeason} className={cn(listClass, "overflow-y-auto overscroll-contain")}>
+        {isLoading ? (
+          <EpisodeRowsSkeleton />
+        ) : hasError ? (
+          <div className="px-3 py-4 text-sm text-slate-300">
+            <p role="status">Could not load this season.</p>
+            <button
+              type="button"
+              className="mt-2 min-h-9 font-medium text-teal-300 underline"
+              onClick={() => void seasonQuery.refetch()}
             >
-              {/* Episode Thumbnail */}
-              <div className="relative aspect-video w-full bg-muted">
-                {episode.still_path ? (
-                  <img
-                    src={getImageUrl(episode.still_path, "w500")}
-                    alt={episode.name}
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-muted">
-                    <Play className="w-6 h-6 text-muted-foreground" />
-                  </div>
-                )}
-
-                {/* Play Button Overlay or Coming Soon */}
-                {isComingSoon ? (
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex flex-col items-center justify-center">
-                    <div className="bg-gradient-to-r from-[#f4b400] to-[#e6a800] rounded-full px-2 py-1 shadow-lg border border-[#f4b400]/30">
-                      <span className="text-[#0d1b2a] text-xs font-bold">
-                        Coming Soon
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                    <div className="w-8 h-8 bg-accent rounded-full flex items-center justify-center shadow-lg transform scale-90 group-hover:scale-100 transition-transform duration-300">
-                      <Play
-                        className="w-4 h-4 text-white ml-0.5"
-                        fill="currentColor"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Episode Number Badge */}
-                <div className="absolute top-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded font-medium">
-                  {episode.episode_number}
-                </div>
-              </div>
-
-              {/* Episode Info */}
-              <div className="p-4 space-y-2">
-                {/* Title */}
-                <h5
-                  className={`font-medium text-sm line-clamp-2 transition-colors leading-tight ${
-                    isAvailable
-                      ? "text-foreground group-hover:text-accent"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {episode.name}
-                </h5>
-
-                {/* Meta Info */}
-                <div className="flex items-center justify-between text-xs text-sub">
-                  {episode.runtime && (
-                    <div className="flex items-center gap-1">
-                      <Clock className="w-3 h-3" />
-                      <span>{episode.runtime}m</span>
-                    </div>
-                  )}
-
-                  {episode.air_date && (
-                    <span
-                      className={`text-xs ${
-                        isComingSoon ? "text-[#f4b400] font-medium" : ""
-                      }`}
+              Retry
+            </button>
+          </div>
+        ) : visibleEpisodes.length === 0 ? (
+          <p role="status" className="px-3 py-4 text-sm text-slate-300">
+            {query ? "No matching episodes." : "No episodes available."}
+          </p>
+        ) : (
+          <ul className="space-y-1.5">
+            {visibleEpisodes.map((episode) => {
+              const isCurrent = isCurrentSeason && episode.episode_number === currentEpisodeNumber;
+              const isUpcoming = isFutureDate(episode.air_date);
+              const episodeClass = cn(
+                rowClass,
+                "text-sm",
+                isCurrent
+                  ? "border-teal-400/50 bg-teal-400/10 text-teal-100"
+                  : "border-transparent text-slate-100",
+                isUpcoming && !isCurrent && "text-slate-400",
+              );
+              const content = (
+                <>
+                  <span className="w-6 shrink-0 text-center text-xs font-semibold tabular-nums text-slate-300">
+                    {episode.episode_number}
+                  </span>
+                  <EpisodeThumbnail key={episode.still_path} stillPath={episode.still_path} />
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 break-words font-medium">{episode.name || `Episode ${episode.episode_number}`}</span>
+                    {isCurrent ? (
+                      <span className="mt-0.5 block text-xs text-teal-300">Selected</span>
+                    ) : isUpcoming && (
+                      <span className="mt-0.5 block text-xs">Coming soon</span>
+                    )}
+                  </span>
+                </>
+              );
+              return (
+                <li key={episode.id}>
+                  {isUpcoming ? (
+                    <div aria-current={isCurrent ? "page" : undefined} className={episodeClass}>{content}</div>
+                  ) : (
+                    <Link
+                      href={`/watch-tv/${showId}/season/${selectedSeason}/episode/${episode.episode_number}`}
+                      prefetch={false}
+                      aria-current={isCurrent ? "page" : undefined}
+                      className={cn(episodeClass, "hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-teal-300 focus-visible:-outline-offset-2")}
                     >
-                      {format(new Date(episode.air_date), "MMM d")}
-                      {isComingSoon && " (upcoming)"}
-                    </span>
+                      {content}
+                    </Link>
                   )}
-                </div>
-              </div>
-            </div>
-          );
-        })}
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-    </div>
+    </section>
   );
 }
