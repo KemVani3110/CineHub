@@ -36,7 +36,8 @@ import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
 
 const playerLayoutClass = "mx-auto max-w-7xl px-3 py-4 sm:px-4";
-const episodeGridClass = "lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-x-4";
+const episodeGridClass =
+  "lg:grid lg:max-w-[90rem] lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-x-6 xl:grid-cols-[minmax(0,1fr)_30rem] 2xl:grid-cols-[minmax(0,1fr)_34rem]";
 const episodeColumnClass = "mt-4 lg:relative lg:col-start-2 lg:row-start-1 lg:mt-0";
 
 interface StreamingSource {
