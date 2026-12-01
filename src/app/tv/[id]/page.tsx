@@ -132,16 +132,21 @@ export default function TVShowDetail() {
     : "Air date unknown";
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <Tabs
+      value={activeTab}
+      onValueChange={handleTabChange}
+      className="block min-h-screen bg-slate-950 text-white"
+    >
       <DetailParallaxHero
         backdropUrl={tvShow.backdrop_path ? getImageUrl(tvShow.backdrop_path, "original") : undefined}
+        mobileBackdropUrl={tvShow.backdrop_path ? getImageUrl(tvShow.backdrop_path, "w780") : undefined}
       >
         {/* Content Container */}
         <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 min-h-screen flex items-center">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl pb-20 pt-24 lg:pt-28">
             {/* TV Show Poster */}
             <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start order-1 lg:order-1">
-              <div className="relative group w-full max-w-sm mx-auto lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">
+              <div className="relative group w-full mx-auto max-w-[clamp(15rem,58vw,17rem)] sm:max-w-sm lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">
                 {/* Gradient border effect */}
                 <div className="absolute -inset-1 bg-gradient-to-r from-[#4fd1c5] to-[#38b2ac] rounded-2xl blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
 
@@ -315,61 +320,54 @@ export default function TVShowDetail() {
             </div>
           </div>
         </div>
+        <div className="relative z-10 container mx-auto -mt-12 px-4 pb-4 sm:px-6 lg:px-8">
+          <DetailTabsNav tabs={tvTabs} value={activeTab} />
+        </div>
       </DetailParallaxHero>
 
-      {/* Content Section */}
-      <div className="relative z-10 bg-gradient-to-b from-slate-950 to-slate-900">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-20 -mt-16">
-          {/* Tabs Section */}
-          <Tabs
-            value={activeTab}
-            onValueChange={handleTabChange}
-            className="w-full"
-          >
-            <DetailTabsNav tabs={tvTabs} />
+      <div className="bg-gradient-to-b from-slate-950 to-slate-900">
+        <div className="container mx-auto px-4 pt-4 pb-20 sm:px-6 sm:pt-6 lg:px-8">
+          {/* Tab Content */}
+          <div className="bg-slate-900/30 backdrop-blur-sm rounded-2xl border border-slate-700/30 p-4 sm:p-6 md:p-8">
+            <TabsContent value="overview" className="mt-0">
+              <TVShowOverview tvShow={tvShow} />
+            </TabsContent>
 
-            {/* Tab Content */}
-            <div className="bg-slate-900/30 backdrop-blur-sm rounded-2xl border border-slate-700/30 p-4 sm:p-6 md:p-8">
-              <TabsContent value="overview" className="mt-0">
-                <TVShowOverview tvShow={tvShow} />
-              </TabsContent>
+            <TabsContent value="cast" className="mt-0">
+              <TVShowCast tvShow={tvShow} isLoading={loading} />
+            </TabsContent>
 
-              <TabsContent value="cast" className="mt-0">
-                <TVShowCast tvShow={tvShow} isLoading={loading} />
-              </TabsContent>
+            <TabsContent value="seasons" className="mt-0">
+              <TVShowSeasons tvShow={tvShow} />
+            </TabsContent>
 
-              <TabsContent value="seasons" className="mt-0">
-                <TVShowSeasons tvShow={tvShow} />
-              </TabsContent>
-
-              <TabsContent value="reviews" className="mt-0">
-                <TVShowReviews
-                  reviews={
-                    tvShow.reviews || {
-                      page: 1,
-                      results: [],
-                      total_pages: 0,
-                      total_results: 0,
-                    }
+            <TabsContent value="reviews" className="mt-0">
+              <TVShowReviews
+                reviews={
+                  tvShow.reviews || {
+                    page: 1,
+                    results: [],
+                    total_pages: 0,
+                    total_results: 0,
                   }
-                  tvShowId={tvShow.id}
-                />
-              </TabsContent>
+                }
+                tvShowId={tvShow.id}
+              />
+            </TabsContent>
 
-              <TabsContent value="media" className="mt-0">
-                <TVShowMedia
-                  videos={tvShow.videos || { results: [] }}
-                  tvShowTitle={tvShow.name}
-                />
-              </TabsContent>
+            <TabsContent value="media" className="mt-0">
+              <TVShowMedia
+                videos={tvShow.videos || { results: [] }}
+                tvShowTitle={tvShow.name}
+              />
+            </TabsContent>
 
-              <TabsContent value="similar" className="mt-0">
-                <SimilarTVShows tvShow={tvShow} />
-              </TabsContent>
-            </div>
-          </Tabs>
+            <TabsContent value="similar" className="mt-0">
+              <SimilarTVShows tvShow={tvShow} />
+            </TabsContent>
+          </div>
         </div>
       </div>
-    </div>
+    </Tabs>
   );
 }

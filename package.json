@@ -1,6 +1,6 @@
 {
   "name": "cinehub",
-  "version": "2.13.2",
+  "version": "2.13.3",
   "private": true,
   "scripts": {
     "dev": "set NODE_OPTIONS=--no-deprecation && next dev",

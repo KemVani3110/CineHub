@@ -1,6 +1,7 @@
 "use client";
 
 import { Skeleton } from "@/components/ui/skeleton";
+import { DetailTabsNavSkeleton } from "@/components/common/DetailTabsNav";
 
 interface DetailSkeletonProps {
   type?: "movie" | "tv";
@@ -8,28 +9,11 @@ interface DetailSkeletonProps {
 
 const DetailSkeleton = ({ type = "movie" }: DetailSkeletonProps) => {
   const icon = type === "movie" ? "🎬" : "📺";
-  const tabs =
-    type === "movie"
-      ? [
-          "Overview",
-          "Cast & Crew",
-          "Reviews",
-          "Photos & Videos",
-          "Similar Movies",
-        ]
-      : [
-          "Overview",
-          "Cast & Crew",
-          "Seasons",
-          "Reviews",
-          "Photos & Videos",
-          "Similar Shows",
-        ];
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       {/* Hero Section Skeleton */}
-      <div className="relative min-h-screen overflow-hidden">
+      <div className="relative min-h-screen overflow-clip">
         {/* Background Skeleton */}
         <div className="absolute inset-0">
           <Skeleton className="w-full h-full bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950" />
@@ -42,7 +26,7 @@ const DetailSkeleton = ({ type = "movie" }: DetailSkeletonProps) => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl pb-20 pt-24 lg:pt-28">
             {/* Poster Skeleton */}
             <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start">
-              <div className="relative w-full max-w-sm">
+              <div className="relative w-full max-w-[clamp(15rem,58vw,17rem)] sm:max-w-sm">
                 <div className="relative w-full aspect-[2/3] rounded-xl overflow-hidden shadow-2xl border border-slate-700/50 bg-slate-800">
                   <div className="absolute inset-0 bg-gradient-to-r from-slate-700/30 to-slate-600/30 rounded-xl blur-sm opacity-50 animate-pulse" />
                   <Skeleton className="w-full h-full bg-gradient-to-br from-slate-700 via-slate-800 to-slate-700" />
@@ -111,33 +95,14 @@ const DetailSkeleton = ({ type = "movie" }: DetailSkeletonProps) => {
             </div>
           </div>
         </div>
+        <div className="relative z-10 container mx-auto -mt-12 px-4 pb-4 sm:px-6 lg:px-8">
+          <DetailTabsNavSkeleton count={type === "movie" ? 5 : 6} />
+        </div>
       </div>
 
       {/* Content Section Skeleton */}
-      <div className="relative z-10 bg-gradient-to-b from-slate-950 to-slate-900">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8 pb-20 -mt-16">
-          {/* Tabs Skeleton */}
-          <div className="mb-8">
-            <div className="rounded-2xl border border-slate-700/45 bg-slate-950/70 p-1.5 shadow-lg shadow-black/20 backdrop-blur-md">
-              <div
-                className={`grid min-w-max grid-flow-col auto-cols-[minmax(132px,1fr)] gap-1 overflow-x-auto md:min-w-0 ${
-                  tabs.length === 5 ? "md:grid-cols-5" : "md:grid-cols-6"
-                }`}
-              >
-                {tabs.map((tab, i) => (
-                  <div
-                    key={i}
-                    className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-transparent px-3 py-3"
-                  >
-                    <Skeleton className="h-8 w-8 rounded-full bg-slate-700" />
-                    <Skeleton className="h-4 w-20 bg-slate-700" />
-                    <span className="sr-only">{tab}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
+      <div className="bg-gradient-to-b from-slate-950 to-slate-900">
+        <div className="container mx-auto px-4 pt-4 pb-20 sm:px-6 sm:pt-6 lg:px-8">
           {/* Tab Content Skeleton */}
           <div className="bg-slate-900/30 backdrop-blur-sm rounded-2xl border border-slate-700/30 p-6">
             <div className="space-y-6">

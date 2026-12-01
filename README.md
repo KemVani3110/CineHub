@@ -7,7 +7,7 @@
 <h3 align="center">A production-style movie and TV discovery platform built with Next.js, Firebase, Firestore, TMDB, and Vercel.</h3>
 
 <p align="center">
-  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-2.13.2-14b8a6?style=for-the-badge" /></a>
+  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-2.13.3-14b8a6?style=for-the-badge" /></a>
   <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.19-black?style=for-the-badge&logo=nextdotjs" /></a>
   <a href="#"><img alt="React" src="https://img.shields.io/badge/React-19.1.8-61dafb?style=for-the-badge&logo=react&logoColor=111827" /></a>
   <a href="#"><img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-f59e0b?style=for-the-badge&logo=firebase&logoColor=111827" /></a>
@@ -215,8 +215,10 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 ## Current Version
 
 ```text
-2.13.2
+2.13.3
 ```
+
+Version 2.13.3 updates the movie and TV detail tabs with an animated indicator over the parallax artwork. Phones use a separately framed backdrop and lighter scroll movement. The TV player and episode list also scale up on wide screens.
 
 Version 2.13.2 adds full-width parallax backdrops for each Movie and TV shelf, chosen from recent viewing and rotating catalog picks, with three-dot dividers between shelves.
 
