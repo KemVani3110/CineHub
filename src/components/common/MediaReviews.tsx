@@ -1,472 +1,388 @@
-import { TMDBReviews } from "@/types/tmdb";
-import {
-  Star,
-  Calendar,
-  User,
-  ChevronLeft,
-  ChevronRight,
-  MessageSquare,
-  ThumbsUp,
-} from "lucide-react";
-import { getImageUrl } from "@/services/tmdb";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useState, useEffect, useCallback } from "react";
-import { Review } from "@/types/review";
-import { Badge } from "@/components/ui/badge";
-import useRatingStore from "@/store/ratingStore";
-import { useAuth } from "@/hooks/useAuth";
-import { authenticatedFetch } from "@/lib/firebase-auth-api";
+"use client";
 
-interface MediaReviewsProps {
-  reviews: TMDBReviews;
-  mediaId: number;
-  mediaType: "movie" | "tv";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, MessageSquare, Star } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
+import { useRating } from "@/hooks/useRating";
+import { cn } from "@/lib/utils";
+import { getImageUrl } from "@/services/tmdb";
+import useRatingStore from "@/store/ratingStore";
+import type { Rating, Review } from "@/types/review";
+import type { TMDBReviews } from "@/types/tmdb";
+
+type MediaType = Review["mediaType"];
+
+interface ReviewEntry {
+  id: string;
+  author: string;
+  avatar?: string;
+  content: string;
+  rating: number | null;
+  date: string;
+  edited: boolean;
+  source: "CineHub" | "TMDB";
+  isOwn?: boolean;
+}
+
+const starValues = [1, 2, 3, 4, 5];
+const reviewsPerPage = 3;
+const excerptLength = 480;
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const scoreFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const cardClass = "rounded-2xl border border-slate-700/65 bg-slate-900/65";
+
+function toFiveStarRating(value: number | undefined, scale: 5 | 10) {
+  return typeof value === "number" && value > 0 && value <= scale
+    ? (value / scale) * 5
+    : null;
+}
+
+function tmdbAvatar(path?: string) {
+  if (!path) return undefined;
+  if (path.startsWith("/https://")) return path.slice(1);
+  return path.startsWith("https://") ? path : getImageUrl(path);
+}
+
+function ReviewScore({ rating }: { rating: number }) {
+  const scoreId = useId();
+  const score = scoreFormatter.format(rating);
+
+  return (
+    <div role="img" aria-label={`${score} out of 5 stars`} className="flex shrink-0 items-center gap-2">
+      <span aria-hidden="true" className="flex gap-0.5">
+        {starValues.map((star) => {
+          const fill = Math.min(1, Math.max(0, rating - (star - 1))) * 100;
+          const fillId = `${scoreId}-${star}`;
+          return (
+            <Star
+              key={star}
+              className={cn("size-4", fill ? "text-teal-300" : "text-slate-500")}
+              fill={`url(#${fillId})`}
+            >
+              <defs>
+                <linearGradient id={fillId}>
+                  <stop offset={`${fill}%`} stopColor="currentColor" />
+                  <stop offset={`${fill}%`} stopColor="currentColor" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+            </Star>
+          );
+        })}
+      </span>
+      <span aria-hidden="true" className="text-sm font-semibold tabular-nums text-teal-200">
+        {score}<span className="text-slate-400">/5</span>
+      </span>
+    </div>
+  );
+}
+
+function ReviewCard({ review }: { review: ReviewEntry }) {
+  const [expanded, setExpanded] = useState(false);
+  const contentId = useId();
+  const date = new Date(review.date);
+  const hasDate = Number.isFinite(date.getTime());
+  const long = review.content.length > excerptLength;
+  const content = long && !expanded
+    ? `${review.content.slice(0, excerptLength).trimEnd()}…`
+    : review.content;
+
+  return (
+    <article className={cn(cardClass, "p-4 sm:p-5", review.isOwn && "border-teal-300/30")}>
+      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar className="size-10 shrink-0 border border-slate-700 sm:size-11">
+            <AvatarImage src={review.avatar} alt="" />
+            <AvatarFallback className="bg-teal-950 text-sm font-semibold text-teal-200">
+              {review.author.slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <h4 className="break-words font-semibold text-white">{review.author}</h4>
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+              <span className={review.source === "CineHub" ? "text-teal-200" : undefined}>
+                {review.isOwn ? "Your review" : review.source}
+              </span>
+              {hasDate && <time dateTime={date.toISOString()}>{dateFormatter.format(date)}</time>}
+              {review.edited && <span>Edited</span>}
+            </p>
+          </div>
+        </div>
+        {review.rating !== null && <ReviewScore rating={review.rating} />}
+      </header>
+      <p id={contentId} className="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200 sm:text-base">
+        {content}
+      </p>
+      {long && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={contentId}
+          onClick={() => setExpanded(!expanded)}
+          className="mt-2 min-h-10 rounded text-sm font-semibold text-teal-200 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+        >
+          {expanded ? "Show less" : "Read full review"}
+        </button>
+      )}
+    </article>
+  );
+}
+
+function ReviewComposer({
+  signedIn,
+  busy,
+  savedRating,
+  savedReview,
+  save,
+}: {
+  signedIn: boolean;
+  busy: boolean;
+  savedRating: Rating | null;
+  savedReview: Review | null;
+  save: (rating: number, content?: string) => Promise<Rating>;
+}) {
+  const fieldId = useId();
+  const [draftRating, setDraftRating] = useState<number | null>(null);
+  const [draftContent, setDraftContent] = useState<string | null>(null);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const rating = draftRating ?? savedRating?.rating ?? 0;
+  const selectedRating = hoverRating || rating;
+  const content = draftContent ?? savedReview?.content ?? "";
+  const cannotSave = busy || !rating || (Boolean(savedReview) && !content.trim());
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!signedIn || cannotSave) return;
+    setNotice(null);
+    try {
+      await save(rating, content.trim() || undefined);
+      setDraftRating(null);
+      setDraftContent(null);
+      setNotice({ text: content.trim() ? "Review saved." : "Rating saved." });
+    } catch (error) {
+      setNotice({
+        text: error instanceof Error ? error.message : "Could not save your rating. Try again.",
+        error: true,
+      });
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      aria-labelledby={`${fieldId}-title`}
+      className={cn(cardClass, "self-start bg-gradient-to-br from-teal-950/30 to-slate-900/70 p-4 sm:p-5")}
+    >
+      <h4 id={`${fieldId}-title`} className="text-lg font-semibold text-white">Your rating</h4>
+      <fieldset disabled={busy || !signedIn} className="mt-3 min-w-0">
+        <legend className="sr-only">Choose a rating out of five stars</legend>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="grid w-full max-w-55 grid-cols-5" onPointerLeave={() => setHoverRating(0)}>
+            {starValues.map((star) => (
+              <label
+                key={star}
+                className={cn("grid min-h-11 min-w-0 place-items-center", signedIn && !busy && "cursor-pointer")}
+                onPointerEnter={() => signedIn && !busy && setHoverRating(star)}
+              >
+                <input
+                  type="radio"
+                  name={`${fieldId}-rating`}
+                  value={star}
+                  checked={rating === star}
+                  onChange={() => { setDraftRating(star); setNotice(null); }}
+                  aria-label={`${star} out of 5 stars`}
+                  className="peer sr-only"
+                />
+                <span className="grid h-10 w-full max-w-10 place-items-center rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-teal-300">
+                  <Star aria-hidden="true" className={cn("size-6", star <= selectedRating ? "fill-teal-300 text-teal-300" : "text-slate-400")} />
+                </span>
+              </label>
+            ))}
+          </div>
+          <span className="text-sm font-semibold tabular-nums text-slate-200">
+            {selectedRating ? `${scoreFormatter.format(selectedRating)}/5` : "–/5"}
+          </span>
+        </div>
+      </fieldset>
+      {signedIn ? (
+        <div className="mt-3 space-y-3">
+          <div>
+            <label htmlFor={`${fieldId}-review`} className="mb-1.5 block text-sm font-medium text-slate-200">
+              {savedReview ? "Your review" : "Write a review (optional)"}
+            </label>
+            <Textarea
+              id={`${fieldId}-review`}
+              value={content}
+              onChange={(event) => { setDraftContent(event.target.value); setNotice(null); }}
+              placeholder="What did you think?"
+              disabled={busy}
+              className="min-h-24 resize-y border-slate-700 bg-slate-950/60 text-base text-white placeholder:text-slate-400"
+            />
+          </div>
+          <Button type="submit" disabled={cannotSave} className="min-h-11 w-full bg-teal-300 font-semibold text-slate-950 hover:bg-teal-200">
+            {busy ? "Saving…" : savedReview ? "Save review" : content.trim() ? "Post review" : "Save rating"}
+          </Button>
+          {notice && (
+            <p role={notice.error ? "alert" : "status"} className={cn("text-sm", notice.error ? "text-rose-300" : "text-teal-200")}>
+              {notice.text}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-slate-300">
+          {!busy && (
+            <>
+              <Link
+                href="/login"
+                className="rounded font-semibold text-teal-200 underline underline-offset-4"
+              >
+                Sign in
+              </Link>{" "}
+              to rate or write a review.
+            </>
+          )}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function isForMedia(item: Rating | Review | null, mediaId: number, mediaType: MediaType) {
+  return item?.mediaType === mediaType && (mediaType === "movie" ? item.movieId : item.tvId) === mediaId;
 }
 
 export default function MediaReviews({
   reviews,
   mediaId,
   mediaType,
-}: MediaReviewsProps) {
-  const { user } = useAuth();
-  const currentUserId = user?.id?.toString();
+}: {
+  reviews: TMDBReviews;
+  mediaId: number;
+  mediaType: MediaType;
+}) {
   const [page, setPage] = useState(1);
-  const [userReviews, setUserReviews] = useState<Review[]>([]);
-  const [loading, setLoading] = useState(true);
-  const { userReview } = useRatingStore();
-
-  const reviewsPerPage = 3;
-  const totalPages = Math.ceil(
-    (reviews.results.length + userReviews.length) / reviewsPerPage
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const rating = useRating(
+    mediaType === "movie" ? mediaId : undefined,
+    mediaType === "tv" ? mediaId : undefined,
+    mediaType,
+    { synchronize: false },
   );
-  const startIndex = (page - 1) * reviewsPerPage;
-  const endIndex = startIndex + reviewsPerPage;
+  const userId = rating.user?.id.toString();
+  const ownsRating = (item: Rating | Review | null) =>
+    item && item.userId === userId && isForMedia(item, mediaId, mediaType);
+  const savedRating = ownsRating(rating.userRating) ? rating.userRating : null;
+  const savedReview = ownsRating(rating.userReview) ? rating.userReview : null;
+  const community = useQuery<Review[]>({
+    queryKey: ["media-reviews", mediaType, mediaId],
+    queryFn: async ({ signal }) => {
+      const response = await fetch(`/api/reviews?${mediaType}Id=${mediaId}&mediaType=${mediaType}`, { signal });
+      if (!response.ok) throw new Error("Could not load CineHub reviews.");
+      const data = await response.json();
+      return Array.isArray(data.reviews) ? data.reviews : [];
+    },
+  });
+  const { refetch } = community;
 
-  const fetchUserReviews = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await authenticatedFetch(
-        `/api/reviews?${mediaType}Id=${mediaId}&mediaType=${mediaType}`
-      );
-      if (response.ok) {
-        const data = await response.json();
-        setUserReviews(Array.isArray(data.reviews) ? data.reviews : []);
-      } else {
-        setUserReviews([]);
-      }
-    } catch (error) {
-      console.error("Error fetching user reviews:", error);
-      setUserReviews([]);
-    } finally {
-      setLoading(false);
+  useEffect(() => useRatingStore.subscribe((next, previous) => {
+    if (next.userReview === previous.userReview) return;
+    if (isForMedia(next.userReview, mediaId, mediaType) || isForMedia(previous.userReview, mediaId, mediaType)) {
+      void refetch();
     }
-  }, [mediaId, mediaType]);
+  }), [mediaId, mediaType, refetch]);
 
-  // Fetch reviews when component mounts or when mediaId/mediaType changes
-  useEffect(() => {
-    fetchUserReviews();
-  }, [fetchUserReviews]);
-
-  // Refresh reviews when userReview changes (new review submitted)
-  useEffect(() => {
-    if (
-      userReview &&
-      userReview.movieId === mediaId &&
-      userReview.mediaType === mediaType
-    ) {
-      // Add a small delay to ensure the API has been updated
-      const timer = setTimeout(() => {
-        fetchUserReviews();
-      }, 1500); // Increased delay to ensure API update
-      return () => clearTimeout(timer);
-    }
-  }, [userReview, mediaId, mediaType, fetchUserReviews]);
-
-  // Also refresh when userReview updatedAt changes (for edits)
-  useEffect(() => {
-    if (userReview && userReview.updatedAt) {
-      const timer = setTimeout(() => {
-        fetchUserReviews();
-      }, 1500);
-      return () => clearTimeout(timer);
-    }
-  }, [userReview?.updatedAt, fetchUserReviews]);
-
-  // Combine TMDB reviews with user reviews
-  const allReviews = [
-    ...userReviews.map((review) => {
-      // API now returns proper Date objects, so we can use them directly
-      const createdAt =
-        review.createdAt instanceof Date
-          ? review.createdAt
-          : new Date(review.createdAt || Date.now());
-      const updatedAt =
-        review.updatedAt instanceof Date
-          ? review.updatedAt
-          : new Date(review.updatedAt || review.createdAt || Date.now());
-
-      return {
-        ...review,
-        author: review.user?.name || "Anonymous",
-        author_details: {
-          name: review.user?.name || "Anonymous",
-          username: review.user?.name || "Anonymous",
-          avatar_path: review.user?.image || null,
-          rating: review.rating,
-        },
-        content: review.content,
-        created_at: createdAt.toISOString(),
-        updated_at: updatedAt.toISOString(),
-        is_user_review: review.userId === currentUserId,
-      };
-    }),
-    ...reviews.results.map((review) => ({
-      ...review,
-      is_user_review: false,
+  const allReviews: ReviewEntry[] = [
+    ...(community.data ?? []).map((review): ReviewEntry => ({
+      id: review.id,
+      author: review.user?.name || "Anonymous",
+      avatar: review.user?.image || undefined,
+      content: review.content,
+      date: String(review.createdAt ?? ""),
+      edited: review.isEdited,
+      rating: toFiveStarRating(review.rating, 5),
+      source: "CineHub",
+      isOwn: review.userId === userId,
     })),
-  ];
+    ...reviews.results.map((review): ReviewEntry => ({
+      id: review.id,
+      author: review.author_details?.name || review.author || review.author_details?.username || "Anonymous",
+      avatar: tmdbAvatar(review.author_details?.avatar_path),
+      content: review.content,
+      date: review.created_at,
+      edited: Boolean(review.updated_at && review.updated_at !== review.created_at),
+      rating: toFiveStarRating(review.author_details?.rating, 10),
+      source: "TMDB",
+    })),
+  ].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0));
+  const totalPages = Math.max(1, Math.ceil(allReviews.length / reviewsPerPage));
+  const visiblePage = Math.min(page, totalPages);
+  const visibleReviews = allReviews.slice((visiblePage - 1) * reviewsPerPage, visiblePage * reviewsPerPage);
 
-  // Sort by creation date (newest first)
-  allReviews.sort(
-    (a, b) =>
-      new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-  );
-
-  const currentReviews = allReviews.slice(startIndex, endIndex);
-
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  if (loading) {
-    return (
-      <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 lg:px-6 xl:px-8">
-        <div className="space-y-6 sm:space-y-8">
-          {/* Header Skeleton */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-slate-700/50 rounded-lg animate-pulse">
-                  <div className="w-5 h-5 sm:w-6 sm:h-6 bg-slate-600 rounded"></div>
-                </div>
-                <div className="h-6 sm:h-8 bg-slate-700 rounded w-20 sm:w-24 animate-pulse"></div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="h-5 sm:h-6 bg-slate-700 rounded-full w-16 sm:w-20 animate-pulse"></div>
-                <div className="h-5 sm:h-6 bg-slate-700 rounded-full w-12 sm:w-16 animate-pulse"></div>
-              </div>
-            </div>
-          </div>
-
-          {/* Reviews Skeleton */}
-          <div className="space-y-6">
-            {[1, 2, 3].map((i) => (
-              <Card
-                key={i}
-                className="bg-slate-800/40 border-slate-700/50 shadow-lg"
-              >
-                <CardHeader className="pb-3 sm:pb-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
-                    <div className="flex items-start space-x-3 sm:space-x-4 flex-1">
-                      {/* Avatar Skeleton */}
-                      <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-gradient-to-br from-slate-600/50 to-slate-700/50 animate-pulse border-2 border-slate-600/30 flex-shrink-0"></div>
-
-                      <div className="space-y-2 sm:space-y-3 flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                          {/* Name Skeleton */}
-                          <div className="h-4 sm:h-5 bg-slate-600 rounded w-24 sm:w-32 animate-pulse"></div>
-                          {/* Badge Skeleton */}
-                          <div className="h-4 sm:h-5 bg-slate-600/50 rounded-full w-16 sm:w-20 animate-pulse"></div>
-                        </div>
-                        {/* Date Skeleton */}
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 sm:w-4 sm:h-4 bg-slate-600 rounded animate-pulse flex-shrink-0"></div>
-                          <div className="h-3 sm:h-4 bg-slate-600 rounded w-20 sm:w-24 animate-pulse"></div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Rating Skeleton */}
-                    <div className="flex items-center gap-1 sm:gap-2 bg-slate-700/30 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-slate-600/30 flex-shrink-0">
-                      <div className="flex items-center gap-0.5 sm:gap-1">
-                        {[...Array(5)].map((_, starIndex) => (
-                          <div
-                            key={starIndex}
-                            className="w-3 h-3 sm:w-4 sm:h-4 bg-slate-600 rounded animate-pulse"
-                          ></div>
-                        ))}
-                      </div>
-                      <div className="w-px h-3 sm:h-4 bg-slate-600/30"></div>
-                      <div className="h-3 sm:h-4 bg-slate-600 rounded w-6 sm:w-8 animate-pulse"></div>
-                    </div>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-3 sm:space-y-4 pt-0">
-                  {/* Content Skeleton */}
-                  <div className="space-y-2">
-                    <div className="h-3 sm:h-4 bg-slate-600 rounded w-full animate-pulse"></div>
-                    <div className="h-3 sm:h-4 bg-slate-600 rounded w-11/12 animate-pulse"></div>
-                    <div className="h-3 sm:h-4 bg-slate-600 rounded w-4/5 animate-pulse"></div>
-                    <div className="h-3 sm:h-4 bg-slate-600 rounded w-3/4 animate-pulse"></div>
-                    <div className="h-3 sm:h-4 bg-slate-600 rounded w-2/3 animate-pulse"></div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+  function changePage(nextPage: number) {
+    setPage(nextPage);
+    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.scrollIntoView({ block: "start" });
   }
-
-  if (!allReviews.length) {
-    return (
-      <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 lg:px-6 xl:px-8">
-        <Card className="text-center py-12 sm:py-16 bg-slate-800/40 border-slate-700/50 shadow-lg">
-          <CardContent className="pt-6">
-            <div className="flex flex-col items-center space-y-6">
-              <div className="w-20 h-20 bg-gradient-to-br from-[#4fd1c5]/20 to-[#4fd1c5]/10 rounded-full flex items-center justify-center">
-                <MessageSquare className="w-10 h-10 text-[#4fd1c5]" />
-              </div>
-              <div className="space-y-3 max-w-md">
-                <h3 className="text-xl font-semibold text-white">
-                  No Reviews Yet
-                </h3>
-                <p className="text-slate-400 leading-relaxed">
-                  Be the first to share your thoughts about this{" "}
-                  {mediaType === "movie" ? "movie" : "TV show"}. Your review
-                  will help other viewers discover great content!
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  const formatDate = (dateString: string) => {
-    try {
-      const date = new Date(dateString);
-      if (isNaN(date.getTime())) {
-        return "Unknown date";
-      }
-      return date.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      });
-    } catch (error) {
-      return "Unknown date";
-    }
-  };
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-3 sm:px-4 lg:px-6 xl:px-8">
-      <div className="space-y-6 sm:space-y-8">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-6">
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3 lg:gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-[#4fd1c5]/20 to-[#4fd1c5]/10 rounded-lg">
-                <MessageSquare className="w-5 h-5 sm:w-6 sm:h-6 text-[#4fd1c5]" />
-              </div>
-              <h3 className="text-xl sm:text-2xl lg:text-3xl font-bold text-white">
-                Reviews
-              </h3>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="secondary"
-                className="bg-[#4fd1c5]/10 text-[#4fd1c5] border-[#4fd1c5]/20 font-medium px-2 sm:px-3 py-1 text-xs sm:text-sm"
-              >
-                {allReviews.length}{" "}
-                {allReviews.length === 1 ? "Review" : "Reviews"}
-              </Badge>
-              {userReviews.length > 0 && (
-                <Badge
-                  variant="outline"
-                  className="border-[#4fd1c5]/30 text-[#4fd1c5] font-medium px-2 sm:px-3 py-1 text-xs sm:text-sm"
-                >
-                  {userReviews.length} Community
-                </Badge>
-              )}
-            </div>
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)] xl:gap-8">
+      <div className="border-b border-slate-700/70 pb-4 xl:col-span-2">
+        <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight text-white outline-none sm:text-3xl">
+          Reviews
+        </h3>
+        <p className="mt-1 text-sm text-slate-400" aria-live="polite">
+          {allReviews.length} {allReviews.length === 1 ? "review" : "reviews"}
+        </p>
+      </div>
+      <div className="min-w-0 xl:col-start-2 xl:row-start-2">
+        <ReviewComposer
+          key={`${mediaType}:${mediaId}:${userId ?? "guest"}`}
+          signedIn={Boolean(rating.user)}
+          busy={rating.authLoading || rating.isLoading}
+          savedRating={savedRating}
+          savedReview={savedReview}
+          save={rating.submitRating}
+        />
+      </div>
+      <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-2">
+        {community.isError && (
+          <div className={cn(cardClass, "flex flex-wrap items-center justify-between gap-2 p-4 text-sm text-slate-300")}>
+            <p role="status">Could not load CineHub reviews.</p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>Retry</Button>
           </div>
-
-          {/* Desktop Pagination Controls */}
-          {allReviews.length > reviewsPerPage && (
-            <div className="hidden md:flex items-center gap-2 lg:gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handlePageChange(page - 1)}
-                disabled={page === 1}
-                className="border-slate-600 bg-slate-800/50 text-slate-300 hover:bg-[#4fd1c5]/10 hover:border-[#4fd1c5]/50 hover:text-[#4fd1c5] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer px-2 lg:px-3"
-              >
-                <ChevronLeft className="w-4 h-4 lg:mr-2" />
-                <span className="hidden lg:inline">Previous</span>
-              </Button>
-              <div className="flex items-center gap-1 lg:gap-2 px-2 lg:px-4 py-2 bg-slate-800/50 border border-slate-600 rounded-lg">
-                <span className="text-xs lg:text-sm text-slate-400">Page</span>
-                <span className="text-xs lg:text-sm font-semibold text-[#4fd1c5]">
-                  {page}
-                </span>
-                <span className="text-xs lg:text-sm text-slate-400">of {totalPages}</span>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handlePageChange(page + 1)}
-                disabled={page === totalPages}
-                className="border-slate-600 bg-slate-800/50 text-slate-300 hover:bg-[#4fd1c5]/10 hover:border-[#4fd1c5]/50 hover:text-[#4fd1c5] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer px-2 lg:px-3"
-              >
-                <span className="hidden lg:inline">Next</span>
-                <ChevronRight className="w-4 h-4 lg:ml-2" />
-              </Button>
-            </div>
-          )}
-        </div>
-
-        {/* Reviews Grid */}
-        <div className="space-y-6">
-          {currentReviews.map((review, index) => (
-            <Card
-              key={`${review.id}-${index}`}
-              className={`bg-slate-800/40 border-slate-700/50 shadow-lg hover:shadow-xl hover:bg-slate-800/60 transition-all duration-300 group ${
-                review.is_user_review
-                  ? "ring-1 ring-[#4fd1c5]/30 bg-gradient-to-br from-[#4fd1c5]/5 to-transparent hover:ring-[#4fd1c5]/50"
-                  : "hover:border-slate-600/70"
-              }`}
-            >
-              <CardHeader className="pb-3 sm:pb-4">
-                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
-                  <div className="flex items-start space-x-3 sm:space-x-4 flex-1">
-                    <Avatar className="h-12 w-12 sm:h-14 sm:w-14 ring-2 ring-slate-600/50 group-hover:ring-[#4fd1c5]/30 transition-all duration-300 flex-shrink-0">
-                      <AvatarImage
-                        src={
-                          review.author_details?.avatar_path
-                            ? getImageUrl(review.author_details.avatar_path)
-                            : undefined
-                        }
-                        alt={review.author_details?.name || "User"}
-                      />
-                      <AvatarFallback className="bg-gradient-to-br from-[#4fd1c5]/20 to-[#4fd1c5]/10 text-[#4fd1c5] font-semibold text-sm sm:text-base">
-                        {review.author_details?.name?.charAt(0) || "U"}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="space-y-2 flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                        <h4 className="font-semibold text-white text-base sm:text-lg truncate">
-                          {review.author_details?.name || "Anonymous"}
-                        </h4>
-                        {review.is_user_review && (
-                          <Badge className="bg-[#4fd1c5]/15 text-[#4fd1c5] border-[#4fd1c5]/30 text-xs font-medium flex-shrink-0">
-                            <User className="w-3 h-3 mr-1" />
-                            <span className="hidden xs:inline">Your Review</span>
-                            <span className="xs:hidden">You</span>
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400">
-                        <Calendar className="w-3 h-3 sm:w-4 sm:h-4" />
-                        <span>{formatDate(review.created_at)}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {review.author_details?.rating && (
-                    <div className="flex items-center gap-1 sm:gap-2 bg-gradient-to-r from-[#4fd1c5]/10 to-[#4fd1c5]/5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg border border-[#4fd1c5]/20 flex-shrink-0">
-                      <div className="flex items-center gap-0.5 sm:gap-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-3 h-3 sm:w-4 sm:h-4 transition-all duration-200 ${
-                              i < (review.author_details?.rating || 0)
-                                ? "text-[#4fd1c5] fill-[#4fd1c5]"
-                                : "text-slate-600 fill-transparent"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <Separator
-                        orientation="vertical"
-                        className="h-3 sm:h-4 bg-[#4fd1c5]/20"
-                      />
-                      <span className="text-[#4fd1c5] font-semibold text-xs sm:text-sm">
-                        {(review.author_details?.rating || 0).toFixed(1)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-3 sm:space-y-4 pt-0">
-                <div className="prose prose-slate max-w-none">
-                  <p className="text-slate-300 leading-relaxed whitespace-pre-wrap text-sm sm:text-base break-words">
-                    {review.content}
-                  </p>
-                </div>
-
-                {review.updated_at !== review.created_at && (
-                  <>
-                    <Separator className="bg-slate-600/30" />
-                    <div className="flex items-center gap-2 text-xs text-slate-400 bg-slate-700/30 px-2 sm:px-3 py-1.5 sm:py-2 rounded-md">
-                      <Calendar className="w-3 h-3 flex-shrink-0" />
-                      <span className="truncate">Edited on {formatDate(review.updated_at)}</span>
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        {/* Mobile Pagination Controls */}
-        {allReviews.length > reviewsPerPage && (
-          <div className="md:hidden space-y-3">
-            <div className="flex gap-2 sm:gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handlePageChange(page - 1)}
-                disabled={page === 1}
-                className="flex-1 border-slate-600 bg-slate-800/50 text-slate-300 hover:bg-[#4fd1c5]/10 hover:border-[#4fd1c5]/50 hover:text-[#4fd1c5] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs sm:text-sm"
-              >
-                <ChevronLeft className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
-                <span className="hidden xs:inline">Previous</span>
-                <span className="xs:hidden">Prev</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handlePageChange(page + 1)}
-                disabled={page === totalPages}
-                className="flex-1 border-slate-600 bg-slate-800/50 text-slate-300 hover:bg-[#4fd1c5]/10 hover:border-[#4fd1c5]/50 hover:text-[#4fd1c5] disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 cursor-pointer text-xs sm:text-sm"
-              >
-                <span className="hidden xs:inline">Next</span>
-                <span className="xs:hidden">Next</span>
-                <ChevronRight className="w-3 h-3 sm:w-4 sm:h-4 ml-1 sm:ml-2" />
-              </Button>
-            </div>
-            <div className="text-center text-xs sm:text-sm text-slate-400 bg-slate-800/50 border border-slate-600 rounded-lg py-2 sm:py-3">
-              Page <span className="font-semibold text-[#4fd1c5]">{page}</span>{" "}
-              of{" "}
-              <span className="font-semibold text-[#4fd1c5]">{totalPages}</span>
-            </div>
+        )}
+        {visibleReviews.map((review) => <ReviewCard key={`${review.source}:${review.id}`} review={review} />)}
+        {community.isPending && !visibleReviews.length && (
+          <div role="status" className={cn(cardClass, "space-y-4 p-5")}>
+            <span className="sr-only">Loading reviews</span>
+            <Skeleton className="h-5 w-36 bg-slate-700" />
+            <Skeleton className="h-4 w-full bg-slate-800" />
+            <Skeleton className="h-4 w-2/3 bg-slate-800" />
           </div>
+        )}
+        {!community.isPending && !community.isError && !allReviews.length && (
+          <div className={cn(cardClass, "flex items-center gap-3 p-5 text-slate-300")}>
+            <MessageSquare aria-hidden="true" className="size-5 shrink-0 text-teal-300" />
+            <p>No reviews yet.</p>
+          </div>
+        )}
+        {totalPages > 1 && (
+          <nav aria-label="Review pages" className="flex items-center justify-between gap-2 border-t border-slate-700/65 pt-4">
+            <Button type="button" variant="outline" onClick={() => changePage(visiblePage - 1)} disabled={visiblePage === 1} className="min-h-11 px-2 sm:px-3">
+              <ChevronLeft aria-hidden="true" /> Previous
+            </Button>
+            <p className="text-center text-sm tabular-nums text-slate-300" aria-live="polite">{visiblePage} / {totalPages}</p>
+            <Button type="button" variant="outline" onClick={() => changePage(visiblePage + 1)} disabled={visiblePage === totalPages} className="min-h-11 px-2 sm:px-3">
+              Next <ChevronRight aria-hidden="true" />
+            </Button>
+          </nav>
         )}
       </div>
     </div>
   );
 }
-
-// Skeleton component for loading state
-const Skeleton = ({ className }: { className: string }) => (
-  <div className={`animate-pulse bg-muted rounded-lg ${className}`} />
-);

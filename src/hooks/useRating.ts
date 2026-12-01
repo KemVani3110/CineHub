@@ -17,8 +17,13 @@ interface RatingResponse {
   review_id: number | null;
 }
 
-export function useRating(movieId?: number, tvId?: number, mediaType: 'movie' | 'tv' = 'movie') {
-  const { user } = useAuth();
+export function useRating(
+  movieId?: number,
+  tvId?: number,
+  mediaType: 'movie' | 'tv' = 'movie',
+  { synchronize = true }: { synchronize?: boolean } = {},
+) {
+  const { user, loading: authLoading } = useAuth();
   const { 
     setUserRating, 
     setUserReview, 
@@ -194,6 +199,7 @@ export function useRating(movieId?: number, tvId?: number, mediaType: 'movie' | 
 
   // Check if media ID has changed and clear state if needed
   useEffect(() => {
+    if (!synchronize) return;
     const newMediaId = `${mediaType}-${movieId || tvId}`;
     if (currentMediaId.current && currentMediaId.current !== newMediaId) {
       // Media has changed, clear the previous rating/review
@@ -201,19 +207,21 @@ export function useRating(movieId?: number, tvId?: number, mediaType: 'movie' | 
       clearRatingAndReview();
     }
     currentMediaId.current = newMediaId;
-  }, [movieId, tvId, mediaType, clearRatingAndReview]);
+  }, [movieId, tvId, mediaType, clearRatingAndReview, synchronize]);
 
   // Clear rating store when component unmounts or media changes
   useEffect(() => {
+    if (!synchronize) return;
     return () => {
       // Clear the store when the component unmounts
      
       clearRatingAndReview();
     };
-  }, [clearRatingAndReview]);
+  }, [clearRatingAndReview, synchronize]);
 
   // Fetch rating when component mounts or when dependencies change
   useEffect(() => {
+    if (!synchronize) return;
   
     if (user) {
       fetchRating();
@@ -221,16 +229,17 @@ export function useRating(movieId?: number, tvId?: number, mediaType: 'movie' | 
       
       clearRatingAndReview();
     }
-  }, [user, fetchRating, clearRatingAndReview]);
+  }, [user, fetchRating, clearRatingAndReview, synchronize]);
 
   // Clear store when user changes
   useEffect(() => {
+    if (!synchronize) return;
     const currentUserId = user?.id;
     if (currentUserId && userRating && userRating.userId !== currentUserId.toString()) {
       
       clearRatingAndReview();
     }
-  }, [user?.id, userRating, clearRatingAndReview]);
+  }, [user?.id, userRating, clearRatingAndReview, synchronize]);
 
   return {
     fetchRating,
@@ -238,6 +247,8 @@ export function useRating(movieId?: number, tvId?: number, mediaType: 'movie' | 
     deleteRating,
     isLoading,
     userRating,
-    userReview
+    userReview,
+    user,
+    authLoading,
   };
 } 
