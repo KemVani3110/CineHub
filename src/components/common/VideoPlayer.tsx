@@ -12,6 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { useToast } from "@/components/ui/use-toast";
+import { cn } from "@/lib/utils";
 
 export interface StreamingSource {
   name: string;
@@ -36,6 +37,7 @@ interface VideoPlayerProps {
   seasonNumber?: number | string;
   episodeNumber?: number | string;
   theaterMode: boolean;
+  frameClassName?: string;
 }
 
 type MobileVideoElement = HTMLVideoElement & {
@@ -78,6 +80,7 @@ export function VideoPlayer({
   seasonNumber,
   episodeNumber,
   theaterMode,
+  frameClassName,
 }: VideoPlayerProps) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [reload, setReload] = useState(0);
@@ -157,7 +160,10 @@ export function VideoPlayer({
     <div className="space-y-4">
       <div
         id="stream-player"
-        className="relative aspect-video w-full overflow-hidden rounded-xl border border-slate-700/50 bg-black shadow-2xl sm:aspect-[21/9] sm:rounded-2xl"
+        className={cn(
+          "relative aspect-video w-full overflow-hidden rounded-xl border border-slate-700/50 bg-black shadow-2xl sm:aspect-[21/9] sm:rounded-2xl",
+          frameClassName,
+        )}
       >
         {selectedSource?.type === "iframe" ? (
           <iframe

@@ -23,8 +23,8 @@ const panelHeaderClass =
   "space-y-3 border-b border-slate-700/60 pb-4";
 const listClass = "max-h-[28rem] min-h-0 flex-1 p-1 pt-3 lg:max-h-none";
 const rowClass = "flex min-h-24 items-start gap-2 rounded-lg border px-2 py-3 sm:gap-3";
-const thumbnailClass = "aspect-video w-20 shrink-0 rounded-md bg-slate-800 sm:w-28";
-const posterClass = "aspect-[2/3] w-16 shrink-0 rounded-md bg-slate-800 sm:w-20";
+const thumbnailClass = "aspect-video w-20 shrink-0 rounded-md bg-slate-800 sm:w-28 2xl:w-32 min-[1800px]:w-36";
+const posterClass = "aspect-[2/3] w-16 shrink-0 rounded-md bg-slate-800 sm:w-20 2xl:w-24";
 const seasonCardClass = "flex w-full items-start gap-3 rounded-lg border p-3 text-left sm:gap-4";
 
 function MediaArtwork({ path, poster = false }: { path?: string; poster?: boolean }) {
@@ -37,7 +37,9 @@ function MediaArtwork({ path, poster = false }: { path?: string; poster?: boolea
           src={`https://image.tmdb.org/t/p/w185${path}`}
           alt=""
           fill
-          sizes={poster ? "(min-width: 640px) 80px, 64px" : "(min-width: 640px) 112px, 80px"}
+          sizes={poster
+            ? "(min-width: 1536px) 96px, (min-width: 640px) 80px, 64px"
+            : "(min-width: 1800px) 144px, (min-width: 1536px) 128px, (min-width: 640px) 112px, 80px"}
           className="object-cover"
           onError={() => setFailed(true)}
         />
@@ -174,9 +176,9 @@ export function EpisodesList({
             </span>
             <MediaArtwork key={episode.still_path} path={episode.still_path} />
             <span className="min-w-0 flex-1">
-              <span className="break-words text-base leading-snug font-semibold">{episode.name || `Episode ${episode.episode_number}`}</span>
+              <span className="break-words text-base leading-snug font-semibold 2xl:text-lg">{episode.name || `Episode ${episode.episode_number}`}</span>
               {overview && (
-                <span className="mt-1 line-clamp-3 text-sm leading-relaxed text-slate-300 sm:text-[0.9375rem]">
+                <span className="mt-1 line-clamp-3 text-sm leading-relaxed text-slate-300 sm:text-[0.9375rem] 2xl:text-base">
                   {overview}
                 </span>
               )}
@@ -211,7 +213,7 @@ export function EpisodesList({
   return (
     <section aria-labelledby="watch-episodes-heading" className={panelClass}>
       <div className={panelHeaderClass}>
-        <h2 id="watch-episodes-heading" className="flex items-center gap-2 text-xl font-semibold text-white">
+        <h2 id="watch-episodes-heading" className="flex items-center gap-2 text-xl font-semibold text-white 2xl:text-2xl">
           <ListVideo aria-hidden="true" className="size-6 text-teal-300" />
           Seasons
         </h2>
@@ -260,7 +262,7 @@ export function EpisodesList({
               >
                 <MediaArtwork key={poster} path={poster} poster />
                 <span className="min-w-0 flex-1 space-y-1">
-                  <span className={cn("block text-lg leading-snug font-semibold", isExpanded ? "text-teal-100" : "text-white")}>
+                  <span className={cn("block text-lg leading-snug font-semibold 2xl:text-xl", isExpanded ? "text-teal-100" : "text-white")}>
                     {name}
                   </span>
                   <span className="block text-sm text-slate-300">
