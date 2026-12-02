@@ -1,16 +1,21 @@
-import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery } from '@tanstack/react-query';
 import { discoverMovies, discoverTVShows, fetchGenres } from '@/services/tmdb';
-import { useExploreStore } from '@/store/exploreStore';
-import { useEffect } from 'react';
+import { useExploreStore, type ExploreFilters } from '@/store/exploreStore';
 
 const getDiscoverParams = (
   activeTab: 'movie' | 'tv',
-  filters: any,
+  filters: ExploreFilters,
   page: number = 1
 ) => {
-  const params: Record<string, any> = {
+  const sortFields = {
+    popularity: 'popularity',
+    rating: 'vote_average',
+    date: activeTab === 'movie' ? 'primary_release_date' : 'first_air_date',
+    title: activeTab === 'movie' ? 'title' : 'name',
+  };
+  const params: Record<string, string | number | boolean> = {
     page,
-    sort_by: `${filters.sortBy}.${filters.sortOrder}`,
+    sort_by: `${sortFields[filters.sortBy]}.${filters.sortOrder}`,
     'vote_average.gte': filters.rating,
     include_adult: false,
     include_video: false,
@@ -64,12 +69,6 @@ const getDiscoverParams = (
 
 export const useExplore = () => {
   const { activeTab, filters } = useExploreStore();
-  const queryClient = useQueryClient();
-
-  // Reset queries when tab changes
-  useEffect(() => {
-    queryClient.removeQueries({ queryKey: ['discover', activeTab === 'movie' ? 'tv' : 'movie'] });
-  }, [activeTab, queryClient]);
 
   const { data: genres } = useQuery({
     queryKey: ['genres', activeTab],
@@ -83,16 +82,18 @@ export const useExplore = () => {
     hasNextPage: hasNextMoviePage,
     isFetchingNextPage: isFetchingNextMoviePage,
     isLoading: isMovieLoading,
+    isError: isMovieError,
+    isFetchNextPageError: isMovieNextPageError,
     refetch: refetchMovies
   } = useInfiniteQuery({
     queryKey: ['discover', 'movie', filters],
     queryFn: ({ pageParam = 1 }) => {
       const params = getDiscoverParams('movie', filters, pageParam as number);
-      return discoverMovies(params);
+      return discoverMovies(params, true);
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
-      if (lastPage.page && lastPage.total_pages && lastPage.page < lastPage.total_pages) {
+      if (lastPage.page && lastPage.page < Math.min(lastPage.total_pages ?? 0, 500)) {
         return lastPage.page + 1;
       }
       return undefined;
@@ -110,16 +111,18 @@ export const useExplore = () => {
     hasNextPage: hasNextTVPage,
     isFetchingNextPage: isFetchingNextTVPage,
     isLoading: isTVLoading,
+    isError: isTVError,
+    isFetchNextPageError: isTVNextPageError,
     refetch: refetchTV
   } = useInfiniteQuery({
     queryKey: ['discover', 'tv', filters],
     queryFn: ({ pageParam = 1 }) => {
       const params = getDiscoverParams('tv', filters, pageParam as number);
-      return discoverTVShows(params);
+      return discoverTVShows(params, true);
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) => {
-      if (lastPage.page && lastPage.total_pages && lastPage.page < lastPage.total_pages) {
+      if (lastPage.page && lastPage.page < Math.min(lastPage.total_pages ?? 0, 500)) {
         return lastPage.page + 1;
       }
       return undefined;
@@ -144,6 +147,9 @@ export const useExplore = () => {
     data: uniqueResults,
     genres,
     isLoading: activeTab === 'movie' ? isMovieLoading : isTVLoading,
+    isError: activeTab === 'movie' ? isMovieError : isTVError,
+    pageError: activeTab === 'movie' ? isMovieNextPageError : isTVNextPageError,
+    refetch: activeTab === 'movie' ? refetchMovies : refetchTV,
     loadMore: activeTab === 'movie' ? fetchNextMoviePage : fetchNextTVPage,
     hasMore: activeTab === 'movie' ? hasNextMoviePage : hasNextTVPage,
     isFetchingMore: activeTab === 'movie' ? isFetchingNextMoviePage : isFetchingNextTVPage,

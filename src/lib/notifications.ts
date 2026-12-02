@@ -6,6 +6,8 @@ export type NotificationSource =
   | "watchlist"
   | "source_report"
   | "contact"
+  | "series_release"
+  | "series_source"
   | "admin";
 
 interface CreateNotificationInput {

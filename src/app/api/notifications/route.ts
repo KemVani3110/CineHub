@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
 
     const url = new URL(request.url);
     const limit = Math.min(
-      Math.max(Number(url.searchParams.get("limit") || 30), 1),
+      Math.max(Number(url.searchParams.get("limit")) || 30, 1),
       MAX_NOTIFICATIONS
     );
 
@@ -60,7 +60,8 @@ export async function GET(request: NextRequest) {
       (notification) => !notification.read
     ).length;
 
-    return NextResponse.json({ notifications, unreadCount });
+    const timeZone = process.env.VERCEL ? request.headers.get("x-vercel-ip-timezone") : null;
+    return NextResponse.json({ notifications, unreadCount, timeZone });
   } catch (error) {
     console.error("Notifications GET error:", error);
     return NextResponse.json(

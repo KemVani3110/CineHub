@@ -18,7 +18,6 @@ import {
   Clock,
   Star,
   Play,
-  RefreshCw,
   Globe,
   ArrowRight,
   Monitor,
@@ -27,6 +26,7 @@ import {
 import {
   enterMobileStreamFullscreen,
   VideoPlayer,
+  type StreamingSource,
 } from "@/components/common/VideoPlayer";
 import { EpisodeActions } from "@/components/watch/EpisodeActions";
 import SimilarTVShows from "@/components/tv/SimilarTVShows";
@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
+import { getFallbackStreamingSources } from "@/lib/stream-providers";
 
 const watchLayoutClass = "mx-auto w-full max-w-[132rem] px-3 sm:px-5 lg:px-6 2xl:px-8";
 const episodeGridClass =
@@ -43,14 +44,6 @@ const episodeColumnClass = "mt-4 lg:relative lg:col-start-2 lg:row-start-1 lg:mt
 const watchCardClass = "gap-0 rounded-2xl border-slate-700/55 bg-slate-900/50 py-0 shadow-none";
 const watchCardPadding = "p-4 sm:p-6";
 const episodeInfoLayout = "grid items-start gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:gap-8";
-
-interface StreamingSource {
-  name: string;
-  url: string;
-  quality: string;
-  type: "iframe" | "video";
-  embed: boolean;
-}
 
 interface StreamingResponse {
   success: boolean;
@@ -70,21 +63,27 @@ export default function WatchTVEpisodePage() {
   );
   const [episodeInfo, setEpisodeInfo] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingStreams, setLoadingStreams] = useState(false);
-  const [isTheaterMode, setIsTheaterMode] = useState(false);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [theaterRequested, setIsTheaterMode] = useState(false);
   const [trailerNotice, setTrailerNotice] = useState<string | null>(null);
   const streamKey = `${id}:${seasonNumber}:${episodeNumber}`;
   const [loadedStreamKey, setLoadedStreamKey] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadEpisode = async () => {
       try {
         setLoading(true);
+        setTVShow(null);
+        setSeason(null);
+        setEpisodeInfo(null);
+        setStreamingSources([]);
+        setTrailerNotice(null);
+        setLoadedStreamKey(null);
         const [tvShowData, seasonData] = await Promise.all([
           fetchTVShowDetails(Number(id)),
           fetchSeasonDetails(Number(id), Number(seasonNumber)),
         ]);
+        if (controller.signal.aborted) return;
         setTVShow(tvShowData);
         setSeason(seasonData);
 
@@ -101,61 +100,48 @@ export default function WatchTVEpisodePage() {
             Number(seasonNumber),
             Number(episodeNumber),
           );
+          if (controller.signal.aborted) return;
           const trailerSource =
             createTrailerSource(episodeVideos, "Episode Trailer") ||
             createTrailerSource(tvShowData.videos, "Official Trailer");
 
-          setTrailerNotice(
-            `${tvShowData.name} S${seasonNumber}E${episodeNumber} has not aired yet. Playing the trailer instead.`,
-          );
-
           if (trailerSource) {
             setStreamingSources([trailerSource]);
-            setStreamError(null);
-          } else {
-            setStreamingSources([]);
-            setStreamError(
-              "This episode has not aired yet and no trailer is available.",
+            setLoadedStreamKey(streamKey);
+            setTrailerNotice(
+              `${tvShowData.name} S${seasonNumber}E${episodeNumber} has not aired yet. Playing the trailer instead.`,
             );
           }
-        } else {
-          setTrailerNotice(null);
-          await loadStreamingSources();
+          return;
         }
+        const stream: StreamingResponse | null = await authenticatedFetch(
+          `/api/stream/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}`,
+          { signal: controller.signal },
+        ).then((response) => response.ok ? response.json() : null).catch(() => null);
+        if (controller.signal.aborted) return;
+
+        if (stream?.success && stream.sources) {
+          setStreamingSources(stream.sources);
+          setEpisodeInfo(stream.episodeInfo ?? currentEpisode);
+        } else if (currentEpisode) {
+          setStreamingSources(getFallbackStreamingSources({
+            mediaType: "tv",
+            tmdbId: String(tvShowData.id),
+            seasonNumber: currentEpisode.season_number,
+            episodeNumber: currentEpisode.episode_number,
+          }));
+        }
+        setLoadedStreamKey(streamKey);
       } catch (error) {
-        console.error("Error loading TV show:", error);
+        if (!controller.signal.aborted) console.error("Error loading TV show:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
-    loadEpisode();
-  }, [id, seasonNumber, episodeNumber]);
-
-  const loadStreamingSources = async () => {
-    try {
-      setLoadingStreams(true);
-      setStreamError(null);
-
-      const response = await authenticatedFetch(
-        `/api/stream/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}`,
-      );
-      const data: StreamingResponse = await response.json();
-
-      if (data.success && data.sources.length > 0) {
-        setStreamingSources(data.sources);
-        setEpisodeInfo(data.episodeInfo);
-        setLoadedStreamKey(streamKey);
-      } else {
-        setStreamError("No streaming sources available");
-      }
-    } catch (error) {
-      console.error("Error loading streaming sources:", error);
-      setStreamError("Failed to load streaming sources");
-    } finally {
-      setLoadingStreams(false);
-    }
-  };
+    void loadEpisode();
+    return () => controller.abort();
+  }, [id, seasonNumber, episodeNumber, streamKey]);
 
   const handleShare = async () => {
     if (!tvShow || !episodeInfo) return;
@@ -180,10 +166,8 @@ export default function WatchTVEpisodePage() {
     }
   };
 
-  const retryStreaming = () => {
-    setTrailerNotice(null);
-    loadStreamingSources();
-  };
+  const hasPlayer = loadedStreamKey === streamKey && streamingSources.length > 0;
+  const isTheaterMode = hasPlayer && theaterRequested;
 
   if (loading) {
     return <WatchPageSkeleton showEpisodes={!isTheaterMode} />;
@@ -312,36 +296,40 @@ export default function WatchTVEpisodePage() {
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              aria-pressed={isTheaterMode}
-              onClick={() => setIsTheaterMode((current) => !current)}
-              className="shrink-0 border-foreground/15 bg-foreground/5"
-            >
-              <Monitor className="h-4 w-4 sm:mr-2" />
-              <span className="hidden lg:inline">
-                {isTheaterMode ? "Exit theater" : "Theater mode"}
-              </span>
-            </Button>
+            {hasPlayer && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={isTheaterMode}
+                  onClick={() => setIsTheaterMode((current) => !current)}
+                  className="shrink-0 border-foreground/15 bg-foreground/5"
+                >
+                  <Monitor className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden lg:inline">
+                    {isTheaterMode ? "Exit theater" : "Theater mode"}
+                  </span>
+                </Button>
 
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Fullscreen landscape"
-              onClick={async () => {
-                if (!(await enterMobileStreamFullscreen())) {
-                  toast({
-                    title: "Fullscreen unavailable",
-                    description:
-                      "Your mobile browser does not support this mode.",
-                  });
-                }
-              }}
-              className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
-            >
-              <Maximize className="h-4 w-4" />
-            </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Fullscreen landscape"
+                  onClick={async () => {
+                    if (!(await enterMobileStreamFullscreen())) {
+                      toast({
+                        title: "Fullscreen unavailable",
+                        description:
+                          "Your mobile browser does not support this mode.",
+                      });
+                    }
+                  }}
+                  className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
+                >
+                  <Maximize className="h-4 w-4" />
+                </Button>
+              </>
+            )}
 
             {/* Episode Navigation */}
             <div className="flex shrink-0 gap-1">
@@ -388,30 +376,11 @@ export default function WatchTVEpisodePage() {
             className={cn(
               watchLayoutClass,
               "py-4",
-              isTheaterMode ? "max-w-7xl" : season && episodeGridClass,
+              isTheaterMode ? "max-w-7xl" : hasPlayer && season && episodeGridClass,
             )}
           >
-            <div className="relative w-full min-w-0">
-              {streamError ? (
-                <div className={cn(frameRatio, "flex items-center justify-center rounded-xl bg-black/80")}>
-                  <div className="p-5 text-center text-white sm:p-8">
-                    <Play className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                    <h3 className="text-lg font-semibold mb-2">
-                      Streaming Unavailable
-                    </h3>
-                    <p className="text-sm opacity-75 mb-4">{streamError}</p>
-                    <Button
-                      onClick={retryStreaming}
-                      variant="outline"
-                      size="sm"
-                      className="text-white border-white hover:bg-white/20"
-                    >
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      Retry
-                    </Button>
-                  </div>
-                </div>
-              ) : streamingSources.length > 0 ? (
+            {hasPlayer && (
+              <div className="relative w-full min-w-0">
                 <VideoPlayer
                   sources={streamingSources}
                   posterUrl={
@@ -427,7 +396,7 @@ export default function WatchTVEpisodePage() {
                   }
                   mediaType={trailerNotice ? undefined : "tv"}
                   mediaId={trailerNotice ? undefined : (id as string)}
-                  historyPosterPath={loadedStreamKey === streamKey && tvShow.id === Number(id) ? tvShow.poster_path || "" : undefined}
+                  historyPosterPath={trailerNotice ? undefined : tvShow.poster_path || ""}
                   seasonNumber={
                     trailerNotice ? undefined : (seasonNumber as string)
                   }
@@ -437,32 +406,8 @@ export default function WatchTVEpisodePage() {
                   theaterMode={isTheaterMode}
                   frameClassName={frameRatio}
                 />
-              ) : (
-                <div className={cn(frameRatio, "flex items-center justify-center rounded-xl bg-black/50")}>
-                  <div className="text-center text-white">
-                    {loadingStreams ? (
-                      <>
-                        <RefreshCw className="w-12 h-12 mx-auto mb-4 animate-spin opacity-50" />
-                        <p className="text-lg font-semibold">
-                          Loading streaming sources...
-                        </p>
-                        <p className="text-sm opacity-75">Please wait</p>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                        <p className="text-lg font-semibold">
-                          No streaming sources available
-                        </p>
-                        <p className="text-sm opacity-75">
-                          Please try again later
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
             {trailerNotice && (
               <div
                 className={cn(
@@ -474,8 +419,8 @@ export default function WatchTVEpisodePage() {
               </div>
             )}
             {!isTheaterMode && season && (
-              <div className={episodeColumnClass}>
-                <div className="lg:absolute lg:inset-0">
+              <div className={hasPlayer ? episodeColumnClass : "max-w-3xl"}>
+                <div className={hasPlayer ? "lg:absolute lg:inset-0" : "max-h-[36rem] overflow-y-auto"}>
                   <EpisodesList
                     key={`${id}-${season.season_number}`}
                     showId={Number(id)}

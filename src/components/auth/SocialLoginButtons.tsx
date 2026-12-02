@@ -26,15 +26,12 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
   const [isFacebookLoading, setIsFacebookLoading] = useState(false);
   const { socialLogin } = useAuth();
 
-  // Check if we're on mobile (popup may be blocked)
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-
   const getAuthErrorMessage = (error: any, providerName: string) => {
     if (error.code === "auth/unauthorized-domain") {
-      return "Domain deploy chưa được thêm trong Firebase Authentication > Settings > Authorized domains.";
+      return "This domain isn’t authorized in Firebase Authentication.";
     }
     if (error.code === "auth/operation-not-allowed") {
-      return `${providerName} sign-in chưa được bật trong Firebase Authentication > Sign-in method.`;
+      return `${providerName} sign-in isn’t enabled in Firebase Authentication.`;
     }
     if (error.code === "auth/popup-closed-by-user") {
       return "Login was cancelled. Please try again.";
@@ -57,7 +54,7 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
       
       let result;
       
-      if (isMobile) {
+      if (window.matchMedia("(max-width: 767px)").matches) {
         // Use redirect for mobile devices
         await signInWithRedirect(auth, provider);
         return; // The page will redirect and reload
@@ -121,7 +118,7 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
       
       let result;
       
-      if (isMobile) {
+      if (window.matchMedia("(max-width: 767px)").matches) {
         // Use redirect for mobile devices
         await signInWithRedirect(auth, provider);
         return; // The page will redirect and reload
@@ -271,10 +268,8 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
       {/* Info text for popup blockers */}
       <div className="text-center">
         <p className="text-xs text-muted-foreground">
-          {isMobile 
-            ? "You'll be redirected to complete authentication"
-            : "Please allow popups if blocked by your browser"
-          }
+          <span className="md:hidden">You'll be redirected to complete authentication.</span>
+          <span className="hidden md:inline">Please allow popups if blocked by your browser.</span>
         </p>
       </div>
     </div>

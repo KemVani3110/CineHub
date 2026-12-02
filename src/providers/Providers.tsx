@@ -6,6 +6,7 @@ import { observeSession, useAuthStore } from "@/store/authStore";
 import { useWatchlistStore } from "@/store/watchlistStore";
 import { useProfileStore } from "@/store/profileStore";
 import { useFavoriteStore } from "@/store/favoriteStore";
+import { useNotificationStore } from "@/store/notificationStore";
 
 function syncUserStores(user: ReturnType<typeof useAuthStore.getState>["user"]) {
   const watchlist = useWatchlistStore.getState();
@@ -17,6 +18,7 @@ function syncUserStores(user: ReturnType<typeof useAuthStore.getState>["user"]) 
     useProfileStore.setState({ user: null, formData: {}, isEditing: false, isAvatarDialogOpen: false });
   }
   useFavoriteStore.getState().resetFavorites();
+  useNotificationStore.getState().reset();
 }
 
 export default function Providers({ children }: { children: React.ReactNode }) {

@@ -15,7 +15,6 @@ import {
   Star,
   Globe,
   Play,
-  RefreshCw,
   Monitor,
   Maximize,
 } from "lucide-react";
@@ -29,12 +28,13 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
+import { getFallbackStreamingSources } from "@/lib/stream-providers";
 
 interface StreamingSource {
   name: string;
   url: string;
   quality: string;
-  type: "iframe" | "video";
+  type: "iframe" | "video" | "external";
   embed: boolean;
 }
 
@@ -53,69 +53,55 @@ export default function WatchMoviePage() {
     [],
   );
   const [loading, setLoading] = useState(true);
-  const [loadingStreams, setLoadingStreams] = useState(false);
-  const [isTheaterMode, setIsTheaterMode] = useState(false);
-  const [streamError, setStreamError] = useState<string | null>(null);
+  const [theaterRequested, setIsTheaterMode] = useState(false);
   const [trailerNotice, setTrailerNotice] = useState<string | null>(null);
   const [streamId, setStreamId] = useState<string | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     const loadMovie = async () => {
       try {
         setLoading(true);
+        setMovie(null);
+        setStreamingSources([]);
+        setTrailerNotice(null);
+        setStreamId(null);
         const data = await fetchMovieDetails(Number(id));
+        if (controller.signal.aborted) return;
         setMovie(data);
 
         if (isFutureDate(data.release_date)) {
           const trailerSource = createTrailerSource(data.videos);
-          setTrailerNotice(
-            `${data.title} has not been released yet. Playing the official trailer instead.`,
-          );
-
           if (trailerSource) {
             setStreamingSources([trailerSource]);
-            setStreamError(null);
-          } else {
-            setStreamingSources([]);
-            setStreamError(
-              "This movie has not been released yet and no trailer is available.",
+            setStreamId(String(id));
+            setTrailerNotice(
+              `${data.title} has not been released yet. Playing the official trailer instead.`,
             );
           }
-        } else {
-          setTrailerNotice(null);
-          await loadStreamingSources();
+          return;
         }
+        const stream: StreamingResponse | null = await authenticatedFetch(
+          `/api/stream/movie/${id}`,
+          { signal: controller.signal },
+        ).then((response) => response.ok ? response.json() : null).catch(() => null);
+        if (controller.signal.aborted) return;
+
+        setStreamingSources(stream?.success && stream.sources ? stream.sources : getFallbackStreamingSources({
+          mediaType: "movie",
+          tmdbId: String(data.id),
+        }));
+        setStreamId(String(id));
       } catch (error) {
-        console.error("Error loading movie:", error);
+        if (!controller.signal.aborted) console.error("Error loading movie:", error);
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
-    loadMovie();
+    void loadMovie();
+    return () => controller.abort();
   }, [id]);
-
-  const loadStreamingSources = async () => {
-    try {
-      setLoadingStreams(true);
-      setStreamError(null);
-
-      const response = await authenticatedFetch(`/api/stream/movie/${id}`);
-      const data: StreamingResponse = await response.json();
-
-      if (data.success && data.sources.length > 0) {
-        setStreamingSources(data.sources);
-        setStreamId(String(id));
-      } else {
-        setStreamError("No streaming sources available");
-      }
-    } catch (error) {
-      console.error("Error loading streaming sources:", error);
-      setStreamError("Failed to load streaming sources");
-    } finally {
-      setLoadingStreams(false);
-    }
-  };
 
   const handleShare = async () => {
     if (!movie) return;
@@ -140,10 +126,8 @@ export default function WatchMoviePage() {
     }
   };
 
-  const retryStreaming = () => {
-    setTrailerNotice(null);
-    loadStreamingSources();
-  };
+  const hasPlayer = streamId === String(id) && streamingSources.length > 0;
+  const isTheaterMode = hasPlayer && theaterRequested;
 
   if (loading) {
     return <WatchPageSkeleton />;
@@ -247,36 +231,40 @@ export default function WatchMoviePage() {
               </div>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              aria-pressed={isTheaterMode}
-              onClick={() => setIsTheaterMode((current) => !current)}
-              className="shrink-0 border-foreground/15 bg-foreground/5"
-            >
-              <Monitor className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">
-                {isTheaterMode ? "Exit theater" : "Theater mode"}
-              </span>
-            </Button>
+            {hasPlayer && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={isTheaterMode}
+                  onClick={() => setIsTheaterMode((current) => !current)}
+                  className="shrink-0 border-foreground/15 bg-foreground/5"
+                >
+                  <Monitor className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">
+                    {isTheaterMode ? "Exit theater" : "Theater mode"}
+                  </span>
+                </Button>
 
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Fullscreen landscape"
-              onClick={async () => {
-                if (!(await enterMobileStreamFullscreen())) {
-                  toast({
-                    title: "Fullscreen unavailable",
-                    description:
-                      "Your mobile browser does not support this mode.",
-                  });
-                }
-              }}
-              className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
-            >
-              <Maximize className="h-4 w-4" />
-            </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Fullscreen landscape"
+                  onClick={async () => {
+                    if (!(await enterMobileStreamFullscreen())) {
+                      toast({
+                        title: "Fullscreen unavailable",
+                        description:
+                          "Your mobile browser does not support this mode.",
+                      });
+                    }
+                  }}
+                  className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
+                >
+                  <Maximize className="h-4 w-4" />
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -284,95 +272,32 @@ export default function WatchMoviePage() {
       {/* Main Content */}
       <div className="pt-20 pb-8 sm:pt-24">
         {/* Video Player Section - Horizontal Layout */}
-        <div className="w-full">
-          <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6">
-            <div className="relative w-full">
-              {streamError ? (
-                <div className="aspect-video sm:aspect-[21/9] bg-gradient-to-br from-red-900/20 via-black/80 to-black/90 flex items-center justify-center">
-                  <div className="max-w-md p-5 text-center text-white sm:p-8">
-                    <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-red-500/20 flex items-center justify-center border border-red-500/30">
-                      <Play className="w-10 h-10 text-red-400" />
-                    </div>
-                    <h3 className="text-xl font-bold mb-3 text-red-100">
-                      Streaming Unavailable
-                    </h3>
-                    <p className="text-sm text-red-200/80 mb-6 leading-relaxed">
-                      {streamError}
-                    </p>
-                    <Button
-                      onClick={retryStreaming}
-                      className="bg-red-500/20 hover:bg-red-500/40 text-red-100 border border-red-500/50 hover:border-red-400 transition-all duration-200 hover:scale-105"
-                    >
-                      <RefreshCw className="w-4 h-4 mr-2" />
-                      Retry Loading
-                    </Button>
-                  </div>
-                </div>
-              ) : streamingSources.length > 0 ? (
-                <VideoPlayer
-                  sources={streamingSources}
-                  posterUrl={
-                    movie.backdrop_path
-                      ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
-                      : undefined
-                  }
-                  title={
-                    trailerNotice ? `${movie.title} - Trailer` : movie.title
-                  }
-                  duration={movie.runtime}
-                  mediaType={trailerNotice ? undefined : "movie"}
-                  mediaId={trailerNotice ? undefined : (id as string)}
-                  historyPosterPath={streamId === String(id) && movie.id === Number(id) ? movie.poster_path || "" : undefined}
-                  theaterMode={isTheaterMode}
-                />
-              ) : (
-                <div className="aspect-video sm:aspect-[21/9] bg-gradient-to-br from-[#4FD1C5]/15 via-black/60 to-black/90 flex items-center justify-center">
-                  <div className="text-center text-white">
-                    {loadingStreams ? (
-                      <div className="space-y-4">
-                        <div className="w-16 h-16 mx-auto rounded-full bg-[#4FD1C5]/15 flex items-center justify-center border border-[#4FD1C5]/30">
-                          <RefreshCw className="w-8 h-8 text-[#4FD1C5] animate-spin" />
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-lg font-semibold text-slate-100">
-                            Loading streaming sources...
-                          </p>
-                          <p className="text-sm text-slate-300">
-                            Please wait while we prepare your content
-                          </p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="space-y-4">
-                        <div className="w-20 h-20 mx-auto rounded-full bg-gray-500/20 flex items-center justify-center border border-gray-500/30">
-                          <Play className="w-10 h-10 text-gray-400" />
-                        </div>
-                        <div className="space-y-2">
-                          <p className="text-lg font-semibold text-gray-100">
-                            No streaming sources available
-                          </p>
-                          <p className="text-sm text-gray-300/70">
-                            Please try again later or contact support
-                          </p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+        {hasPlayer && (
+          <div className="w-full">
+            <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6">
+              <VideoPlayer
+                sources={streamingSources}
+                posterUrl={movie.backdrop_path ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}` : undefined}
+                title={trailerNotice ? `${movie.title} - Trailer` : movie.title}
+                duration={movie.runtime}
+                mediaType={trailerNotice ? undefined : "movie"}
+                mediaId={trailerNotice ? undefined : (id as string)}
+                historyPosterPath={trailerNotice ? undefined : movie.poster_path || ""}
+                theaterMode={isTheaterMode}
+              />
+              {trailerNotice && (
+                <div
+                  className={cn(
+                    "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
+                    isTheaterMode ? "invisible" : "opacity-100",
+                  )}
+                >
+                  {trailerNotice}
                 </div>
               )}
             </div>
-            {trailerNotice && (
-              <div
-                className={cn(
-                  "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
-                  isTheaterMode ? "invisible" : "opacity-100",
-                )}
-              >
-                {trailerNotice}
-              </div>
-            )}
           </div>
-        </div>
+        )}
 
         {/* Content Section - Dimmed in Theater Mode */}
         <div

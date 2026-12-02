@@ -8,7 +8,6 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { TMDBGenre } from '@/types/tmdb';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useDebounce } from '@/hooks/useDebounce';
 import { cn } from '@/lib/utils';
 import { ChevronDown, Calendar, Clock, Globe2, Star } from 'lucide-react';
 import { DateRangePicker } from '@/components/ui/date-picker';
@@ -26,11 +25,8 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
   const [runtimeValue, setRuntimeValue] = useState(filters.runtime.min || 0);
   const [yearValue, setYearValue] = useState(filters.year || currentYear);
   const [hasYearFilter, setHasYearFilter] = useState(filters.year !== null);
-  const [selectedGenres, setSelectedGenres] = useState<number[]>(filters.genres);
-  const [dateRange, setDateRange] = useState({
-    from: filters.releaseDate.from || '',
-    to: filters.releaseDate.to || ''
-  });
+  const selectedGenres = filters.genres;
+  const dateRange = { from: filters.releaseDate.from || '', to: filters.releaseDate.to || '' };
 
   // Accordion states - ensure all sections are closed by default
   const [openSections, setOpenSections] = useState({
@@ -60,62 +56,15 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [yearError, setYearError] = useState<string | null>(null);
 
-  // Debounced values
-  const debouncedRuntime = useDebounce(runtimeValue, 500);
-  const debouncedYear = useDebounce(yearValue, 500);
-  const debouncedGenres = useDebounce(selectedGenres, 500);
-  const debouncedDateRange = useDebounce(dateRange, 500);
-
-  // Update filters when debounced values change
-  useEffect(() => {
-    if (debouncedRuntime !== filters.runtime.min) {
-      setFilters({ runtime: { min: debouncedRuntime, max: null } });
-    }
-  }, [debouncedRuntime, filters.runtime.min, setFilters]);
-
-  useEffect(() => {
-    if (hasYearFilter && debouncedYear !== filters.year) {
-      setFilters({ year: debouncedYear });
-    }
-  }, [debouncedYear, filters.year, hasYearFilter, setFilters]);
-
-  useEffect(() => {
-    if (JSON.stringify(debouncedGenres) !== JSON.stringify(filters.genres)) {
-      setFilters({ genres: debouncedGenres });
-    }
-  }, [debouncedGenres, filters.genres, setFilters]);
-
-  useEffect(() => {
-    if (
-      debouncedDateRange.from !== filters.releaseDate.from ||
-      debouncedDateRange.to !== filters.releaseDate.to
-    ) {
-      setFilters({
-        releaseDate: {
-          from: debouncedDateRange.from || null,
-          to: debouncedDateRange.to || null
-        }
-      });
-    }
-  }, [debouncedDateRange, filters.releaseDate.from, filters.releaseDate.to, setFilters]);
-
   useEffect(() => {
     setRuntimeValue(filters.runtime.min || 0);
     setRuntimeInput((filters.runtime.min || 0).toString());
     setYearValue(filters.year || currentYear);
     setYearInput((filters.year || currentYear).toString());
     setHasYearFilter(filters.year !== null);
-    setSelectedGenres(filters.genres);
-    setDateRange({
-      from: filters.releaseDate.from || '',
-      to: filters.releaseDate.to || ''
-    });
   }, [
     activeTab,
     currentYear,
-    filters.genres,
-    filters.releaseDate.from,
-    filters.releaseDate.to,
     filters.runtime.min,
     filters.year
   ]);
@@ -175,9 +124,11 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
     
     if (validateYear(value)) {
       setHasYearFilter(true);
-      setYearValue(parseInt(value));
+      const year = Number(value);
+      setYearValue(year);
+      setFilters({ year });
     }
-  }, [validateYear]);
+  }, [setFilters, validateYear]);
 
   const handleRuntimeChange = useCallback((value: number[]) => {
     setRuntimeValue(value[0]);
@@ -189,30 +140,23 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
     setRuntimeInput(value);
     
     if (validateRuntime(value)) {
-      setRuntimeValue(parseInt(value));
+      const minutes = Number(value);
+      setRuntimeValue(minutes);
+      setFilters({ runtime: { min: minutes || null, max: null } });
     }
-  }, [validateRuntime]);
+  }, [setFilters, validateRuntime]);
 
   const handleGenreToggle = useCallback((genreId: number) => {
-    setSelectedGenres(prev => 
-      prev.includes(genreId)
-        ? prev.filter(id => id !== genreId)
-        : [...prev, genreId]
-    );
-  }, []);
+    setFilters({ genres: selectedGenres.includes(genreId)
+      ? selectedGenres.filter(id => id !== genreId)
+      : [...selectedGenres, genreId] });
+  }, [selectedGenres, setFilters]);
 
   const handleVietnameseToggle = useCallback(() => {
     setFilters({
       originalLanguage: filters.originalLanguage === 'vi' ? null : 'vi'
     });
   }, [filters.originalLanguage, setFilters]);
-
-  const handleDateRangeChange = useCallback((field: 'from' | 'to', value: string) => {
-    setDateRange(prev => ({
-      ...prev,
-      [field]: value
-    }));
-  }, []);
 
   return (
     <div
@@ -287,6 +231,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
             <div className="pl-4 animate-in slide-in-from-top-2 duration-300">
               <div className="flex max-h-44 flex-wrap gap-2 overflow-y-auto overscroll-contain pr-1 scrollbar-thin">
                 <Badge
+                  asChild
                   variant={filters.originalLanguage === 'vi' ? "default" : "outline"}
                   className={cn(
                     "min-h-9 px-3 py-1.5 cursor-pointer transition-all duration-200 border",
@@ -294,10 +239,10 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                       ? "bg-cinehub-accent border-cinehub-accent/60 text-slate-950 hover:bg-cinehub-accent-hover shadow-lg shadow-cinehub-accent/20"
                       : "bg-slate-800/70 border-cinehub-accent/35 text-cinehub-accent hover:bg-cinehub-accent/12 hover:border-cinehub-accent/60 hover:text-white"
                   )}
-                  onClick={handleVietnameseToggle}
                 >
-                  <Globe2 className="mr-1.5 h-3.5 w-3.5" />
-                  Vietnamese
+                  <button type="button" aria-pressed={filters.originalLanguage === 'vi'} onClick={handleVietnameseToggle}>
+                    <Globe2 className="mr-1.5 h-3.5 w-3.5" /> Vietnamese
+                  </button>
                 </Badge>
                 {genres.length === 0 ? (
                   <div className="w-full space-y-2">
@@ -309,6 +254,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                   genres.map((genre) => (
                     <Badge
                       key={genre.id}
+                      asChild
                       variant={selectedGenres.includes(genre.id) ? "default" : "outline"}
                       className={cn(
                         "min-h-9 px-3 py-1.5 cursor-pointer transition-all duration-200 border",
@@ -316,9 +262,10 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                           ? "bg-cinehub-accent border-cinehub-accent/60 text-slate-950 hover:bg-cinehub-accent-hover shadow-lg shadow-cinehub-accent/20"
                           : "bg-slate-800/70 border-slate-600/50 text-slate-300 hover:bg-slate-700/70 hover:border-slate-500/50 hover:text-white"
                       )}
-                      onClick={() => handleGenreToggle(genre.id)}
                     >
-                      {genre.name}
+                      <button type="button" aria-pressed={selectedGenres.includes(genre.id)} onClick={() => handleGenreToggle(genre.id)}>
+                        {genre.name}
+                      </button>
                     </Badge>
                   ))
                 )}
@@ -354,6 +301,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                 <Slider
                   value={[yearValue]}
                   onValueChange={handleYearChange}
+                  onValueCommit={([year]) => setFilters({ year })}
                   min={1900}
                   max={currentYear}
                   step={1}
@@ -362,6 +310,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                 <div className="relative">
                   <Input
                     type="number"
+                    aria-label="Release year"
                     value={yearInput}
                     onChange={handleYearInputChange}
                     min={1900}
@@ -414,6 +363,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                 <Slider
                   value={[runtimeValue]}
                   onValueChange={handleRuntimeChange}
+                  onValueCommit={([minutes]) => setFilters({ runtime: { min: minutes || null, max: null } })}
                   min={0}
                   max={240}
                   step={5}
@@ -422,6 +372,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                 <div className="relative">
                   <Input
                     type="number"
+                    aria-label="Minimum runtime in minutes"
                     value={runtimeInput}
                     onChange={handleRuntimeInputChange}
                     min={0}
@@ -476,10 +427,7 @@ export function ExploreFilters({ genres, className }: ExploreFiltersProps) {
                   to: dateRange.to || undefined
                 }}
                 onChange={(newRange) => {
-                  setDateRange({
-                    from: newRange.from || '',
-                    to: newRange.to || ''
-                  });
+                  setFilters({ releaseDate: { from: newRange.from || null, to: newRange.to || null } });
                 }}
               />
             </div>

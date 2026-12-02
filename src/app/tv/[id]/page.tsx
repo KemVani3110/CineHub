@@ -25,6 +25,7 @@ import { getImageUrl } from "@/services/tmdb";
 import { TMDBGenre } from "@/types/tmdb";
 import { WatchlistButton } from "@/components/common/WatchlistButton";
 import { WatchButton } from "@/components/common/WatchButton";
+import { FollowSeriesButton } from "@/components/tv/FollowSeriesButton";
 import { TrailerActionButton } from "@/components/common/TrailerActionButton";
 import Image from "next/image";
 import { isFutureDate } from "@/lib/trailer-utils";
@@ -57,7 +58,7 @@ export default function TVShowDetail() {
   const router = useRouter();
   const [tvShow, setTVShow] = useState<TMDBTVDetails | null>(null);
   const [loading, setLoading] = useState(true);
-  const { activeTab, handleTabChange } = useDetailTabs(id, !loading && tvShow?.id === Number(id));
+  const { activeTab, handleTabChange } = useDetailTabs(id, !loading && tvShow?.id === Number(id), true);
 
   useEffect(() => {
     const loadTVShow = async () => {
@@ -314,6 +315,7 @@ export default function TVShowDetail() {
                   posterPath={tvShow.poster_path || ""}
                   className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-14 rounded-full font-semibold text-base px-6 border-2 border-slate-600 text-white hover:bg-slate-800 hover:border-[#4fd1c5] hover:text-[#4fd1c5] transition-all duration-300 shadow-none bg-slate-900/40 cursor-pointer"
                 />
+                <FollowSeriesButton id={tvShow.id} title={tvShow.name} />
               </div>
             </div>
           </div>

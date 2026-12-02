@@ -36,7 +36,7 @@ async function verifySession(firebaseUser: FirebaseUser | null) {
     if (version !== requestVersion) return;
     useAuthStore.setState({
       loading: false,
-      sessionError: error instanceof Error ? error.message : "Không thể xác minh phiên. Vui lòng thử lại.",
+      sessionError: error instanceof Error ? error.message : "Couldn’t verify your session. Please try again.",
     });
   }
 }
@@ -63,7 +63,7 @@ export async function retrySession() {
 }
 
 export async function changeSession<T>(action: () => Promise<T>, getUser: (result: T) => User | null) {
-  if (changingCredentials) throw new Error("Đang xử lý phiên đăng nhập. Vui lòng thử lại.");
+  if (changingCredentials) throw new Error("Sign-in is already in progress. Please try again.");
   changingCredentials = true;
   requestVersion++;
   useAuthStore.setState({ loading: true, sessionError: null });

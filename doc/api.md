@@ -1,6 +1,6 @@
 # CineHub API Documentation
 
-This document lists the current Next.js route handlers in CineHub v2.13.3. All routes live under `src/app/api`.
+This document lists the current Next.js route handlers in CineHub v3.0.0. All routes live under `src/app/api`.
 
 ## Auth Routes
 
@@ -81,12 +81,17 @@ Source reports help the player and admin workflows identify broken, wrong, slow,
 | `GET` | `/api/notifications` | List current user notifications and unread count. |
 | `PATCH` | `/api/notifications` | Mark one notification or all notifications as read. |
 | `DELETE` | `/api/notifications` | Delete read notifications or clear notification items. |
+| `GET` | `/api/series-follows` | List the signed-in user's followed shows and alert preferences. |
+| `PUT` | `/api/series-follows` | Follow or unfollow a show, or update its alert preferences. |
+| `POST` | `/api/series-follows` | Check followed shows for recent episodes and matching sources. |
 
 Notification sources include:
 
 - `watchlist`
 - `source_report`
 - `contact`
+- `series_release`
+- `series_source`
 - `admin`
 - `system`
 

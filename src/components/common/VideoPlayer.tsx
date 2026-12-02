@@ -19,7 +19,7 @@ export interface StreamingSource {
   name: string;
   url: string;
   quality: string;
-  type: "iframe" | "video";
+  type: "iframe" | "video" | "external";
   embed: boolean;
   healthStatus?: "healthy" | "reported";
   reportCount?: number;
@@ -92,8 +92,9 @@ export function VideoPlayer({
   const [reportNote, setReportNote] = useState("");
   const [reason, setReason] = useState("not_working");
   const [failed, setFailed] = useState(false);
+  const playableSources = sources.filter((source) => source.type !== "external");
   const selectedSource =
-    sources.find((source) => source.url === sourceUrl) ?? sources[0];
+    playableSources.find((source) => source.url === sourceUrl) ?? playableSources[0];
   const [loadedKey, setLoadedKey] = useState("");
   const playbackKey = JSON.stringify([mediaType, mediaId, seasonNumber, episodeNumber, selectedSource?.url || videoUrl, reload]);
   const { toast } = useToast();
@@ -245,7 +246,18 @@ export function VideoPlayer({
             <Server size={16} /> Streaming servers
           </h3>
           <div className="flex flex-wrap gap-2">
-            {sources.map((source) => (
+            {sources.map((source) => source.type === "external" ? (
+              <a
+                key={source.url}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-300 hover:border-teal-400"
+                href={source.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink size={15} aria-hidden="true" />
+                Watch on {source.name}
+              </a>
+            ) : (
               <button
                 key={source.url}
                 aria-pressed={source.url === selectedSource?.url}

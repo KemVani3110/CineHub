@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/firebase-admin";
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
 import { getStreamingSources } from "@/lib/stream-providers";
+import { fetchStreamMetadata } from "@/lib/stream-metadata";
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -59,8 +60,8 @@ export async function GET(
     const episodeUrl = `https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}?api_key=${tmdbApiKey}`;
 
     const [tvShowResponse, episodeResponse] = await Promise.all([
-      fetch(tvShowUrl),
-      fetch(episodeUrl)
+      fetchStreamMetadata(tvShowUrl),
+      fetchStreamMetadata(episodeUrl)
     ]);
 
     if (!tvShowResponse.ok || !episodeResponse.ok) {

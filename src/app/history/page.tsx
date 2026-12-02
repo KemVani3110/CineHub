@@ -144,7 +144,7 @@ export default function HistoryPage() {
       {user ? <HistoryView key={user.uid ?? user.email} /> : sessionError ? (
         <main role="alert" className="mx-auto max-w-xl space-y-3 p-6">
           <p>{sessionError}</p>
-          <Button variant="outline" onClick={() => void retrySession()}>Thử lại</Button>
+          <Button variant="outline" onClick={() => void retrySession()}>Try Again</Button>
         </main>
       ) : <Skeleton className="mx-auto mt-8 h-40 max-w-7xl rounded-xl" />}
     </div>
@@ -253,20 +253,20 @@ function HistoryView() {
         if (!owner || auth.currentUser?.uid !== owner) return;
         try {
           await updateHistory(changes.map((item) => ({ ...item, [field]: !value })));
-          toast({ title: "Đã hoàn tác" });
+          toast({ title: "Change undone" });
         } catch {
-          toast({ title: "Chưa thể hoàn tác", variant: "destructive",
-            action: <ToastAction altText="Thử hoàn tác lại" onClick={() => void undo()}>Thử lại</ToastAction> });
+          toast({ title: "Couldn’t undo the change", variant: "destructive",
+            action: <ToastAction altText="Retry undo" onClick={() => void undo()}>Try Again</ToastAction> });
         }
       };
-      const title = field === "markedWatched" ? (value ? "Đã đánh dấu đã xem" : "Đã bỏ đánh dấu đã xem")
-        : value ? "Đã ẩn khỏi Xem tiếp" : "Đã hiện lại trong Xem tiếp";
+      const title = field === "markedWatched" ? (value ? "Marked as watched" : "Marked as unwatched")
+        : value ? "Hidden from Continue Watching" : "Restored to Continue Watching";
       toast({
         title,
-        action: <ToastAction altText="Hoàn tác thay đổi lịch sử xem" onClick={() => void undo()}>Hoàn tác</ToastAction>,
+        action: <ToastAction altText="Undo watch history change" onClick={() => void undo()}>Undo</ToastAction>,
       });
     } catch {
-      toast({ title: "Chưa thể cập nhật lịch sử xem", description: "Vui lòng thử lại.", variant: "destructive" });
+      toast({ title: "Couldn’t update watch history", description: "Please try again.", variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -277,9 +277,9 @@ function HistoryView() {
     setBusy(true);
     try {
       await deleteHistory(id);
-      toast({ title: id === undefined ? "Đã xóa lịch sử xem" : "Đã xóa mục khỏi lịch sử xem" });
+      toast({ title: id === undefined ? "Watch history cleared" : "Removed from watch history" });
     } catch {
-      toast({ title: "Chưa thể xóa lịch sử xem", variant: "destructive" });
+      toast({ title: "Couldn’t delete watch history", variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -303,8 +303,8 @@ function HistoryView() {
   if (isError && !history.length) {
     return (
       <main role="alert" className="mx-auto max-w-xl space-y-3 p-6">
-        <p>Chưa thể tải lịch sử xem.</p>
-        <Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>
+        <p>Couldn’t load watch history.</p>
+        <Button variant="outline" onClick={() => void refetch()}>Try Again</Button>
       </main>
     );
   }
@@ -336,12 +336,12 @@ function HistoryView() {
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Xóa toàn bộ lịch sử xem?</AlertDialogTitle>
-                    <AlertDialogDescription>Các phim đã mở sẽ biến mất khỏi Lịch sử và Xem tiếp.</AlertDialogDescription>
+                    <AlertDialogTitle>Clear all watch history?</AlertDialogTitle>
+                    <AlertDialogDescription>Your titles will be removed from Watch History and Continue Watching.</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Hủy</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => void handleRemove()}>Xóa lịch sử</AlertDialogAction>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void handleRemove()}>Clear History</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -479,14 +479,14 @@ function HistoryView() {
               <div className="flex flex-wrap gap-2">
                 {selection.enabled ? (
                   <>
-                    <Button variant="outline" className="min-h-11" disabled={busy} onClick={selection.clear}>Hủy chọn</Button>
+                    <Button variant="outline" className="min-h-11" disabled={busy} onClick={selection.clear}>Cancel selection</Button>
                     <Button variant="outline" className="min-h-11" disabled={busy || !selectedItems.some((item) => !item.markedWatched)}
-                      onClick={() => void changeStatus(selectedItems, "markedWatched", true)}>Đánh dấu đã xem ({selectedItems.length})</Button>
+                      onClick={() => void changeStatus(selectedItems, "markedWatched", true)}>Mark as Watched ({selectedItems.length})</Button>
                     <Button variant="outline" className="min-h-11" disabled={busy || !selectedItems.some((item) => !item.hiddenFromContinue)}
-                      onClick={() => void changeStatus(selectedItems, "hiddenFromContinue", true)}>Ẩn khỏi Xem tiếp ({selectedItems.length})</Button>
+                      onClick={() => void changeStatus(selectedItems, "hiddenFromContinue", true)}>Hide from Continue Watching ({selectedItems.length})</Button>
                   </>
                 ) : (
-                  <Button variant="outline" className="min-h-11" onClick={selection.start}>Chọn nhiều</Button>
+                  <Button variant="outline" className="min-h-11" onClick={selection.start}>Select multiple</Button>
                 )}
               </div>
 
@@ -573,8 +573,8 @@ function HistoryView() {
                             {getWatchedTime(item.watchedAt)}
                           </p>
                           <p className="mt-2 text-xs text-sub">
-                            {item.markedWatched ? "Đã xem" : "Đã mở"}
-                            {item.hiddenFromContinue && " · Đã ẩn khỏi Xem tiếp"}
+                            {item.markedWatched ? "Watched" : "Opened"}
+                            {item.hiddenFromContinue && " · Hidden from Continue Watching"}
                           </p>
                         </div>
 
@@ -582,13 +582,13 @@ function HistoryView() {
                           <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-slate-800">
                             <input type="checkbox" checked={selection.selected.includes(itemKey(item))}
                               onChange={() => selection.toggle(itemKey(item))} disabled={busy}
-                              aria-label={`Chọn ${item.title}`} className="size-4 accent-teal-300" />
+                              aria-label={`Select ${item.title}`} className="size-4 accent-teal-300" />
                           </label>
                         ) : <Button
                           variant="ghost"
                           size="icon"
                           disabled={busy || item.id === undefined}
-                          aria-label={`Xóa ${item.title} khỏi lịch sử`}
+                          aria-label={`Remove ${item.title} from watch history`}
                           onClick={() => { if (item.id !== undefined) void handleRemove(item.id); }}
                           className="size-11 shrink-0 text-slate-400 hover:bg-red-500/10 hover:text-red-300"
                         >
@@ -599,11 +599,11 @@ function HistoryView() {
                       <div className="mt-4 flex flex-wrap gap-2">
                         <Button
                           asChild
-                          className="min-h-11 bg-accent text-slate-950 hover:bg-accent/90"
+                          className="h-auto min-h-11 max-w-full whitespace-normal bg-accent text-left text-slate-950 hover:bg-accent/90"
                         >
                           <Link href={getWatchPath(item)}>
-                            <RotateCcw className="h-4 w-4" />
-                            Xem lại từ đầu
+                            <RotateCcw className="h-4 w-4 shrink-0" />
+                            Watch from Beginning
                           </Link>
                         </Button>
                         <Button
@@ -613,13 +613,13 @@ function HistoryView() {
                         >
                           Details
                         </Button>
-                        <Button variant="ghost" className="min-h-11" disabled={busy}
+                        <Button variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal text-left" disabled={busy}
                           onClick={() => void changeStatus([item], "markedWatched", !item.markedWatched)}>
-                          {item.markedWatched ? "Bỏ đánh dấu" : "Đánh dấu đã xem"}
+                          {item.markedWatched ? "Mark as Unwatched" : "Mark as Watched"}
                         </Button>
-                        <Button variant="ghost" className="min-h-11" disabled={busy}
+                        <Button variant="ghost" className="h-auto min-h-11 max-w-full whitespace-normal text-left" disabled={busy}
                           onClick={() => void changeStatus([item], "hiddenFromContinue", !item.hiddenFromContinue)}>
-                          {item.hiddenFromContinue ? "Hiện lại trong Xem tiếp" : "Ẩn khỏi Xem tiếp"}
+                          {item.hiddenFromContinue ? "Show in Continue Watching" : "Hide from Continue Watching"}
                         </Button>
                       </div>
                     </div>

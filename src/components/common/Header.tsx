@@ -223,14 +223,14 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
               {authUser ? (
                 <>
                   {/* Notifications Button */}
-                  <NotificationBell />
+                  <NotificationBell key={authUser.uid ?? authUser.email} />
 
                   {/* User Menu */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
-                        aria-label={`Tài khoản ${authUser.name || authUser.email}`}
+                        aria-label={`Account: ${authUser.name || authUser.email}`}
                         className="hidden size-11 rounded-full p-0.5 transition-colors hover:bg-teal-400/10 focus-visible:ring-teal-300/60 data-[state=open]:bg-teal-400/15 sm:flex"
                       >
                         <Avatar className="size-9 border border-teal-300/25 md:size-10">
@@ -327,10 +327,10 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                   </div>
                 </>
               ) : checkingSession ? (
-                <div role="status" aria-label="Đang kiểm tra phiên" className="hidden size-9 animate-pulse rounded-full bg-slate-700/60 sm:block" />
+                <div role="status" aria-label="Checking your session" className="hidden size-9 animate-pulse rounded-full bg-slate-700/60 sm:block" />
               ) : (
                 <Button variant="ghost" className="hidden min-h-11 sm:inline-flex" onClick={() => void retrySession()}>
-                  Thử lại
+                  Try Again
                 </Button>
               )}
 
@@ -398,7 +398,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                         </div>
                       ) : (
                         <p className="text-sm text-slate-300" role="status">
-                          {checkingSession ? "Đang kiểm tra phiên…" : sessionError}
+                          {checkingSession ? "Checking your session…" : sessionError}
                         </p>
                       )}
                     </div>
@@ -472,7 +472,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                         </div>
                       ) : sessionError && (
                         <Button variant="outline" className="min-h-11" onClick={() => void retrySession()}>
-                          Thử lại
+                          Try Again
                         </Button>
                       )}
 

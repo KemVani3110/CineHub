@@ -14,7 +14,7 @@ import {
   Film,
 } from "lucide-react";
 import { getImageUrl, fetchSeasonDetails } from "@/services/tmdb";
-import { useState, useCallback, memo } from "react";
+import { useState, useCallback, useEffect, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
@@ -102,6 +102,8 @@ const EpisodeCard = memo(
 
     return (
       <div
+        id={`episode-${seasonNumber}-${episode.episode_number}`}
+        tabIndex={-1}
         className={`group/episode relative w-full bg-gradient-to-br from-[#1b263b] to-[#2e3c51]/40 rounded-xl border border-[#2e3c51]/30 transition-colors duration-200 overflow-hidden ${
           isAvailable
             ? "hover:border-[#4fd1c5]/40 cursor-pointer"
@@ -356,6 +358,21 @@ const TVShowSeasons = ({ tvShow }: TVShowSeasonsProps) => {
   const [expandedSeasons, setExpandedSeasons] = useState<Set<number>>(
     new Set()
   );
+  const [linkedEpisode, setLinkedEpisode] = useState("");
+
+  useEffect(() => {
+    const openLinkedEpisode = () => {
+      const match = /^#episode-(\d+)-(\d+)$/.exec(window.location.hash);
+      setLinkedEpisode(match ? match[0].slice(1) : "");
+      if (match) {
+        const seasonNumber = Number(match[1]);
+        setExpandedSeasons((expanded) => expanded.has(seasonNumber) ? expanded : new Set([...expanded, seasonNumber]));
+      }
+    };
+    openLinkedEpisode();
+    window.addEventListener("hashchange", openLinkedEpisode);
+    return () => window.removeEventListener("hashchange", openLinkedEpisode);
+  }, []);
 
   const toggleSeasonExpansion = useCallback((seasonNumber: number) => {
     setExpandedSeasons((prev) => {
@@ -394,6 +411,17 @@ const TVShowSeasons = ({ tvShow }: TVShowSeasonsProps) => {
     staleTime: 5 * 60 * 1000, // 5 minutes
     gcTime: 10 * 60 * 1000, // 10 minutes (replaces cacheTime in newer versions)
   });
+
+  useEffect(() => {
+    if (!linkedEpisode || !seasonDetails) return;
+    const frame = requestAnimationFrame(() => {
+      const episode = document.getElementById(linkedEpisode);
+      episode?.scrollIntoView({ block: "center" });
+      episode?.focus({ preventScroll: true });
+      if (episode) setLinkedEpisode("");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [linkedEpisode, seasonDetails]);
 
   if (!tvShow.seasons?.length) {
     return (

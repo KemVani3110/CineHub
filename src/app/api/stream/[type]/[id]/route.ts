@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/firebase-admin";
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
 import { getStreamingSources } from "@/lib/stream-providers";
+import { fetchStreamMetadata } from "@/lib/stream-metadata";
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -90,7 +91,7 @@ export async function GET(
     // Get media details from TMDB, including IMDb IDs when available for safer provider matching.
     const tmdbUrl = `https://api.themoviedb.org/3/${type}/${id}?api_key=${tmdbApiKey}&append_to_response=external_ids`;
  
-    const tmdbResponse = await fetch(tmdbUrl);
+    const tmdbResponse = await fetchStreamMetadata(tmdbUrl);
     if (!tmdbResponse.ok) {
       throw new Error(`TMDB API error: ${tmdbResponse.statusText}`);
     }

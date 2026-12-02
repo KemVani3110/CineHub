@@ -4,7 +4,7 @@ export interface StreamingSource {
   name: string;
   url: string;
   quality: string;
-  type: "iframe" | "video";
+  type: "iframe" | "video" | "external";
   embed: boolean;
   [key: string]: unknown;
 }
@@ -18,6 +18,7 @@ export interface StreamProviderLookupInput {
   releaseDate?: string | null;
   seasonNumber?: string | number | null;
   episodeNumber?: string | number | null;
+  requireExactEpisode?: boolean;
 }
 
 type ProviderName = "KKPhim" | "NguonC" | "VSMov" | "OPhim";
@@ -93,6 +94,14 @@ const LEGACY_STREAMING_SERVICES = {
     tv: (id: string, season: string, episode: string) =>
       `https://www.2embed.cc/embedtv/${id}&s=${season}&e=${episode}`,
   },
+};
+
+// Full films published by the Vietnam Film Institute, indexed by TMDB movie ID.
+const VIETNAM_FILM_INSTITUTE_VIDEOS: Readonly<Partial<Record<string, string>>> = {
+  "229557": "0ydYmbQxfjQ", // Đừng đốt
+  "276689": "EekirrxwHWQ", // Mùa ổi
+  "405114": "-Wu55EY9Cj0", // Cuộc đời của Yến
+  "997613": "5QnUoIiWKAk", // Nhà Tiên Tri
 };
 
 const PROVIDERS: Array<{
@@ -196,6 +205,12 @@ function matchesInput(movie: MovieLike, input: StreamProviderLookupInput) {
   const tmdbId = movie.tmdb?.id ? String(movie.tmdb.id) : null;
   const tmdbType = movie.tmdb?.type || null;
   const imdbId = movie.imdb?.id || null;
+
+  if (input.requireExactEpisode) {
+    return tmdbId === input.tmdbId && tmdbType === "tv" &&
+      movie.tmdb?.season != null &&
+      String(movie.tmdb.season) === String(input.seasonNumber);
+  }
 
   if (tmdbId === input.tmdbId && (!tmdbType || tmdbType === input.mediaType)) {
     return true;
@@ -331,17 +346,17 @@ async function resolveProviderSources(
   );
 
   const movie = detail ? responseMovie(detail) : null;
-  if (!detail || (movie && !matchesInput(movie, input))) return [];
+  if (!detail || (movie ? !matchesInput(movie, input) : input.requireExactEpisode)) return [];
 
   return extractSources(provider.name, detail, input);
 }
 
-export function getLegacyStreamingSources(
-  input: StreamProviderLookupInput,
+function getLegacyStreamingSources(
+  input: StreamSourceCoordinates,
 ): StreamingSource[] {
-  const season = String(input.seasonNumber || "1");
-  const episode = String(input.episodeNumber || "1");
-  const id = input.tmdbId;
+  const season = encodeURIComponent(String(input.seasonNumber ?? 1));
+  const episode = encodeURIComponent(String(input.episodeNumber ?? 1));
+  const id = encodeURIComponent(input.tmdbId);
 
   if (input.mediaType === "movie") {
     return [
@@ -420,7 +435,55 @@ export async function resolveVietnameseStreamingSources(
   );
 }
 
+export async function hasIndexedEpisodeSource(input: StreamProviderLookupInput) {
+  const sources = await resolveVietnameseStreamingSources({
+    ...input,
+    requireExactEpisode: true,
+  });
+  return sources.some((source) => /^https?:\/\//i.test(source.url));
+}
+
+type StreamSourceCoordinates = Pick<
+  StreamProviderLookupInput,
+  "mediaType" | "tmdbId" | "seasonNumber" | "episodeNumber"
+>;
+
+export function getFallbackStreamingSources(input: StreamSourceCoordinates) {
+  const id = encodeURIComponent(input.tmdbId);
+  const season = encodeURIComponent(String(input.seasonNumber ?? 1));
+  const episode = encodeURIComponent(String(input.episodeNumber ?? 1));
+  const isMovie = input.mediaType === "movie";
+  const vietnamFilmVideo = isMovie
+    ? VIETNAM_FILM_INSTITUTE_VIDEOS[input.tmdbId]
+    : undefined;
+
+  const sources: StreamingSource[] = [
+    ...getLegacyStreamingSources(input),
+    {
+      name: "VidSrc",
+      url: isMovie
+        ? `https://embed.vidsrc.pk/movies/${id}`
+        : `https://embed.vidsrc.pk/tv/${id}/${season}/${episode}`,
+      quality: "Auto",
+      type: "iframe",
+      embed: true,
+    },
+  ];
+
+  if (vietnamFilmVideo) {
+    sources.push({
+      name: "Vietnam Film Institute (YouTube)",
+      url: `https://www.youtube.com/watch?v=${vietnamFilmVideo}`,
+      quality: "HD",
+      type: "external",
+      embed: false,
+    });
+  }
+
+  return sources;
+}
+
 export async function getStreamingSources(input: StreamProviderLookupInput) {
   const vietnameseSources = await resolveVietnameseStreamingSources(input);
-  return [...vietnameseSources, ...getLegacyStreamingSources(input)];
+  return [...vietnameseSources, ...getFallbackStreamingSources(input)];
 }

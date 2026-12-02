@@ -19,14 +19,16 @@ import { TMDBMovie, TMDBTVShow } from "@/types/tmdb";
 import Header from "@/components/common/Header";
 import BackToTop from "@/components/common/BackToTop";
 import { ExploreFilters } from "@/components/common/ExploreFilters";
+import { saveCatalogScroll, useCatalogScroll } from "@/hooks/useCatalogScroll";
 
 export default function ExplorePage() {
   const { activeTab, filters, setActiveTab, resetFilters, clearFilters } =
     useExploreStore();
-  const { data, genres, isLoading, loadMore, hasMore, isFetchingMore } =
+  const { data, genres, isLoading, isError, pageError, refetch, loadMore, hasMore, isFetchingMore } =
     useExplore();
   const [loadingMore, setLoadingMore] = useState(false);
   const observerTarget = useRef<HTMLDivElement>(null);
+  useCatalogScroll(!isLoading && data.length > 0, activeTab + JSON.stringify(filters));
 
   const handleTabChange = (value: string) => {
     setActiveTab(value as "movie" | "tv");
@@ -41,10 +43,9 @@ export default function ExplorePage() {
     if (filters.genres.length > 0) count++;
     if (filters.originalLanguage) count++;
     if (filters.year) count++;
-    if (filters.runtime.min && filters.runtime.min > 0) count++;
+    if (filters.runtime.min || filters.runtime.max) count++;
+    if (filters.rating) count++;
     if (filters.releaseDate.from || filters.releaseDate.to) count++;
-    if (filters.sortBy !== "popularity" || filters.sortOrder !== "desc")
-      count++;
     return count;
   };
 
@@ -67,6 +68,7 @@ export default function ExplorePage() {
           entries[0].isIntersecting &&
           hasMore &&
           !isFetchingMore &&
+          !pageError &&
           !loadingMore
         ) {
           handleLoadMore();
@@ -82,13 +84,11 @@ export default function ExplorePage() {
     return () => {
       observer.disconnect();
     };
-  }, [hasMore, isFetchingMore, loadingMore, handleLoadMore]);
+  }, [hasMore, isFetchingMore, loadingMore, pageError, handleLoadMore]);
 
   // Reset loading state when filters change
   useEffect(() => {
     setLoadingMore(false);
-    // Reset scroll position to top when filters change
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }, [filters]);
 
   const renderContent = () => {
@@ -109,6 +109,18 @@ export default function ExplorePage() {
       );
     }
 
+    if (!data.length && (isError || !hasMore)) {
+      return (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900/50 p-7">
+          <h2 className="text-xl font-semibold">{isError ? "Explore could not be loaded" : "No titles match your filters"}</h2>
+          {!isError && <p className="mt-2 text-sm text-slate-400">Try a different genre or year, or clear your filters.</p>}
+          <Button variant="outline" className="mt-4" onClick={isError ? () => void refetch() : clearFilters}>
+            {isError ? "Try again" : "Clear filters"}
+          </Button>
+        </div>
+      );
+    }
+
     return (
       <>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
@@ -117,6 +129,9 @@ export default function ExplorePage() {
               item && (
                 <div
                   key={`${activeTab}-${item.id}`}
+                  onClickCapture={(event) => {
+                    if (event.target instanceof Element && event.target.closest("a[href]")) saveCatalogScroll();
+                  }}
                   className="transition-transform duration-200 hover:-translate-y-1"
                 >
                   {activeTab === "movie" ? (
@@ -157,6 +172,7 @@ export default function ExplorePage() {
           ref={observerTarget}
           className="h-20 flex items-center justify-center"
         >
+          {pageError && <Button variant="outline" onClick={() => void handleLoadMore()}>Retry loading more</Button>}
           {(loadingMore || isFetchingMore) && (
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { useAuthStore } from "@/store/authStore";
 
 type NotificationType = "info" | "success" | "warning" | "error";
 
@@ -22,6 +23,7 @@ interface NotificationStore {
   unreadCount: number;
   isLoading: boolean;
   error: string | null;
+  timeZone?: string;
   fetchNotifications: () => Promise<void>;
   addNotification: (notification: Omit<Notification, "id" | "read" | "createdAt">) => void;
   markAsRead: (id: string) => Promise<void>;
@@ -59,18 +61,26 @@ function unreadCount(notifications: Notification[]) {
   return notifications.filter((notification) => !notification.read).length;
 }
 
+const currentOwner = () => useAuthStore.getState().user?.uid;
+let fetchVersion = 0;
+
 export const useNotificationStore = create<NotificationStore>((set) => ({
   notifications: [],
   unreadCount: 0,
   isLoading: false,
   error: null,
   fetchNotifications: async () => {
+    const owner = currentOwner();
+    const version = ++fetchVersion;
+    const isCurrent = () => owner === currentOwner() && version === fetchVersion;
     set({ isLoading: true, error: null });
 
     try {
       const response = await authenticatedFetch("/api/notifications?limit=50", {
         cache: "no-store",
-      });
+      }, owner);
+
+      if (!isCurrent()) return;
 
       if (response.status === 401) {
         set({
@@ -87,15 +97,18 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
       }
 
       const data = await response.json();
+      if (!isCurrent()) return;
       const notifications = (data.notifications || []).map(normalizeNotification);
 
       set({
         notifications,
         unreadCount: Number(data.unreadCount ?? unreadCount(notifications)),
+        timeZone: typeof data.timeZone === "string" ? data.timeZone : undefined,
         isLoading: false,
         error: null,
       });
     } catch (error) {
+      if (!isCurrent()) return;
       set({
         isLoading: false,
         error:
@@ -121,6 +134,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
   markAsRead: (id) =>
     new Promise((resolve) => {
       const previousState = useNotificationStore.getState();
+      const owner = currentOwner();
 
       set((state) => {
         const notifications = state.notifications.map((notification) =>
@@ -137,7 +151,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
-      })
+      }, owner)
         .then((response) => {
           if (!response.ok && response.status !== 404) {
             throw new Error("Failed to mark notification as read");
@@ -145,6 +159,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
           resolve();
         })
         .catch(() => {
+          if (owner !== currentOwner()) return resolve();
           set({
             notifications: previousState.notifications,
             unreadCount: previousState.unreadCount,
@@ -155,6 +170,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
   markAllAsRead: () =>
     new Promise((resolve) => {
       const previousState = useNotificationStore.getState();
+      const owner = currentOwner();
 
       set((state) => ({
         notifications: state.notifications.map((notification) => ({
@@ -169,12 +185,13 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
-      })
+      }, owner)
         .then((response) => {
           if (!response.ok) throw new Error("Failed to mark all as read");
           resolve();
         })
         .catch(() => {
+          if (owner !== currentOwner()) return resolve();
           set({
             notifications: previousState.notifications,
             unreadCount: previousState.unreadCount,
@@ -185,6 +202,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
   removeNotification: (id) =>
     new Promise((resolve) => {
       const previousState = useNotificationStore.getState();
+      const owner = currentOwner();
 
       set((state) => {
         const notifications = state.notifications.filter(
@@ -201,7 +219,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
-      })
+      }, owner)
         .then((response) => {
           if (!response.ok && response.status !== 404) {
             throw new Error("Failed to remove notification");
@@ -209,6 +227,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
           resolve();
         })
         .catch(() => {
+          if (owner !== currentOwner()) return resolve();
           set({
             notifications: previousState.notifications,
             unreadCount: previousState.unreadCount,
@@ -219,6 +238,7 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
   clearRead: () =>
     new Promise((resolve) => {
       const previousState = useNotificationStore.getState();
+      const owner = currentOwner();
 
       set((state) => {
         const notifications = state.notifications.filter(
@@ -235,12 +255,13 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ read: true }),
-      })
+      }, owner)
         .then((response) => {
           if (!response.ok) throw new Error("Failed to clear read notifications");
           resolve();
         })
         .catch(() => {
+          if (owner !== currentOwner()) return resolve();
           set({
             notifications: previousState.notifications,
             unreadCount: previousState.unreadCount,
@@ -249,5 +270,8 @@ export const useNotificationStore = create<NotificationStore>((set) => ({
         });
     }),
   clearAll: () => set({ notifications: [], unreadCount: 0 }),
-  reset: () => set({ notifications: [], unreadCount: 0, error: null }),
+  reset: () => {
+    fetchVersion++;
+    set({ notifications: [], unreadCount: 0, timeZone: undefined, isLoading: false, error: null });
+  },
 })); 

@@ -46,15 +46,15 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
           title: "Removed from Watchlist",
           description: `${title} has been removed from your watchlist.`,
           action: (
-            <ToastAction altText="Hoàn tác bỏ lưu" onClick={async () => {
+            <ToastAction altText="Undo removal from Watchlist" onClick={async () => {
               if (!isCurrentAccount()) return;
               try {
                 await useWatchlistStore.getState().editWatchlist({ action: "restore", items: [item] });
-                toast({ title: "Đã hoàn tác bỏ lưu" });
+                toast({ title: "Restored to Watchlist" });
               } catch {
-                toast({ title: "Không thể hoàn tác. Vui lòng thử lại.", variant: "destructive" });
+                toast({ title: "Couldn’t restore this title. Please try again.", variant: "destructive" });
               }
-            }}>Hoàn tác</ToastAction>
+            }}>Undo</ToastAction>
           ),
         });
       } else {

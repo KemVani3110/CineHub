@@ -17,10 +17,10 @@ export default function LoginPage() {
 
   const getRedirectErrorMessage = (error: any) => {
     if (error.code === "auth/unauthorized-domain") {
-      return "Domain deploy chưa được thêm trong Firebase Authentication > Settings > Authorized domains.";
+      return "This domain isn’t authorized in Firebase Authentication.";
     }
     if (error.code === "auth/operation-not-allowed") {
-      return "Google sign-in chưa được bật trong Firebase Authentication > Sign-in method.";
+      return "Google sign-in isn’t enabled in Firebase Authentication.";
     }
     return error.message || "Failed to complete social login";
   };

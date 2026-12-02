@@ -69,12 +69,12 @@ interface ProfileStats {
 }
 
 function formatProfileDate(value?: string, includeTime = false) {
-  if (!value) return "Chưa có dữ liệu";
+  if (!value) return "Unavailable";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Chưa có dữ liệu";
+  if (Number.isNaN(date.getTime())) return "Unavailable";
 
-  return new Intl.DateTimeFormat("vi-VN", {
+  return new Intl.DateTimeFormat("en-US", {
     dateStyle: "medium",
     timeStyle: includeTime ? "short" : undefined,
   }).format(date);
@@ -128,7 +128,7 @@ export default function ProfilePage() {
     refetchOnMount: "always",
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch("/api/profile/stats", { cache: "no-store", signal }, authUser?.uid);
-      if (!response.ok) throw new Error("Không tải được hoạt động xem.");
+      if (!response.ok) throw new Error("Couldn’t load your viewing activity.");
       return response.json();
     },
   });
@@ -185,28 +185,28 @@ export default function ProfilePage() {
     return (
       <main className="mx-auto max-w-lg space-y-4 px-4 py-20 text-center">
         <p role="alert">{sessionError}</p>
-        <Button onClick={retrySession}>Thử lại</Button>
+        <Button onClick={retrySession}>Try Again</Button>
       </main>
     );
   }
 
-  if (!user) return <Loading message="Đang tải hồ sơ…" />;
+  if (!user) return <Loading message="Loading profile…" />;
   const providerLabel = getProviderLabel(user.provider);
   const accountStats = [
     {
-      label: "Thành viên từ",
+      label: "Member Since",
       value: formatProfileDate(user?.created_at),
       icon: CalendarDays,
       tone: "text-[var(--cinehub-accent)]",
     },
     {
-      label: "Lần đăng nhập gần nhất",
+      label: "Last Sign-In",
       value: formatProfileDate(authUser?.last_login_at, true),
       icon: Clock3,
       tone: "text-[var(--cinehub-accent)]",
     },
     {
-      label: "Phương thức đăng nhập",
+      label: "Sign-In Method",
       value: providerLabel,
       icon: Shield,
       tone: "text-[var(--cinehub-accent)]",
@@ -232,7 +232,7 @@ export default function ProfilePage() {
       href: "/profile/ratings",
     },
     {
-      label: "Diễn viên yêu thích",
+      label: "Favorite Actors",
       value: profileStats.favoriteActors,
       icon: Heart,
       href: "/favorite-actors",
@@ -240,21 +240,21 @@ export default function ProfilePage() {
   ];
   const insightStats = [
     {
-      label: "Điểm trung bình",
-      value: profileStats.averageRating ? `${profileStats.averageRating}/5` : "Chưa chấm sao",
-      detail: `${profileStats.ratings} lượt chấm sao · ${profileStats.reviews} nhận xét`,
+      label: "Average Rating",
+      value: profileStats.averageRating ? `${profileStats.averageRating}/5` : "No ratings yet",
+      detail: `${profileStats.ratings} ${profileStats.ratings === 1 ? "rating" : "ratings"} · ${profileStats.reviews} ${profileStats.reviews === 1 ? "review" : "reviews"}`,
       icon: Star,
     },
     {
-      label: "Phim đã mở",
+      label: "Titles Opened",
       value: `${profileStats.mediaMix.watchedMovies}M / ${profileStats.mediaMix.watchedTV}TV`,
-      detail: "Phim lẻ và phim bộ trong History",
+      detail: "Movies and TV shows in Watch History",
       icon: Film,
     },
     {
-      label: "Phim đã lưu",
+      label: "Saved Titles",
       value: `${profileStats.mediaMix.watchlistMovies}M / ${profileStats.mediaMix.watchlistTV}TV`,
-      detail: "Phim lẻ và phim bộ trong Watchlist",
+      detail: "Movies and TV shows on your Watchlist",
       icon: Tv,
     },
   ];
@@ -332,15 +332,15 @@ export default function ProfilePage() {
 
       <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
         <Tabs defaultValue="activity" className="gap-6">
-          <TabsList aria-label="Các phần hồ sơ" className="grid h-12 w-full max-w-sm grid-cols-2">
-            <TabsTrigger value="activity">Hoạt động xem</TabsTrigger>
-            <TabsTrigger value="account">Tài khoản</TabsTrigger>
+          <TabsList aria-label="Profile sections" className="grid h-12 w-full max-w-sm grid-cols-2">
+            <TabsTrigger value="activity">Viewing Activity</TabsTrigger>
+            <TabsTrigger value="account">Account</TabsTrigger>
           </TabsList>
           <TabsContent value="activity">
             {stats.isError && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
-                <p role="alert">Không tải được hoạt động xem.</p>
-                <Button variant="outline" onClick={() => void stats.refetch()}>Thử lại</Button>
+                <p role="alert">Couldn’t load your viewing activity.</p>
+                <Button variant="outline" onClick={() => void stats.refetch()}>Try Again</Button>
               </div>
             )}
             <section className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -378,7 +378,7 @@ export default function ProfilePage() {
                       <TrendingUp className="h-5 w-5 text-[var(--cinehub-accent)]" />
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold text-white">Thống kê xem phim</h2>
+                      <h2 className="text-xl font-bold text-white">Viewing Stats</h2>
                     </div>
                   </div>
 
@@ -414,7 +414,7 @@ export default function ProfilePage() {
                       <Heart className="h-5 w-5 text-[var(--cinehub-accent)]" />
                     </div>
                     <div>
-                      <h2 className="text-xl font-bold text-white">Diễn viên yêu thích</h2>
+                      <h2 className="text-xl font-bold text-white">Favorite Actors</h2>
                     </div>
                   </div>
 
@@ -435,7 +435,7 @@ export default function ProfilePage() {
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
-                      Bạn chưa lưu diễn viên nào.
+                      No favorite actors yet.
                     </div>
                   )}
                 </CardContent>
@@ -451,7 +451,7 @@ export default function ProfilePage() {
                     </div>
                     <div>
                       <h2 className="text-xl font-bold text-white">
-                        Hoạt động gần đây
+                        Recent Activity
                       </h2>
                     </div>
                   </div>
@@ -485,7 +485,7 @@ export default function ProfilePage() {
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
-                      Bạn chưa có hoạt động xem, lưu phim hoặc đánh giá.
+                      No viewing, watchlist, or rating activity yet.
                     </div>
                   )}
                 </CardContent>
@@ -536,10 +536,10 @@ export default function ProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
                   {profileLoadError ? (
                     <>
-                      <p role="alert">Không tải được thông tin tài khoản.</p>
-                      <Button variant="outline" onClick={() => void retryProfile()}>Thử lại</Button>
+                      <p role="alert">Couldn’t load your account details.</p>
+                      <Button variant="outline" onClick={() => void retryProfile()}>Try Again</Button>
                     </>
-                  ) : <p role="status">Đang tải thông tin tài khoản…</p>}
+                  ) : <p role="status">Loading account details…</p>}
                 </div>
               )
             ) : (

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { TMDBMovie, TMDBMovieDetails, TMDBResponse, TMDBTVDetails, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre } from '@/types/tmdb';
+import { TMDBMovie, TMDBMovieDetails, TMDBResponse, TMDBTVDetails, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre, TMDBSearchResult } from '@/types/tmdb';
 
 export type TMDBMovieListType = 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
 export type TMDBTVListType = 'popular' | 'top_rated' | 'on_the_air';
@@ -283,6 +283,26 @@ export const searchMulti = async (query: string, page: number = 1) => {
   }
 };
 
+export async function searchCatalog(
+  type: "all" | "movie" | "tv" | "actor",
+  query: string,
+  page: number,
+  language: string,
+) {
+  const endpoint = type === "all" ? "multi" : type === "actor" ? "person" : type;
+  const { data } = await cachedTmdbGet<TMDBResponse<TMDBSearchResult>>(`/search/${endpoint}`, {
+    params: { query, page, language, include_adult: false },
+    ttlMs: 60 * 1000,
+  });
+  const results = (data.results || []).map((result) => ({
+    ...result,
+    media_type: type === "all" ? result.media_type : type === "actor" ? "person" as const : type,
+  })).filter((result) =>
+    result.media_type === "movie" || result.media_type === "tv" || result.media_type === "person",
+  );
+  return { ...data, total_pages: Math.min(data.total_pages ?? 0, 500), results };
+}
+
 export const searchMovies = async (query: string, page: number = 1) => {
   try {
     const { data } = await cachedTmdbGet<any>('/search/movie', {
@@ -322,7 +342,7 @@ export const searchPeople = async (query: string, page: number = 1) => {
   }
 };
 
-export const discoverMovies = async (params: Record<string, any> = {}): Promise<TMDBResponse<TMDBMovie>> => {
+export const discoverMovies = async (params: Record<string, any> = {}, throwOnError = false): Promise<TMDBResponse<TMDBMovie>> => {
   try {
     const response = await cachedTmdbGet<TMDBResponse<TMDBMovie>>('/discover/movie', { params });
     const adjustedItems = (response.data.results || [])
@@ -337,12 +357,13 @@ export const discoverMovies = async (params: Record<string, any> = {}): Promise<
       results: adjustedItems,
     };
   } catch (error) {
+    if (throwOnError) throw error;
     logTmdbFallback('TMDB discover movies request failed', error);
     return emptyTmdbResponse<TMDBMovie>();
   }
 };
 
-export const discoverTVShows = async (params: Record<string, any> = {}): Promise<TMDBResponse<TMDBTVShow>> => {
+export const discoverTVShows = async (params: Record<string, any> = {}, throwOnError = false): Promise<TMDBResponse<TMDBTVShow>> => {
   try {
     const response = await cachedTmdbGet<TMDBResponse<TMDBTVShow>>('/discover/tv', { params });
     const adjustedItems = (response.data.results || [])
@@ -357,6 +378,7 @@ export const discoverTVShows = async (params: Record<string, any> = {}): Promise
       results: adjustedItems,
     };
   } catch (error) {
+    if (throwOnError) throw error;
     logTmdbFallback('TMDB discover TV shows request failed', error);
     return emptyTmdbResponse<TMDBTVShow>();
   }

@@ -275,18 +275,18 @@ const BlogPage = () => {
       {/* Main Content */}
       <section className="py-16 px-4">
         <div className="container mx-auto">
-          <div className="grid lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
             {/* Main Content */}
-            <div className="lg:col-span-2 space-y-8">
+            <div className="min-w-0 space-y-8 lg:col-span-2">
               {/* Filters */}
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/30 p-4 rounded-xl backdrop-blur-sm"
+                className="flex flex-col items-start justify-between gap-4 rounded-xl bg-muted/30 p-4 backdrop-blur-sm sm:flex-row sm:items-center"
               >
-                <div className="flex items-center space-x-2">
+                <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto">
                   <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                    <SelectTrigger className="w-[180px] bg-background/50 backdrop-blur-sm">
+                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm sm:w-40">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -300,7 +300,7 @@ const BlogPage = () => {
                   </Select>
 
                   <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-[180px] bg-background/50 backdrop-blur-sm">
+                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm sm:w-40">
                       <SelectValue placeholder="Sort by" />
                     </SelectTrigger>
                     <SelectContent>
@@ -373,7 +373,7 @@ const BlogPage = () => {
                             <CardDescription className="mb-4">
                               {post.excerpt}
                             </CardDescription>
-                            <div className="flex items-center text-sm text-muted-foreground mb-4">
+                            <div className="mb-4 flex flex-wrap items-center gap-y-1 text-sm text-muted-foreground">
                               <User className="w-4 h-4 mr-2" />
                               {post.author}
                               <Clock className="w-4 h-4 ml-4 mr-2" />
@@ -460,7 +460,7 @@ const BlogPage = () => {
                             <CardDescription className="mb-4">
                               {post.excerpt}
                             </CardDescription>
-                            <div className="flex items-center text-sm text-muted-foreground mb-4">
+                            <div className="mb-4 flex flex-wrap items-center gap-y-1 text-sm text-muted-foreground">
                               <User className="w-4 h-4 mr-2" />
                               {post.author}
                               <Clock className="w-4 h-4 ml-4 mr-2" />

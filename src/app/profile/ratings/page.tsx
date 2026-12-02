@@ -23,12 +23,12 @@ interface PersonalRating {
 }
 
 const pageSize = 12;
-const dateFormatter = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
-const scoreFormatter = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
+const dateFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
+const scoreFormatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 function RatingCard({ item, mediaId }: { item: PersonalRating; mediaId: number }) {
   const isMovie = item.media_type === "movie";
-  const kind = isMovie ? "Phim lẻ" : "Phim bộ";
+  const kind = isMovie ? "Movie" : "TV Show";
   const Icon = isMovie ? Film : Tv;
   const metadata = useQuery({
     queryKey: ["rating-title", item.media_type, mediaId],
@@ -36,7 +36,7 @@ function RatingCard({ item, mediaId }: { item: PersonalRating; mediaId: number }
     staleTime: 30 * 60 * 1000,
     retry: false,
     queryFn: async () => isMovie
-      ? (await fetchMovieMetadata(mediaId, "vi-VN")).title
+      ? (await fetchMovieMetadata(mediaId, "en-US")).title
       : (await fetchTVShowMetadata(mediaId)).name,
   });
   const title = item.title || metadata.data || `${kind} #${mediaId}`;
@@ -67,7 +67,7 @@ function RatingCard({ item, mediaId }: { item: PersonalRating; mediaId: number }
             href={`/${item.media_type}/${mediaId}#reviews`}
             className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-teal-200 hover:underline"
           >
-            Mở đánh giá <span className="sr-only">{title}</span>
+            Open Review <span className="sr-only">{title}</span>
             <ArrowRight aria-hidden="true" className="size-4" />
           </Link>
         </div>
@@ -86,12 +86,12 @@ export default function RatingsPage() {
         {sessionError ? (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
             <p role="alert">{sessionError}</p>
-            <Button variant="outline" onClick={retrySession}>Thử lại</Button>
+            <Button variant="outline" onClick={retrySession}>Try Again</Button>
           </div>
         ) : user ? (
           <RatingsList key={user.uid ?? user.email} user={user} />
         ) : (
-          <p role="status" className="py-8 text-slate-300">Đang tải đánh giá…</p>
+          <p role="status" className="py-8 text-slate-300">Loading ratings…</p>
         )}
       </main>
     </div>
@@ -104,7 +104,7 @@ function RatingsList({ user }: { user: User }) {
     queryKey: ["my-ratings", user.uid ?? user.email],
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch("/api/ratings?mine=1", { cache: "no-store", signal }, user.uid);
-      if (!response.ok) throw new Error("Không tải được danh sách đánh giá.");
+      if (!response.ok) throw new Error("Couldn’t load your ratings.");
       const data: { ratings: PersonalRating[] } = await response.json();
       return data.ratings;
     },
@@ -119,20 +119,20 @@ function RatingsList({ user }: { user: User }) {
   return (
     <>
       <Link href="/profile" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-teal-200 hover:underline">
-        <ArrowLeft aria-hidden="true" className="size-4" /> Quay lại Profile
+        <ArrowLeft aria-hidden="true" className="size-4" /> Back to Profile
       </Link>
-      <h1 className="mb-6 mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">Đánh giá của tôi</h1>
+      <h1 className="mb-6 mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">My Ratings</h1>
       {ratings.isPending ? (
-        <p role="status" className="text-slate-300">Đang tải đánh giá…</p>
+        <p role="status" className="text-slate-300">Loading ratings…</p>
       ) : ratings.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
-          <p role="alert">Không tải được danh sách đánh giá.</p>
-          <Button variant="outline" onClick={() => void ratings.refetch()}>Thử lại</Button>
+          <p role="alert">Couldn’t load your ratings.</p>
+          <Button variant="outline" onClick={() => void ratings.refetch()}>Try Again</Button>
         </div>
       ) : entries.length === 0 ? (
         <div className="space-y-3 rounded-2xl border border-slate-700 bg-slate-900 p-5">
-          <p>Bạn chưa chấm sao cho phim nào.</p>
-          <Button asChild variant="outline"><Link href="/explore">Khám phá phim</Link></Button>
+          <p>You haven’t rated any titles yet.</p>
+          <Button asChild variant="outline"><Link href="/explore">Explore Titles</Link></Button>
         </div>
       ) : (
         <>
@@ -142,10 +142,10 @@ function RatingsList({ user }: { user: User }) {
             ))}
           </ul>
           {pageCount > 1 && (
-            <nav aria-label="Trang đánh giá" className="mt-6 flex items-center justify-between gap-2">
-              <Button variant="outline" disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}>Trang trước</Button>
+            <nav aria-label="Rating pages" className="mt-6 flex items-center justify-between gap-2">
+              <Button variant="outline" disabled={visiblePage === 1} onClick={() => setPage(visiblePage - 1)}>Previous</Button>
               <p aria-live="polite" className="text-sm text-slate-300">{visiblePage} / {pageCount}</p>
-              <Button variant="outline" disabled={visiblePage === pageCount} onClick={() => setPage(visiblePage + 1)}>Trang sau</Button>
+              <Button variant="outline" disabled={visiblePage === pageCount} onClick={() => setPage(visiblePage + 1)}>Next</Button>
             </nav>
           )}
         </>

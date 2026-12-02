@@ -57,9 +57,9 @@ export interface EnrichedWatchlistItem extends WatchlistDetails {
 
 const itemKey = (mediaType: MediaType, id: number) => `${mediaType}:${id}`;
 const statusLabels = {
-  planned: "Muốn xem",
-  watching: "Đang xem",
-  watched: "Đã xem",
+  planned: "Want to Watch",
+  watching: "Watching",
+  watched: "Watched",
 } satisfies Record<WatchStatus, string>;
 
 function formatDate(date?: string | null) {
@@ -262,7 +262,7 @@ function WatchlistCard({
         <div className="text-xs text-slate-500">Saved {formatDate(item.addedAt)}</div>
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label={`Trạng thái xem của ${item.title}`}
+            aria-label={`Watch status for ${item.title}`}
             value={item.status}
             disabled={removing}
             onChange={(event) => onStatusChange(item, event.target.value as WatchStatus)}
@@ -273,8 +273,8 @@ function WatchlistCard({
           {selecting && (
             <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-slate-200">
               <input type="checkbox" checked={selected} onChange={onSelect} disabled={removing}
-                aria-label={`Chọn ${item.title}`} className="size-4 accent-cyan-400" />
-              Chọn
+                aria-label={`Select ${item.title}`} className="size-4 accent-cyan-400" />
+              Select
             </label>
           )}
         </div>
@@ -482,10 +482,10 @@ export function WatchlistView({
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <select aria-label="Lọc theo trạng thái xem" value={status}
+            <select aria-label="Filter by watch status" value={status}
               onChange={(event) => setStatus(event.target.value as typeof status)}
               className="min-h-11 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm text-white">
-              <option value="all">Mọi trạng thái</option>
+              <option value="all">All statuses</option>
               {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
             {history && <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-300">
@@ -495,14 +495,14 @@ export function WatchlistView({
             </label>}
             {selection.enabled ? (
               <>
-                <Button type="button" variant="outline" className="min-h-11" disabled={removing} onClick={selection.clear}>Hủy chọn</Button>
+                <Button type="button" variant="outline" className="min-h-11" disabled={removing} onClick={selection.clear}>Cancel selection</Button>
                 <Button type="button" variant="destructive" className="min-h-11" disabled={!selectedItems.length || removing}
                   onClick={() => void onRemove(selectedItems).then((removed) => { if (removed) selection.clear(); })}>
-                  Bỏ lưu ({selectedItems.length})
+                  Remove ({selectedItems.length})
                 </Button>
               </>
             ) : (
-              <Button type="button" variant="outline" className="min-h-11" onClick={selection.start}>Chọn nhiều</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={selection.start}>Select multiple</Button>
             )}
           </div>
         </section>
@@ -581,10 +581,10 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     if (useWatchlistStore.getState().currentUserKey !== userKey) return;
     try {
       await editWatchlist({ action: "restore", items: removed });
-      toast({ title: "Đã khôi phục phim đã lưu" });
+      toast({ title: "Restored to Watchlist" });
     } catch {
-      toast({ title: "Chưa thể khôi phục phim đã lưu", variant: "destructive",
-        action: <ToastAction altText="Thử khôi phục lại" onClick={() => void undoRemoval(removed)}>Thử lại</ToastAction> });
+      toast({ title: "Couldn’t restore to Watchlist", variant: "destructive",
+        action: <ToastAction altText="Retry restoring Watchlist items" onClick={() => void undoRemoval(removed)}>Try Again</ToastAction> });
     }
   };
 
@@ -597,8 +597,8 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     try {
       await editWatchlist({ action: "remove", items: removed });
       toast({
-        title: `Đã bỏ lưu ${removed.length} phim`,
-        action: <ToastAction altText="Hoàn tác bỏ lưu" onClick={() => void undoRemoval(removed)}>Hoàn tác</ToastAction>,
+        title: `${removed.length === 1 ? "Title removed" : `${removed.length} titles removed`} from Watchlist`,
+        action: <ToastAction altText="Undo removal from Watchlist" onClick={() => void undoRemoval(removed)}>Undo</ToastAction>,
       });
       return true;
     } catch {
@@ -615,7 +615,7 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     try {
       await editWatchlist({ action: "status", items: [item], status });
     } catch {
-      toast({ title: "Chưa thể cập nhật trạng thái", description: "Vui lòng thử lại.", variant: "destructive" });
+      toast({ title: "Couldn’t update watch status", description: "Please try again.", variant: "destructive" });
     } finally {
       setRemoving(false);
     }

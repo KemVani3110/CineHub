@@ -122,7 +122,12 @@ export const useExploreStore = create<ExploreStore>()(
         activeTab: state.activeTab,
         movieFilters: state.movieFilters,
         tvFilters: state.tvFilters,
+          filters: state.filters,
       }),
+        merge: (persisted, current) => {
+          const state = { ...current, ...persisted as Partial<ExploreStore> };
+          return { ...state, filters: state.activeTab === 'movie' ? state.movieFilters : state.tvFilters };
+        },
     }
   )
 );

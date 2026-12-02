@@ -138,7 +138,7 @@ class FirebaseAuthService {
       if (code && ["auth/user-token-expired", "auth/invalid-user-token", "auth/user-disabled"].includes(code)) {
         return null;
       }
-      throw new Error("Không thể xác minh phiên. Vui lòng thử lại.");
+      throw new Error("Couldn’t verify your session. Please try again.");
     }
   }
 

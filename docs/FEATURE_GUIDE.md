@@ -1,6 +1,6 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v2.13.3.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.0.0.
 
 ## Home
 
@@ -23,9 +23,8 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 
 ## Search
 
-- Search supports movies, TV shows, and people.
-- Results use shared media cards where possible.
-- Actor/person results navigate to actor detail pages.
+- Search supports movies, TV shows, and people, including original titles, Vietnamese titles with or without accents, and close spellings when matching results are available.
+- Results use shared Movie, TV Show, and Actor cards. The search query, filters, sort order, page, and scroll position are restored when returning from a result.
 
 ## Movie And TV Detail
 
@@ -101,7 +100,7 @@ The header notification bell uses Firestore-backed notifications from `/api/noti
 
 - Shows unread counts in the header.
 - Refreshes when opened and polls periodically.
-- Supports source chips for system, watchlist, source report, contact, and admin events.
+- Gives followed series separate preferences for episode releases and matching streaming sources. CineHub checks for updates while the site is open.
 - Lets users mark one notification as read.
 - Lets users mark all notifications as read.
 - Lets users remove read items.
@@ -112,6 +111,7 @@ Typical notification sources:
 - Watchlist: item saved updates.
 - Source report: report status and source quality updates.
 - Contact: message and reply activity.
+- Series: grouped release and source alerts that link to the corresponding episode.
 - Admin: important account or admin workflow activity.
 - System: general app notices.
 

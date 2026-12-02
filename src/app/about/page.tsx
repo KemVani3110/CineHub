@@ -297,11 +297,11 @@ export default function AboutPage() {
           </div>
 
           <div className="space-y-5">
-            {timeline.map((item, index) => (
+            {timeline.map((item) => (
               <motion.div
                 key={item.title}
-                initial={{ opacity: 0, x: index % 2 === 0 ? -18 : 18 }}
-                whileInView={{ opacity: 1, x: 0 }}
+                initial={{ opacity: 0, y: 12 }}
+                whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--bg-card)]/75 p-5 md:grid-cols-[140px_1fr]"
               >

@@ -68,7 +68,7 @@ function FavoriteActorsPage() {
         <Header />
         <main className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-16 text-center">
           <p role="alert">{sessionError}</p>
-          <Button onClick={() => void retrySession()}>Thử lại</Button>
+          <Button onClick={() => void retrySession()}>Try Again</Button>
         </main>
       </>
     );
