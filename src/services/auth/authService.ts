@@ -5,11 +5,11 @@ import {
   createUserWithEmailAndPassword,
   FacebookAuthProvider,
   GoogleAuthProvider,
-  onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
+  type User as FirebaseUser,
 } from "firebase/auth";
 
 interface LoginCredentials {
@@ -112,47 +112,34 @@ class FirebaseAuthService {
   }
 
   async logout(): Promise<void> {
-    const token = await getFirebaseIdToken();
-    if (token) {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }).catch(() => undefined);
-    }
+    const token = await getFirebaseIdToken().catch(() => null);
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => undefined);
     await signOut(auth);
   }
 
-  async getCurrentUser(): Promise<User | null> {
-    return new Promise((resolve) => {
-      const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        unsubscribe();
-        if (!firebaseUser) {
-          resolve(null);
-          return;
-        }
-
-        try {
-          const token = await firebaseUser.getIdToken();
-          const response = await fetch("/api/auth/me", {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          });
-
-          if (!response.ok) {
-            resolve(null);
-            return;
-          }
-
-          const data = await response.json();
-          resolve(data.user);
-        } catch {
-          resolve(null);
-        }
+  async getCurrentUser(firebaseUser: FirebaseUser): Promise<User | null> {
+    try {
+      const token = await firebaseUser.getIdToken();
+      const response = await fetch("/api/auth/me", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
       });
-    });
+      if ([401, 403, 404].includes(response.status)) return null;
+      if (!response.ok) throw new Error("Session service unavailable");
+      const data = await response.json();
+      return data.user;
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      if (code && ["auth/user-token-expired", "auth/invalid-user-token", "auth/user-disabled"].includes(code)) {
+        return null;
+      }
+      throw new Error("Không thể xác minh phiên. Vui lòng thử lại.");
+    }
   }
 
   async socialLogin(data: SocialLoginData): Promise<AuthResponse> {

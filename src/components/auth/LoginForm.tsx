@@ -11,6 +11,7 @@ import SocialLoginButtons from "./SocialLoginButtons";
 import { Separator } from "@/components/ui/separator";
 import Link from "next/link";
 import { useAuth } from "@/hooks/useAuth";
+import { loginDestination, registerHref } from "@/lib/login-return";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function LoginForm() {
@@ -40,11 +41,11 @@ export default function LoginForm() {
 
     try {
       const response = await login(formData.email, formData.password);
-      // Check user role and redirect accordingly
+      const target = loginDestination(response.user.role);
       if (response?.user?.role === 'admin') {
-        window.location.href = '/admin/dashboard';
+        window.location.assign(target);
       } else {
-        window.location.href = '/home';
+        router.replace(target);
       }
     } catch (error) {
       // Check if it's a migration error
@@ -66,7 +67,7 @@ export default function LoginForm() {
 
   const handleMigrationRedirect = () => {
     setShowMigrationDialog(false);
-    router.push(`/register?email=${encodeURIComponent(migrationEmail)}&migration=true`);
+    router.push(registerHref(migrationEmail));
   };
 
   return (
@@ -245,6 +246,11 @@ export default function LoginForm() {
                 </span>
                 <Link
                   href="/register"
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    router.push(registerHref());
+                  }}
                   className="inline-flex min-h-10 items-center text-sm font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
                 >
                   Create Account

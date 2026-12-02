@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { auth } from "@/lib/firebase";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 
 interface FavoriteActor {
@@ -32,6 +33,7 @@ export const useFavoriteStore = create<FavoriteState>()(
       error: null,
 
       addFavoriteActor: async (actor) => {
+        const owner = auth.currentUser?.uid;
         try {
           if (get().isFavoriteActor(actor.actor_id)) {
             return (
@@ -59,12 +61,14 @@ export const useFavoriteStore = create<FavoriteState>()(
             throw new Error(data.error || "Failed to add to favorites");
           }
 
+          if (auth.currentUser?.uid !== owner) return null;
           set((state) => ({
             actors: [...state.actors, data],
             isLoading: false,
           }));
           return data;
         } catch (error) {
+          if (auth.currentUser?.uid !== owner) return null;
           console.error("Error adding favorite:", error);
           set({
             error: error instanceof Error ? error.message : "An error occurred",
@@ -75,6 +79,7 @@ export const useFavoriteStore = create<FavoriteState>()(
       },
 
       removeFavoriteActor: async (actorId) => {
+        const owner = auth.currentUser?.uid;
         try {
           set({ isLoading: true, error: null });
           const response = await authenticatedFetch(
@@ -90,12 +95,14 @@ export const useFavoriteStore = create<FavoriteState>()(
             throw new Error(data.error || "Failed to remove from favorites");
           }
 
+          if (auth.currentUser?.uid !== owner) return null;
           set((state) => ({
             actors: state.actors.filter((actor) => actor.actor_id !== actorId),
             isLoading: false,
           }));
           return true;
         } catch (error) {
+          if (auth.currentUser?.uid !== owner) return null;
           console.error("Error removing favorite:", error);
           set({
             error: error instanceof Error ? error.message : "An error occurred",
@@ -106,6 +113,7 @@ export const useFavoriteStore = create<FavoriteState>()(
       },
 
       fetchFavoriteActors: async () => {
+        const owner = auth.currentUser?.uid;
         try {
           set({ isLoading: true, error: null });
           const response = await authenticatedFetch("/api/favorites");
@@ -115,8 +123,9 @@ export const useFavoriteStore = create<FavoriteState>()(
           }
 
           const data = await response.json();
-          set({ actors: data, isLoading: false });
+          if (auth.currentUser?.uid === owner) set({ actors: data, isLoading: false });
         } catch (error) {
+          if (auth.currentUser?.uid !== owner) return;
           set({
             error: error instanceof Error ? error.message : "An error occurred",
             isLoading: false,

@@ -2,17 +2,16 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, MessageSquare, Star } from "lucide-react";
-import Link from "next/link";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { useRating } from "@/hooks/useRating";
+import { mediaReviewsKey } from "@/hooks/useRating";
+import { useAuth } from "@/hooks/useAuth";
+import RatingEditor from "@/components/common/RatingEditor";
 import { cn } from "@/lib/utils";
 import { getImageUrl } from "@/services/tmdb";
-import useRatingStore from "@/store/ratingStore";
-import type { Rating, Review } from "@/types/review";
+import type { Review } from "@/types/review";
 import type { TMDBReviews } from "@/types/tmdb";
 
 type MediaType = Review["mediaType"];
@@ -132,154 +131,23 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
   );
 }
 
-function ReviewComposer({
-  signedIn,
-  busy,
-  savedRating,
-  savedReview,
-  save,
-}: {
-  signedIn: boolean;
-  busy: boolean;
-  savedRating: Rating | null;
-  savedReview: Review | null;
-  save: (rating: number, content?: string) => Promise<Rating>;
-}) {
-  const fieldId = useId();
-  const [draftRating, setDraftRating] = useState<number | null>(null);
-  const [draftContent, setDraftContent] = useState<string | null>(null);
-  const [hoverRating, setHoverRating] = useState(0);
-  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
-  const rating = draftRating ?? savedRating?.rating ?? 0;
-  const selectedRating = hoverRating || rating;
-  const content = draftContent ?? savedReview?.content ?? "";
-  const cannotSave = busy || !rating || (Boolean(savedReview) && !content.trim());
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!signedIn || cannotSave) return;
-    setNotice(null);
-    try {
-      await save(rating, content.trim() || undefined);
-      setDraftRating(null);
-      setDraftContent(null);
-      setNotice({ text: content.trim() ? "Review saved." : "Rating saved." });
-    } catch (error) {
-      setNotice({
-        text: error instanceof Error ? error.message : "Could not save your rating. Try again.",
-        error: true,
-      });
-    }
-  };
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      aria-labelledby={`${fieldId}-title`}
-      className={cn(cardClass, "self-start bg-gradient-to-br from-teal-950/30 to-slate-900/70 p-4 sm:p-5")}
-    >
-      <h4 id={`${fieldId}-title`} className="text-lg font-semibold text-white">Your rating</h4>
-      <fieldset disabled={busy || !signedIn} className="mt-3 min-w-0">
-        <legend className="sr-only">Choose a rating out of five stars</legend>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <div className="grid w-full max-w-55 grid-cols-5" onPointerLeave={() => setHoverRating(0)}>
-            {starValues.map((star) => (
-              <label
-                key={star}
-                className={cn("grid min-h-11 min-w-0 place-items-center", signedIn && !busy && "cursor-pointer")}
-                onPointerEnter={() => signedIn && !busy && setHoverRating(star)}
-              >
-                <input
-                  type="radio"
-                  name={`${fieldId}-rating`}
-                  value={star}
-                  checked={rating === star}
-                  onChange={() => { setDraftRating(star); setNotice(null); }}
-                  aria-label={`${star} out of 5 stars`}
-                  className="peer sr-only"
-                />
-                <span className="grid h-10 w-full max-w-10 place-items-center rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-teal-300">
-                  <Star aria-hidden="true" className={cn("size-6", star <= selectedRating ? "fill-teal-300 text-teal-300" : "text-slate-400")} />
-                </span>
-              </label>
-            ))}
-          </div>
-          <span className="text-sm font-semibold tabular-nums text-slate-200">
-            {selectedRating ? `${scoreFormatter.format(selectedRating)}/5` : "–/5"}
-          </span>
-        </div>
-      </fieldset>
-      {signedIn ? (
-        <div className="mt-3 space-y-3">
-          <div>
-            <label htmlFor={`${fieldId}-review`} className="mb-1.5 block text-sm font-medium text-slate-200">
-              {savedReview ? "Your review" : "Write a review (optional)"}
-            </label>
-            <Textarea
-              id={`${fieldId}-review`}
-              value={content}
-              onChange={(event) => { setDraftContent(event.target.value); setNotice(null); }}
-              placeholder="What did you think?"
-              disabled={busy}
-              className="min-h-24 resize-y border-slate-700 bg-slate-950/60 text-base text-white placeholder:text-slate-400"
-            />
-          </div>
-          <Button type="submit" disabled={cannotSave} className="min-h-11 w-full bg-teal-300 font-semibold text-slate-950 hover:bg-teal-200">
-            {busy ? "Saving…" : savedReview ? "Save review" : content.trim() ? "Post review" : "Save rating"}
-          </Button>
-          {notice && (
-            <p role={notice.error ? "alert" : "status"} className={cn("text-sm", notice.error ? "text-rose-300" : "text-teal-200")}>
-              {notice.text}
-            </p>
-          )}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm text-slate-300">
-          {!busy && (
-            <>
-              <Link
-                href="/login"
-                className="rounded font-semibold text-teal-200 underline underline-offset-4"
-              >
-                Sign in
-              </Link>{" "}
-              to rate or write a review.
-            </>
-          )}
-        </p>
-      )}
-    </form>
-  );
-}
-
-function isForMedia(item: Rating | Review | null, mediaId: number, mediaType: MediaType) {
-  return item?.mediaType === mediaType && (mediaType === "movie" ? item.movieId : item.tvId) === mediaId;
-}
-
 export default function MediaReviews({
   reviews,
   mediaId,
   mediaType,
+  title,
 }: {
   reviews: TMDBReviews;
   mediaId: number;
   mediaType: MediaType;
+  title?: string;
 }) {
   const [page, setPage] = useState(1);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const rating = useRating(
-    mediaType === "movie" ? mediaId : undefined,
-    mediaType === "tv" ? mediaId : undefined,
-    mediaType,
-    { synchronize: false },
-  );
-  const userId = rating.user?.id.toString();
-  const ownsRating = (item: Rating | Review | null) =>
-    item && item.userId === userId && isForMedia(item, mediaId, mediaType);
-  const savedRating = ownsRating(rating.userRating) ? rating.userRating : null;
-  const savedReview = ownsRating(rating.userReview) ? rating.userReview : null;
+  const userId = useAuth().user?.id.toString();
   const community = useQuery<Review[]>({
-    queryKey: ["media-reviews", mediaType, mediaId],
+    queryKey: mediaReviewsKey(mediaType, mediaId),
+    refetchOnMount: true,
     queryFn: async ({ signal }) => {
       const response = await fetch(`/api/reviews?${mediaType}Id=${mediaId}&mediaType=${mediaType}`, { signal });
       if (!response.ok) throw new Error("Could not load CineHub reviews.");
@@ -288,13 +156,6 @@ export default function MediaReviews({
     },
   });
   const { refetch } = community;
-
-  useEffect(() => useRatingStore.subscribe((next, previous) => {
-    if (next.userReview === previous.userReview) return;
-    if (isForMedia(next.userReview, mediaId, mediaType) || isForMedia(previous.userReview, mediaId, mediaType)) {
-      void refetch();
-    }
-  }), [mediaId, mediaType, refetch]);
 
   const allReviews: ReviewEntry[] = [
     ...(community.data ?? []).map((review): ReviewEntry => ({
@@ -340,14 +201,7 @@ export default function MediaReviews({
         </p>
       </div>
       <div className="min-w-0 xl:col-start-2 xl:row-start-2">
-        <ReviewComposer
-          key={`${mediaType}:${mediaId}:${userId ?? "guest"}`}
-          signedIn={Boolean(rating.user)}
-          busy={rating.authLoading || rating.isLoading}
-          savedRating={savedRating}
-          savedReview={savedReview}
-          save={rating.submitRating}
-        />
+        <RatingEditor key={`${mediaType}:${mediaId}`} mediaType={mediaType} mediaId={mediaId} title={title} />
       </div>
       <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-2">
         {community.isError && (

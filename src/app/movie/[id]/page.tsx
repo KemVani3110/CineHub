@@ -39,6 +39,7 @@ import {
 import MovieRating from "@/components/movie/MovieRating";
 import DetailParallaxHero from "@/components/common/DetailParallaxHero";
 import DetailSkeleton from "@/components/common/DetailSkeleton";
+import { useDetailTabs } from "@/hooks/useDetailTabs";
 
 const movieTabs: DetailTabItem[] = [
   { value: "overview", label: "Overview", icon: ScrollText },
@@ -53,7 +54,7 @@ export default function MovieDetail() {
   const router = useRouter();
   const [movie, setMovie] = useState<TMDBMovieDetails | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("overview");
+  const { activeTab, handleTabChange } = useDetailTabs(id, !loading && movie?.id === Number(id));
 
   useEffect(() => {
     const loadMovie = async () => {
@@ -69,10 +70,6 @@ export default function MovieDetail() {
 
     loadMovie();
   }, [id]);
-
-  const handleTabChange = (value: string): void => {
-    setActiveTab(value);
-  };
 
   if (loading) {
     return <DetailSkeleton type="movie" />;
@@ -270,6 +267,7 @@ export default function MovieDetail() {
               {/* Rating Section */}
               <div className="bg-slate-900/40 backdrop-blur-sm rounded-xl p-4 border border-slate-700/30">
                 <MovieRating
+                  title={movie.title}
                   movieId={movie.id}
                   tmdbRating={movie.vote_average}
                 />
@@ -335,17 +333,20 @@ export default function MovieDetail() {
             </TabsContent>
 
             <TabsContent value="reviews" className="mt-0">
-              <MovieReviews
-                reviews={
-                  movie.reviews || {
-                    page: 1,
-                    results: [],
-                    total_pages: 0,
-                    total_results: 0,
+              <div id="reviews" className="scroll-mt-24">
+                <MovieReviews
+                  title={movie.title}
+                  reviews={
+                    movie.reviews || {
+                      page: 1,
+                      results: [],
+                      total_pages: 0,
+                      total_results: 0,
+                    }
                   }
-                }
-                movieId={movie.id}
-              />
+                  movieId={movie.id}
+                />
+              </div>
             </TabsContent>
 
             <TabsContent value="media" className="mt-0">

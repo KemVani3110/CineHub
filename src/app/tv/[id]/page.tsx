@@ -39,6 +39,7 @@ import {
   SimilarTVShows,
 } from "@/components/lazy";
 import TVShowRating from "@/components/tv/TVShowRating";
+import { useDetailTabs } from "@/hooks/useDetailTabs";
 import DetailParallaxHero from "@/components/common/DetailParallaxHero";
 import DetailSkeleton from "@/components/common/DetailSkeleton";
 
@@ -56,7 +57,7 @@ export default function TVShowDetail() {
   const router = useRouter();
   const [tvShow, setTVShow] = useState<TMDBTVDetails | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("overview");
+  const { activeTab, handleTabChange } = useDetailTabs(id, !loading && tvShow?.id === Number(id));
 
   useEffect(() => {
     const loadTVShow = async () => {
@@ -72,10 +73,6 @@ export default function TVShowDetail() {
 
     loadTVShow();
   }, [id]);
-
-  const handleTabChange = (value: string) => {
-    setActiveTab(value);
-  };
 
   if (loading) {
     return <DetailSkeleton type="tv" />;
@@ -276,6 +273,7 @@ export default function TVShowDetail() {
               {/* Rating Section */}
               <div className="bg-slate-900/40 backdrop-blur-sm rounded-xl p-4 border border-slate-700/30">
                 <TVShowRating
+                  title={tvShow.name}
                   tvShowId={tvShow.id}
                   tmdbRating={tvShow.vote_average}
                 />
@@ -342,17 +340,20 @@ export default function TVShowDetail() {
             </TabsContent>
 
             <TabsContent value="reviews" className="mt-0">
-              <TVShowReviews
-                reviews={
-                  tvShow.reviews || {
-                    page: 1,
-                    results: [],
-                    total_pages: 0,
-                    total_results: 0,
+              <div id="reviews" className="scroll-mt-24">
+                <TVShowReviews
+                  title={tvShow.name}
+                  reviews={
+                    tvShow.reviews || {
+                      page: 1,
+                      results: [],
+                      total_pages: 0,
+                      total_results: 0,
+                    }
                   }
-                }
-                tvShowId={tvShow.id}
-              />
+                  tvShowId={tvShow.id}
+                />
+              </div>
             </TabsContent>
 
             <TabsContent value="media" className="mt-0">

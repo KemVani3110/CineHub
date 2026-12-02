@@ -1,135 +1,95 @@
-import { create } from 'zustand';
-import { User } from '@/types/user';
-import { authService } from '@/services/auth/authService';
+import { onIdTokenChanged, type User as FirebaseUser } from "firebase/auth";
+import { create } from "zustand";
+import { auth } from "@/lib/firebase";
+import { authService } from "@/services/auth/authService";
+import type { User } from "@/types/user";
 
-interface AuthState {
+type SessionState = {
   user: User | null;
-  isLoading: boolean;
-  error: string | null;
-  hasCheckedAuth: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (userData: Partial<User> & { password: string }) => Promise<void>;
-  logout: () => Promise<void>;
-  socialLogin: (provider: 'google' | 'facebook', token: string) => Promise<void>;
-  getCurrentUser: () => Promise<void>;
-  clearError: () => void;
+  loading: boolean;
+  sessionError: string | null;
+};
+
+export const useAuthStore = create<SessionState>(() => ({
+  user: null,
+  loading: true,
+  sessionError: null,
+}));
+
+let verifiedUid: string | undefined;
+let requestVersion = 0;
+let changingCredentials = false;
+
+async function verifySession(firebaseUser: FirebaseUser | null) {
+  const version = ++requestVersion;
+  useAuthStore.setState({
+    loading: true,
+    sessionError: null,
+    ...(firebaseUser?.uid !== verifiedUid ? { user: null } : {}),
+  });
+  try {
+    const user = firebaseUser ? await authService.getCurrentUser(firebaseUser) : null;
+    if (version !== requestVersion) return;
+    verifiedUid = user ? firebaseUser?.uid : undefined;
+    useAuthStore.setState({ user, loading: false, sessionError: null });
+  } catch (error) {
+    if (version !== requestVersion) return;
+    useAuthStore.setState({
+      loading: false,
+      sessionError: error instanceof Error ? error.message : "Không thể xác minh phiên. Vui lòng thử lại.",
+    });
+  }
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  user: null,
-  isLoading: false,
-  error: null,
-  hasCheckedAuth: false,
-
-  login: async (email: string, password: string) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await authService.login({ email, password });
-      set({
-        user: response.user,
-        isLoading: false,
-        hasCheckedAuth: true
-      });
-    } catch (error) {
-      set({
-        error: error instanceof Error ? error.message : 'Login failed',
-        isLoading: false
-      });
-      throw error;
+export function observeSession() {
+  const unsubscribe = onIdTokenChanged(auth, (firebaseUser) => {
+    if (!changingCredentials) void verifySession(firebaseUser);
+  });
+  function checkOnReturn() {
+    if (document.visibilityState === "visible" && !useAuthStore.getState().loading) {
+      void retrySession();
     }
-  },
+  }
+  document.addEventListener("visibilitychange", checkOnReturn);
+  return () => {
+    requestVersion++;
+    unsubscribe();
+    document.removeEventListener("visibilitychange", checkOnReturn);
+  };
+}
 
-  register: async (userData) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await authService.register(userData);
-      set({
-        user: response.user,
-        isLoading: false,
-        hasCheckedAuth: true
-      });
-    } catch (error) {
-      set({
-        error: error instanceof Error ? error.message : 'Registration failed',
-        isLoading: false
-      });
-      throw error;
-    }
-  },
+export async function retrySession() {
+  if (!changingCredentials) await verifySession(auth.currentUser);
+}
 
-  logout: async () => {
-    set({ isLoading: true, error: null });
-    try {
-      await authService.logout();
-      set({
-        user: null,
-        isLoading: false,
-        hasCheckedAuth: false // Reset auth check when logout
-      });
+export async function changeSession<T>(action: () => Promise<T>, getUser: (result: T) => User | null) {
+  if (changingCredentials) throw new Error("Đang xử lý phiên đăng nhập. Vui lòng thử lại.");
+  changingCredentials = true;
+  requestVersion++;
+  useAuthStore.setState({ loading: true, sessionError: null });
+  try {
+    const result = await action();
+    const user = getUser(result);
+    verifiedUid = user ? auth.currentUser?.uid : undefined;
+    useAuthStore.setState({ user, loading: false, sessionError: null });
+    return result;
+  } catch (error) {
+    await verifySession(auth.currentUser);
+    throw error;
+  } finally {
+    changingCredentials = false;
+  }
+}
 
-      // Clear all persisted data from other stores
-      localStorage.removeItem('favorites-storage');
-      localStorage.removeItem('watchlist-storage');
-      localStorage.removeItem('rating-storage');
-      localStorage.removeItem('history-storage');
-    } catch (error) {
-      set({
-        error: error instanceof Error ? error.message : 'Logout failed',
-        isLoading: false
-      });
-      throw error;
-    }
-  },
+export function waitForSession(): Promise<SessionState> {
+  const current = useAuthStore.getState();
+  if (!current.loading) return Promise.resolve(current);
 
-  socialLogin: async (provider, token) => {
-    set({ isLoading: true, error: null });
-    try {
-      const response = await authService.socialLogin({
-        provider,
-        token,
-        user: {
-          email: '',
-          name: '',
-          providerId: provider
-        }
-      });
-      set({
-        user: response.user,
-        isLoading: false,
-        hasCheckedAuth: true
-      });
-    } catch (error) {
-      set({
-        error: error instanceof Error ? error.message : 'Social login failed',
-        isLoading: false
-      });
-      throw error;
-    }
-  },
-
-  getCurrentUser: async () => {
-    const { isLoading, hasCheckedAuth } = useAuthStore.getState();
-
-    // Don't fetch if already loading or already checked
-    if (isLoading || hasCheckedAuth) return;
-
-    set({ isLoading: true, error: null });
-    try {
-      const currentUser = await authService.getCurrentUser();
-      set({
-        user: currentUser,
-        isLoading: false,
-        hasCheckedAuth: true
-      });
-    } catch (error) {
-      set({
-        user: null,
-        error: null, // Don't set error for auth failures
-        isLoading: false,
-        hasCheckedAuth: true
-      });
-    }
-  },
-
-  clearError: () => set({ error: null }),
-}));
+  return new Promise((resolve) => {
+    const unsubscribe = useAuthStore.subscribe((state) => {
+      if (state.loading) return;
+      unsubscribe();
+      resolve(state);
+    });
+  });
+}

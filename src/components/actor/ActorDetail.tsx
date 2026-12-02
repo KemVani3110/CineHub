@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { getImageUrl } from "@/services/tmdb";
 import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/authStore";
+import { useAuth, useRequireSession } from "@/hooks/useAuth";
 import { useFavoriteStore } from "@/store/favoriteStore";
 import { MovieCard } from "@/components/common/MovieCard";
 import { TVShowCard } from "@/components/common/TVShowCard";
@@ -37,7 +37,8 @@ interface ActorDetailProps {
 export default function ActorDetail({ actor }: ActorDetailProps) {
   const router = useRouter();
   const { toast } = useToast();
-  const { user, getCurrentUser } = useAuthStore();
+  const { user } = useAuth();
+  const requireSession = useRequireSession();
   const {
     addFavoriteActor,
     removeFavoriteActor,
@@ -48,21 +49,10 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
   const [activeTab, setActiveTab] = useState("all");
   const [isFavoriteUpdating, setIsFavoriteUpdating] = useState(false);
 
+  const userId = user?.id;
   useEffect(() => {
-    const init = async () => {
-      if (!user) {
-        await getCurrentUser();
-      }
-
-      const currentUser = useAuthStore.getState().user;
-      if (currentUser) {
-        await fetchFavoriteActors();
-      } else {
-        useFavoriteStore.getState().resetFavorites();
-      }
-    };
-    init();
-  }, [user, getCurrentUser, fetchFavoriteActors]);
+    if (userId) void fetchFavoriteActors();
+  }, [userId, fetchFavoriteActors]);
 
   const { data: actorData, isLoading } = useQuery({
     queryKey: ["actor", actor.id],
@@ -146,18 +136,9 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
   const handleFavorite = async () => {
     if (isFavoriteUpdating) return;
 
-    if (!user) {
-      toast({
-        title: "Login Required",
-        description: "Please login to add actors to your favorites.",
-        variant: "default",
-      });
-      router.push("/login");
-      return;
-    }
-
     try {
       setIsFavoriteUpdating(true);
+      if (!(await requireSession())) return;
       if (isFavoriteActor(actorData.id)) {
         const success = await removeFavoriteActor(actorData.id);
         if (!success) {

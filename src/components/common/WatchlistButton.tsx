@@ -2,9 +2,10 @@ import { Button } from "@/components/ui/button";
 import { useWatchlistStore } from "@/store/watchlistStore";
 import { BookmarkPlus, BookmarkCheck } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
-import { useAuth } from "@/hooks/useAuth";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { ToastAction } from "@/components/ui/toast";
+import { useRequireSession } from "@/hooks/useAuth";
+import { useAuthStore } from "@/store/authStore";
+import { useRef, useState } from "react";
 
 interface WatchlistButtonProps {
   id: number;
@@ -15,67 +16,78 @@ interface WatchlistButtonProps {
 }
 
 export function WatchlistButton({ id, mediaType, title, posterPath, className }: WatchlistButtonProps) {
-  const { isInWatchlist, addToWatchlist, removeFromWatchlist, isLoading, resetWatchlist, fetchWatchlist } = useWatchlistStore();
+  const saved = useWatchlistStore((state) => state.isInWatchlist(id, mediaType));
   const { toast } = useToast();
-  const { user } = useAuth();
-  const router = useRouter();
-
-  // Handle user state changes
-  useEffect(() => {
-    if (user) {
-      // Fetch watchlist when user logs in
-      fetchWatchlist();
-    } else {
-      // Reset watchlist when user logs out
-      resetWatchlist();
-    }
-  }, [user, fetchWatchlist, resetWatchlist]);
+  const requireSession = useRequireSession();
+  const inFlight = useRef(false);
+  const [pending, setPending] = useState(false);
 
   const handleWatchlistToggle = async () => {
-    if (!user) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to add items to your watchlist",
-        variant: "destructive",
-      });
-      router.push("/login");
-      return;
-    }
-
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(true);
     try {
-      if (isInWatchlist(id, mediaType)) {
-        await removeFromWatchlist(id, mediaType);
+      const user = await requireSession();
+      if (!user) return;
+      const owner = user.uid ?? user.email;
+      const isCurrentAccount = () => {
+        const current = useAuthStore.getState().user;
+        return (current?.uid ?? current?.email) === owner;
+      };
+
+      await useWatchlistStore.getState().fetchWatchlist();
+      if (!isCurrentAccount()) return;
+      const store = useWatchlistStore.getState();
+      if (store.error) throw new Error(store.error);
+      const item = store.items.find((entry) => entry.id === id && entry.mediaType === mediaType);
+      if (item) {
+        await store.removeFromWatchlist(id, mediaType);
         toast({
           title: "Removed from Watchlist",
           description: `${title} has been removed from your watchlist.`,
-          variant: "default",
+          action: (
+            <ToastAction altText="Hoàn tác bỏ lưu" onClick={async () => {
+              if (!isCurrentAccount()) return;
+              try {
+                await useWatchlistStore.getState().editWatchlist({ action: "restore", items: [item] });
+                toast({ title: "Đã hoàn tác bỏ lưu" });
+              } catch {
+                toast({ title: "Không thể hoàn tác. Vui lòng thử lại.", variant: "destructive" });
+              }
+            }}>Hoàn tác</ToastAction>
+          ),
         });
       } else {
-        await addToWatchlist({ id, mediaType, title, posterPath });
+        await store.addToWatchlist({ id, mediaType, title, posterPath });
         toast({
           title: "Added to Watchlist",
           description: `${title} has been added to your watchlist.`,
           variant: "default",
         });
       }
-    } catch (error) {
+    } catch {
       toast({
         title: "Error",
         description: "Failed to update watchlist. Please try again.",
         variant: "destructive",
       });
+    } finally {
+      inFlight.current = false;
+      setPending(false);
     }
   };
 
   return (
     <Button
       onClick={handleWatchlistToggle}
-      disabled={isLoading}
+      disabled={pending}
+      aria-busy={pending}
+      aria-pressed={saved}
       variant="outline"
       size="default"
       className={className || "border-[#2e3c51] text-[#e0e6ed] hover:bg-[#1b263b] hover:border-[#4fd1c5] hover:text-[#4fd1c5] px-4 sm:px-6 py-2 sm:py-3 rounded-full cursor-pointer transition-all duration-300 hover:scale-105 flex-1 sm:flex-none"}
     >
-      {isInWatchlist(id, mediaType) ? (
+      {saved ? (
         <>
           <BookmarkCheck className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2" />
           <span className="text-sm sm:text-base">In Watchlist</span>
@@ -88,4 +100,4 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
       )}
     </Button>
   );
-} 
+}

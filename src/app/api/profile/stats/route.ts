@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
         const data = doc.data();
         return {
           id: doc.id,
-          type: "Watched",
+          type: data.marked_watched ? "Đã xem" : "Đã mở",
           title: data.title || "Untitled",
           mediaType: data.media_type || "movie",
           date: latestDate(data),
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
         const data = doc.data();
         return {
           id: doc.id,
-          type: "Saved",
+          type: "Đã lưu",
           title: data.title || "Untitled",
           mediaType: data.media_type || "movie",
           date: latestDate(data),
@@ -95,7 +95,7 @@ export async function GET(request: NextRequest) {
         const data = doc.data();
         return {
           id: doc.id,
-          type: "Favorite actor",
+          type: "Đã lưu diễn viên",
           title: data.name || "Unknown actor",
           mediaType: "actor",
           date: latestDate(data),
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
         const data = doc.data();
         return {
           id: doc.id,
-          type: "Rated",
+          type: "Đã chấm sao",
           title: data.title || `${data.media_type === "tv" ? "TV" : "Movie"} #${data.tv_id || data.movie_id || ""}`,
           mediaType: data.media_type || "movie",
           date: latestDate(data),
@@ -130,14 +130,6 @@ export async function GET(request: NextRequest) {
         watchlistTV: watchlistMix.tv,
       },
       favoriteActorPreview,
-      activityScore: Math.min(
-        100,
-        historySnapshot.size * 8 +
-          watchlistSnapshot.size * 5 +
-          ratingsSnapshot.size * 7 +
-          favoriteActorsSnapshot.size * 6 +
-          reviewsSnapshot.size * 10
-      ),
       recentActivity,
     });
   } catch (error) {

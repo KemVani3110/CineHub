@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { useRecordOpenedTitle } from "@/hooks/useHistory";
 
 export interface StreamingSource {
   name: string;
@@ -38,6 +39,7 @@ interface VideoPlayerProps {
   episodeNumber?: number | string;
   theaterMode: boolean;
   frameClassName?: string;
+  historyPosterPath?: string;
 }
 
 type MobileVideoElement = HTMLVideoElement & {
@@ -81,6 +83,7 @@ export function VideoPlayer({
   episodeNumber,
   theaterMode,
   frameClassName,
+  historyPosterPath,
 }: VideoPlayerProps) {
   const [sourceUrl, setSourceUrl] = useState("");
   const [reload, setReload] = useState(0);
@@ -92,8 +95,17 @@ export function VideoPlayer({
   const selectedSource =
     sources.find((source) => source.url === sourceUrl) ?? sources[0];
   const [loadedKey, setLoadedKey] = useState("");
-  const playbackKey = JSON.stringify([selectedSource?.url || videoUrl, reload]);
+  const playbackKey = JSON.stringify([mediaType, mediaId, seasonNumber, episodeNumber, selectedSource?.url || videoUrl, reload]);
   const { toast } = useToast();
+  useRecordOpenedTitle({
+    ready: loadedKey === playbackKey && !failed,
+    mediaType,
+    mediaId,
+    title,
+    posterPath: historyPosterPath,
+    season: seasonNumber,
+    episode: episodeNumber,
+  });
 
   const reportReasons = [
     { value: "wrong_title", label: "Wrong movie/show" },

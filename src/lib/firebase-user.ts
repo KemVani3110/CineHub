@@ -23,7 +23,7 @@ export function serializeUser(uid: string, data: any) {
     email_verified: Boolean(data.email_verified),
     created_at: toIsoString(data.created_at),
     updated_at: toIsoString(data.updated_at),
-    last_login_at: toIsoString(data.last_login_at),
+    last_login_at: data.last_login_at ? toIsoString(data.last_login_at) : "",
     provider: (data.provider || "local") as FirebaseUserProvider,
     provider_id: data.provider_id || uid,
   };

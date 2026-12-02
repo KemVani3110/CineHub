@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { AuthProvider } from '@/types/auth';
 import { authenticatedFetch } from '@/lib/firebase-auth-api';
+import { auth } from '@/lib/firebase';
 
 interface User {
   id: number;
+  uid?: string;
   name: string;
   email: string;
   avatar: string;
@@ -171,12 +173,14 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   },
 
   fetchUserData: async () => {
+    const uid = auth.currentUser?.uid;
     try {
-      const response = await authenticatedFetch("/api/auth/me");
+      const response = await authenticatedFetch("/api/auth/me", {}, uid);
       if (!response.ok) {
         throw new Error("Failed to fetch user data");
       }
       const data = await response.json();
+      if (uid !== auth.currentUser?.uid) return;
       set({ 
         user: data.user, 
         formData: {
@@ -187,7 +191,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
         loading: false 
       });
     } catch (error) {
-      set({ loading: false });
+      if (uid === auth.currentUser?.uid) set({ loading: false });
       throw error;
     }
   },

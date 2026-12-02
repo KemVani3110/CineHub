@@ -57,6 +57,7 @@ export default function WatchMoviePage() {
   const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [trailerNotice, setTrailerNotice] = useState<string | null>(null);
+  const [streamId, setStreamId] = useState<string | null>(null);
 
   useEffect(() => {
     const loadMovie = async () => {
@@ -104,6 +105,7 @@ export default function WatchMoviePage() {
 
       if (data.success && data.sources.length > 0) {
         setStreamingSources(data.sources);
+        setStreamId(String(id));
       } else {
         setStreamError("No streaming sources available");
       }
@@ -320,6 +322,7 @@ export default function WatchMoviePage() {
                   duration={movie.runtime}
                   mediaType={trailerNotice ? undefined : "movie"}
                   mediaId={trailerNotice ? undefined : (id as string)}
+                  historyPosterPath={streamId === String(id) && movie.id === Number(id) ? movie.poster_path || "" : undefined}
                   theaterMode={isTheaterMode}
                 />
               ) : (

@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import { adminAuth } from "@/lib/firebase-admin";
 import { getUserFromUid } from "@/lib/firebase-user";
+import { loginHref } from "@/lib/login-return";
 
 export default async function AdminLayout({
   children,
@@ -11,25 +12,21 @@ export default async function AdminLayout({
 }) {
   const cookieStore = await cookies();
   const sessionCookie = cookieStore.get("__session")?.value;
+  const returnTo = (await headers()).get("x-cinehub-admin-path") ?? "/admin";
 
   if (!sessionCookie) {
-    redirect("/login");
+    redirect(loginHref(returnTo));
   }
 
+  let user;
   try {
     const decodedToken = await adminAuth.verifySessionCookie(sessionCookie, true);
-    const user = await getUserFromUid(decodedToken.uid);
-
-    if (!user) {
-      redirect("/login");
-    }
-
-    if (user.role !== "admin") {
-      redirect("/home");
-    }
+    user = await getUserFromUid(decodedToken.uid);
   } catch {
-    redirect("/login");
+    redirect(loginHref(returnTo));
   }
+  if (!user?.is_active) redirect(loginHref(returnTo));
+  if (user.role !== "admin") redirect("/home");
 
   return (
     <div className="flex min-h-dvh bg-background">

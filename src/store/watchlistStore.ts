@@ -1,183 +1,156 @@
-import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
-import { useEffect } from 'react';
-import { authenticatedFetch } from '@/lib/firebase-auth-api';
-import { useAuth } from '@/hooks/useAuth';
+import { create } from "zustand";
+import { authenticatedFetch } from "@/lib/firebase-auth-api";
 
-interface WatchlistItem {
+export type WatchStatus = "planned" | "watching" | "watched";
+
+export interface WatchlistItem {
   id: number;
-  mediaType: 'movie' | 'tv';
+  mediaType: "movie" | "tv";
   title: string;
   posterPath: string;
   addedAt: string;
+  status: WatchStatus;
 }
+
+type WatchlistKey = Pick<WatchlistItem, "id" | "mediaType">;
+type WatchlistEdit =
+  | { action: "remove"; items: WatchlistKey[] }
+  | { action: "restore"; items: WatchlistItem[] }
+  | { action: "status"; items: WatchlistKey[]; status: WatchStatus };
 
 interface WatchlistStore {
   items: WatchlistItem[];
   isLoading: boolean;
+  hasLoaded: boolean;
   error: string | null;
-  currentUserEmail: string | null;
-  addToWatchlist: (item: Omit<WatchlistItem, 'addedAt'>) => Promise<void>;
-  removeFromWatchlist: (id: number, mediaType: 'movie' | 'tv') => Promise<void>;
-  fetchWatchlist: () => Promise<void>;
-  isInWatchlist: (id: number, mediaType: 'movie' | 'tv') => boolean;
-  resetWatchlist: () => void;
-  setCurrentUser: (email: string | null) => void;
+  currentUserKey: string | null;
+  addToWatchlist: (item: Omit<WatchlistItem, "addedAt" | "status">) => Promise<void>;
+  removeFromWatchlist: (id: number, mediaType: WatchlistItem["mediaType"]) => Promise<void>;
+  editWatchlist: (edit: WatchlistEdit) => Promise<void>;
+  fetchWatchlist: (force?: boolean) => Promise<void>;
+  isInWatchlist: (id: number, mediaType: WatchlistItem["mediaType"]) => boolean;
+  setCurrentUser: (ownerKey: string | null) => void;
 }
 
-export const useWatchlistStore = create<WatchlistStore>()(
-  persist(
-    (set, get) => ({
-      items: [],
-      isLoading: false,
-      error: null,
-      currentUserEmail: null,
+interface SavedWatchlistItem {
+  id: number;
+  media_type: WatchlistItem["mediaType"];
+  title: string;
+  poster_path: string;
+  added_at: string;
+  watch_status?: WatchStatus;
+}
 
-      setCurrentUser: (email) => {
-        const currentEmail = get().currentUserEmail;
-        if (currentEmail !== email) {
-          set({ 
-            items: [], 
-            currentUserEmail: email,
-            isLoading: false,
-            error: null 
-          });
-        }
-      },
+const itemKey = ({ mediaType, id }: WatchlistKey) => `${mediaType}:${id}`;
 
-      addToWatchlist: async (item) => {
+export const useWatchlistStore = create<WatchlistStore>((set, get) => {
+  let load: Promise<void> | undefined;
+  let accountScope = 0;
+
+  return {
+    items: [],
+    isLoading: false,
+    hasLoaded: false,
+    error: null,
+    currentUserKey: null,
+
+    setCurrentUser: (ownerKey) => {
+      if (get().currentUserKey === ownerKey) return;
+      accountScope++;
+      load = undefined;
+      set({ items: [], currentUserKey: ownerKey, isLoading: false, hasLoaded: false, error: null });
+    },
+
+    fetchWatchlist: async (force = false) => {
+      if (!get().currentUserKey) return;
+      if (load) return load;
+      if (get().hasLoaded && !force) return;
+
+      const scope = accountScope;
+      set({ isLoading: true, error: null });
+      load = (async () => {
         try {
-          set({ isLoading: true, error: null });
-          
-          // Map the item properties to match the API expectations
-          const apiPayload = {
-            movie_id: item.mediaType === 'movie' ? item.id : null,
-            tv_id: item.mediaType === 'tv' ? item.id : null,
-            media_type: item.mediaType,
-            title: item.title,
-            poster_path: item.posterPath,
-          };
-
-          const response = await authenticatedFetch('/api/watchlist', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(apiPayload),
-          });
-
-          if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.message || 'Failed to add to watchlist');
-          }
-
-          const newItem = { ...item, addedAt: new Date().toISOString() };
-          set((state) => ({
-            items: [...state.items, newItem],
-            isLoading: false,
-          }));
-        } catch (error) {
-          set({ error: error instanceof Error ? error.message : 'An error occurred', isLoading: false });
-          throw error; // Re-throw for UI error handling
-        }
-      },
-
-      removeFromWatchlist: async (id, mediaType) => {
-        const { items: previousItems, currentUserEmail: owner } = get();
-        const removed = previousItems.find((item) => item.id === id && item.mediaType === mediaType);
-
-        // Optimistically update the UI
-        set((state) => ({
-          items: state.items.filter(
-            (item) => !(item.id === id && item.mediaType === mediaType)
-          ),
-        }));
-
-        try {
-          const response = await authenticatedFetch(`/api/watchlist/${mediaType}/${id}`, {
-            method: 'DELETE',
-          });
-
-          if (!response.ok) {
-            throw new Error('Failed to remove from watchlist');
-          }
-        } catch (error) {
-          if (get().currentUserEmail === owner) {
-            set((state) => ({
-              items: removed && !state.items.some((item) => item.id === id && item.mediaType === mediaType)
-                ? [...state.items, removed]
-                : state.items,
-              error: error instanceof Error ? error.message : 'An error occurred',
-            }));
-          }
-          throw error;
-        }
-      },
-
-      fetchWatchlist: async () => {
-        const owner = get().currentUserEmail;
-        try {
-          set({ isLoading: true, error: null });
-          const response = await authenticatedFetch('/api/watchlist');
-          
-          if (!response.ok) {
-            throw new Error('Failed to fetch watchlist');
-          }
-
-          const data = await response.json();
-          // Handle new API response format { watchlist: [...] }
-          const rawWatchlistItems = data.watchlist || data || [];
-          
-          // Map the API response to the expected format
-          const watchlistItems = rawWatchlistItems
-            .filter((item: any) => item.id && item.media_type) // Filter out invalid items
-            .map((item: any) => ({
+          const response = await authenticatedFetch("/api/watchlist");
+          if (!response.ok) throw new Error("Failed to fetch watchlist");
+          const { watchlist }: { watchlist: SavedWatchlistItem[] } = await response.json();
+          const items: WatchlistItem[] = watchlist
+            .filter((item) => item.id && ["movie", "tv"].includes(item.media_type))
+            .map((item) => ({
               id: item.id,
-              mediaType: item.media_type, // Convert snake_case to camelCase
+              mediaType: item.media_type,
               title: item.title,
-              posterPath: item.poster_path, // Convert snake_case to camelCase
-              addedAt: item.added_at || new Date().toISOString(),
+              posterPath: item.poster_path,
+              addedAt: item.added_at,
+              status: item.watch_status ?? "planned",
             }));
-          
-          if (get().currentUserEmail === owner) set({ items: watchlistItems, isLoading: false });
-        } catch (error) {
-          if (get().currentUserEmail === owner) {
-            set({ error: error instanceof Error ? error.message : 'An error occurred', isLoading: false });
+          if (accountScope === scope) set({ items, hasLoaded: true });
+        } catch {
+          if (accountScope === scope) set({ error: "Failed to fetch watchlist" });
+        } finally {
+          if (accountScope === scope) {
+            load = undefined;
+            set({ isLoading: false });
           }
         }
-      },
+      })();
+      return load;
+    },
 
-      isInWatchlist: (id, mediaType) => {
-        return get().items.some(
-          (item) => item.id === id && item.mediaType === mediaType
-        );
-      },
+    addToWatchlist: async (item) => {
+      const scope = accountScope;
+      const response = await authenticatedFetch("/api/watchlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          movie_id: item.mediaType === "movie" ? item.id : null,
+          tv_id: item.mediaType === "tv" ? item.id : null,
+          media_type: item.mediaType,
+          title: item.title,
+          poster_path: item.posterPath,
+        }),
+      });
+      if (!response.ok && response.status !== 409) throw new Error("Failed to add to watchlist");
 
-      resetWatchlist: () => {
-        set({ items: [], isLoading: false, error: null });
-      },
-    }),
-    {
-      name: 'watchlist-storage',
-      storage: createJSONStorage(() => sessionStorage),
-    }
-  )
-);
+      if (accountScope === scope) {
+        if (response.status === 409) {
+          await get().fetchWatchlist(true);
+          return;
+        }
+        const saved: WatchlistItem = { ...item, status: "planned", addedAt: new Date().toISOString() };
+        set(({ items }) => ({ items: [...items.filter((entry) => itemKey(entry) !== itemKey(item)), saved] }));
+      }
+    },
 
-// Create a hook to handle user changes
-export const useWatchlistWithUser = () => {
-  const { user } = useAuth();
-  const { fetchWatchlist, setCurrentUser } = useWatchlistStore();
+    editWatchlist: async (edit) => {
+      const scope = accountScope;
+      const response = await authenticatedFetch("/api/watchlist", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(edit),
+      });
+      if (!response.ok) throw new Error("Failed to update watchlist");
+      if (accountScope !== scope) return;
 
-  // Reset and fetch watchlist when user changes
-  useEffect(() => {
-    const userEmail = user?.email || null;
-    setCurrentUser(userEmail);
-    
-    if (userEmail) {
-      fetchWatchlist();
-    }
-  }, [user?.email, fetchWatchlist, setCurrentUser]);
+      const keys = new Set(edit.items.map(itemKey));
+      switch (edit.action) {
+        case "remove":
+          set(({ items }) => ({ items: items.filter((item) => !keys.has(itemKey(item))) }));
+          break;
+        case "status":
+          set(({ items }) => ({
+            items: items.map((item) => keys.has(itemKey(item)) ? { ...item, status: edit.status } : item),
+          }));
+          break;
+        case "restore":
+          await get().fetchWatchlist(true);
+          break;
+      }
+    },
 
-  return useWatchlistStore();
-}; 
+    removeFromWatchlist: (id, mediaType) => get().editWatchlist({ action: "remove", items: [{ id, mediaType }] }),
+
+    isInWatchlist: (id, mediaType) => get().items.some((item) => item.id === id && item.mediaType === mediaType),
+  };
+});
+
+export const useWatchlistWithUser = useWatchlistStore;

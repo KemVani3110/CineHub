@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { loginDestination, loginHref } from "@/lib/login-return";
 
 export default function RegisterForm() {
   const [formData, setFormData] = useState({
@@ -79,7 +80,7 @@ export default function RegisterForm() {
           : "Account created successfully! Welcome to CineHub",
       });
 
-      router.push("/home");
+      router.replace(loginDestination());
     } catch (error) {
       toast({
         title: "Error",
@@ -382,7 +383,7 @@ export default function RegisterForm() {
                 Already have an account?{" "}
               </span>
               <Link
-                href="/login"
+                href={loginHref(searchParams.get("next") ?? undefined)}
                 className="inline-flex min-h-10 items-center text-sm font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
               >
                 Sign In

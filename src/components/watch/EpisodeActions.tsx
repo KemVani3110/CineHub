@@ -340,7 +340,7 @@ export function EpisodeActions({
         <Star className="mr-2 h-4 w-4" />
         Rate &amp; review show
       </Button>
-      {ratingOpen && <TVShowRating tvShowId={showId} tmdbRating={showRating} />}
+      {ratingOpen && <TVShowRating tvShowId={showId} tmdbRating={showRating} title={showTitle} />}
 
       {/* Episode Stats */}
       <div className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 rounded-xl sm:rounded-2xl border border-slate-700/40 backdrop-blur-sm shadow-xl p-3 sm:p-6">

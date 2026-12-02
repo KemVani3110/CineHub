@@ -1,217 +1,93 @@
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/components/ui/use-toast";
+import { currentReturnPath, loginHref } from "@/lib/login-return";
 import { authService } from "@/services/auth/authService";
-import { useToast } from "@/components/ui/use-toast";
-import { useProfileStore } from "@/store/profileStore";
+import { changeSession, retrySession, useAuthStore, waitForSession } from "@/store/authStore";
 import { useSearchStore } from "@/store/searchStore";
-import { auth } from "@/lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
-
-interface User {
-  id: number;
-  email: string;
-  name: string;
-  role: string;
-  avatar?: string;
-}
 
 export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
-  const { toast } = useToast();
-  const { fetchUserData } = useProfileStore();
+  const { user, loading, sessionError } = useAuthStore();
 
-  const initializeAuth = useCallback(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!firebaseUser) {
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      try {
-        const userData = await authService.getCurrentUser();
-        if (userData) {
-          setUser(userData);
-          await fetchUserData();
-        } else {
-          setUser(null);
-        }
-      } catch (error) {
-        console.error("Error initializing auth:", error);
-        setUser(null);
-      } finally {
-        setLoading(false);
-      }
-    });
-
-    return unsubscribe;
-  }, [fetchUserData]);
-
-  useEffect(() => {
-    const unsubscribe = initializeAuth();
-    return () => unsubscribe();
-  }, [initializeAuth]);
-
-  const login = async (email: string, password: string) => {
-    try {
-      setLoading(true);
-      const response = await authService.login({ email, password });
-
-      setUser(response.user);
-      await fetchUserData();
-
-      toast({
-        title: "Login Successful",
-        description: "Welcome back!",
-        variant: "default",
-      });
-
-      return response;
-    } catch (error) {
-      toast({
-        title: "Login Failed",
-        description:
-          error instanceof Error
-            ? error.message === "Firebase: Error (auth/invalid-credential)."
-              ? "Invalid email or password"
-              : error.message
-            : "An error occurred during login. Please try again.",
-        variant: "destructive",
-      });
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const socialLogin = async (
-    provider: "google" | "facebook",
-    token: string,
-    userData: any
+  const authenticate = useCallback(async <T extends Awaited<ReturnType<typeof authService.login>>>(
+    action: () => Promise<T>,
+    success: string,
+    failure: string,
   ) => {
     try {
-      setLoading(true);
-      const response = await authService.socialLogin({
-        provider,
-        token,
-        user: {
-          email: userData.email,
-          name: userData.name,
-          avatar: userData.avatar,
-          providerId: userData.providerId,
-        },
-      });
-
-      setUser(response.user);
-      await fetchUserData();
-
-      toast({
-        title: "Login Successful",
-        description: "Welcome to CineHub!",
-        variant: "default",
-      });
-
-      return response;
+      const result = await changeSession(action, (response) => response.user);
+      toast({ title: success });
+      return result;
     } catch (error) {
-      toast({
-        title: "Login Failed",
-        description:
-          error instanceof Error
-            ? error.message
-            : "An error occurred during social login. Please try again.",
-        variant: "destructive",
-      });
+      let description = error instanceof Error ? error.message : undefined;
+      if (description?.includes("auth/invalid-credential")) description = "Invalid email or password";
+      if (description?.includes("auth/email-already-in-use")) description = "This email is already in use.";
+      toast({ title: failure, description, variant: "destructive" });
       throw error;
-    } finally {
-      setLoading(false);
     }
-  };
+  }, []);
 
-  const register = async (name: string, email: string, password: string) => {
+  const login = useCallback((email: string, password: string) =>
+    authenticate(() => authService.login({ email, password }), "Login Successful", "Login Failed"), [authenticate]);
+
+  const register = useCallback((name: string, email: string, password: string) =>
+    authenticate(() => authService.register({ name, email, password }), "Registration Successful", "Registration Failed"), [authenticate]);
+
+  const socialLogin = useCallback((
+    provider: "google" | "facebook",
+    token: string,
+    user: { email: string | null; name: string | null; avatar?: string | null; providerId: string },
+  ) => authenticate(() => authService.socialLogin({
+    provider,
+    token,
+    user: {
+      email: user.email ?? "",
+      name: user.name ?? "",
+      avatar: user.avatar ?? undefined,
+      providerId: user.providerId,
+    },
+  }), "Login Successful", "Login Failed"), [authenticate]);
+
+  const logout = useCallback(async () => {
     try {
-      setLoading(true);
-      const response = await authService.register({ name, email, password });
-
-      setUser(response.user);
-      await fetchUserData();
-
-      toast({
-        title: "Registration Successful",
-        description: "Welcome to CineHub!",
-        variant: "default",
-      });
-
-      return response;
-    } catch (error) {
-      toast({
-        title: "Registration Failed",
-        description:
-          error instanceof Error
-            ? error.message === "Firebase: Error (auth/email-already-in-use)."
-              ? "This email is already in use. Please use a different email."
-              : error.message
-            : "An error occurred during registration. Please try again.",
-        variant: "destructive",
-      });
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const logout = async () => {
-    try {
-      setLoading(true);
-      await authService.logout();
-      setUser(null);
-
-      const { resetStore } = useSearchStore.getState();
-      resetStore();
-
-      toast({
-        title: "Logout Successful",
-        description: "See you again!",
-        variant: "default",
-      });
-
-      window.location.href = "/login";
+      await changeSession(() => authService.logout(), () => null);
+      useSearchStore.getState().resetStore();
+      toast({ title: "Logout Successful" });
+      window.location.assign("/login");
     } catch {
-      toast({
-        title: "Logout Failed",
-        description: "An error occurred during logout. Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
+      toast({ title: "Logout Failed", description: "Please try again.", variant: "destructive" });
     }
-  };
+  }, []);
 
-  const getCurrentUser = async () => {
-    try {
-      setLoading(true);
-      const currentUser = await authService.getCurrentUser();
-      setUser(currentUser);
-      if (currentUser) {
-        await fetchUserData();
-      }
-      return currentUser;
-    } catch (error) {
-      setUser(null);
-      throw error;
-    } finally {
-      setLoading(false);
+  return { user, loading, sessionError, retrySession, login, register, socialLogin, logout };
+}
+
+export function useRequireSession() {
+  const router = useRouter();
+
+  return useCallback(async (returnTo?: string) => {
+    const initial = await waitForSession();
+    if (initial.sessionError) await retrySession();
+    const session = await waitForSession();
+    if (session.sessionError) {
+      toast({ title: session.sessionError, variant: "destructive" });
+    } else if (!session.user) {
+      router.push(loginHref(returnTo ?? currentReturnPath()));
     }
-  };
+    return session.sessionError ? null : session.user;
+  }, [router]);
+}
 
-  return {
-    user,
-    loading,
-    login,
-    register,
-    logout,
-    socialLogin,
-    getCurrentUser,
-  };
+export function useProtectedPage(returnTo: string) {
+  const router = useRouter();
+  const session = useAuth();
+  const { user, loading, sessionError } = session;
+
+  useEffect(() => {
+    if (!loading && !sessionError && !user) {
+      router.replace(loginHref(currentReturnPath() ?? returnTo));
+    }
+  }, [loading, sessionError, user, router, returnTo]);
+
+  return session;
 }

@@ -74,6 +74,8 @@ export default function WatchTVEpisodePage() {
   const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [trailerNotice, setTrailerNotice] = useState<string | null>(null);
+  const streamKey = `${id}:${seasonNumber}:${episodeNumber}`;
+  const [loadedStreamKey, setLoadedStreamKey] = useState<string | null>(null);
 
   useEffect(() => {
     const loadEpisode = async () => {
@@ -143,6 +145,7 @@ export default function WatchTVEpisodePage() {
       if (data.success && data.sources.length > 0) {
         setStreamingSources(data.sources);
         setEpisodeInfo(data.episodeInfo);
+        setLoadedStreamKey(streamKey);
       } else {
         setStreamError("No streaming sources available");
       }
@@ -424,6 +427,7 @@ export default function WatchTVEpisodePage() {
                   }
                   mediaType={trailerNotice ? undefined : "tv"}
                   mediaId={trailerNotice ? undefined : (id as string)}
+                  historyPosterPath={loadedStreamKey === streamKey && tvShow.id === Number(id) ? tvShow.poster_path || "" : undefined}
                   seasonNumber={
                     trailerNotice ? undefined : (seasonNumber as string)
                   }

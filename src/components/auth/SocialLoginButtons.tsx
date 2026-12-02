@@ -10,10 +10,10 @@ import {
   FacebookAuthProvider,
   signInWithPopup,
   signInWithRedirect,
-  getRedirectResult
 } from "firebase/auth";
 import { useAuth } from "@/hooks/useAuth";
 import { Icons } from "@/components/ui/icons";
+import { loginDestination } from "@/lib/login-return";
 
 interface SocialLoginButtonsProps {
   onLogin?: (provider: string) => void;
@@ -94,8 +94,9 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
       onLogin?.("google");
 
       // Immediate redirect without waiting
-      const targetPath = response.user.role === "admin" ? "/admin/dashboard" : "/home";
-      window.location.href = targetPath;
+      const targetPath = loginDestination(response.user.role);
+      if (response.user.role === "admin") window.location.assign(targetPath);
+      else router.replace(targetPath);
 
     } catch (error: any) {
       console.error("Google login error:", error);
@@ -157,8 +158,9 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
       onLogin?.("facebook");
 
       // Immediate redirect without waiting
-      const targetPath = response.user.role === "admin" ? "/admin/dashboard" : "/home";
-      window.location.href = targetPath;
+      const targetPath = loginDestination(response.user.role);
+      if (response.user.role === "admin") window.location.assign(targetPath);
+      else router.replace(targetPath);
 
     } catch (error: any) {
       console.error("Facebook login error:", error);

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
   CalendarDays,
@@ -18,8 +18,10 @@ import {
   Trash2,
   Tv,
 } from "lucide-react";
-import { useWatchlistStore } from "@/store/watchlistStore";
+import { useWatchlistStore, type WatchlistItem, type WatchStatus } from "@/store/watchlistStore";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { useLibrarySelection } from "@/hooks/useLibrarySelection";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -45,14 +47,20 @@ interface WatchlistDetails {
   overview: string;
   genres: string[];
   runtimeLabel: string;
-  status: string;
+  releaseStatus: string;
 }
 
 export interface EnrichedWatchlistItem extends WatchlistDetails {
   addedAt: string;
+  status: WatchStatus;
 }
 
 const itemKey = (mediaType: MediaType, id: number) => `${mediaType}:${id}`;
+const statusLabels = {
+  planned: "Muốn xem",
+  watching: "Đang xem",
+  watched: "Đã xem",
+} satisfies Record<WatchStatus, string>;
 
 function formatDate(date?: string | null) {
   if (!date) return "Unknown";
@@ -144,12 +152,20 @@ function WatchlistCard({
   item,
   opened,
   removing,
+  selecting,
+  selected,
+  onSelect,
   onRemove,
+  onStatusChange,
 }: {
   item: EnrichedWatchlistItem;
   opened?: RecentWatch;
   removing?: boolean;
+  selecting: boolean;
+  selected: boolean;
+  onSelect: () => void;
   onRemove: (item: EnrichedWatchlistItem) => void;
+  onStatusChange: (item: EnrichedWatchlistItem, status: WatchStatus) => void;
 }) {
   const detailHref = item.mediaType === "movie" ? `/movie/${item.id}` : `/tv/${item.id}`;
   const upcoming = isFutureDate(item.releaseDate);
@@ -195,9 +211,9 @@ function WatchlistCard({
               )}
               {item.mediaType === "movie" ? "Movie" : "TV Show"}
             </Badge>
-            {item.status && (
+            {item.releaseStatus && (
               <Badge className="border border-cyan-300/20 bg-cyan-300/15 text-cyan-100">
-                {item.status}
+                {item.releaseStatus}
               </Badge>
             )}
           </div>
@@ -244,6 +260,24 @@ function WatchlistCard({
         </div>
 
         <div className="text-xs text-slate-500">Saved {formatDate(item.addedAt)}</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label={`Trạng thái xem của ${item.title}`}
+            value={item.status}
+            disabled={removing}
+            onChange={(event) => onStatusChange(item, event.target.value as WatchStatus)}
+            className="min-h-11 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-sm text-white"
+          >
+            {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {selecting && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-slate-200">
+              <input type="checkbox" checked={selected} onChange={onSelect} disabled={removing}
+                aria-label={`Chọn ${item.title}`} className="size-4 accent-cyan-400" />
+              Chọn
+            </label>
+          )}
+        </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">
           <Button asChild className="bg-cyan-400 text-slate-950 hover:bg-cyan-300">
@@ -278,6 +312,7 @@ export function WatchlistView({
   removing,
   onRetry,
   onRemove,
+  onStatusChange,
 }: {
   enrichedItems: EnrichedWatchlistItem[];
   history?: RecentWatch[];
@@ -286,12 +321,16 @@ export function WatchlistView({
   loadingDetails?: boolean;
   removing?: boolean;
   onRetry: () => void;
-  onRemove: (item: EnrichedWatchlistItem) => void;
+  onRemove: (items: EnrichedWatchlistItem[]) => Promise<boolean>;
+  onStatusChange: (item: EnrichedWatchlistItem, status: WatchStatus) => void;
 }) {
   const [filter, setFilter] = useState<FilterType>("all");
   const [sortMode, setSortMode] = useState<SortMode>("recent");
   const [query, setQuery] = useState("");
   const [onlyUnstarted, setOnlyUnstarted] = useState(false);
+  const [status, setStatus] = useState<"all" | WatchStatus>("all");
+  const selection = useLibrarySelection<string>();
+  const selectedItems = enrichedItems.filter((item) => selection.selected.includes(itemKey(item.mediaType, item.id)));
 
   const openedByKey = useMemo(() => {
     const opened = new Map<string, RecentWatch>();
@@ -317,6 +356,7 @@ export function WatchlistView({
 
     return enrichedItems
       .filter((item) => filter === "all" || item.mediaType === filter)
+      .filter((item) => status === "all" || item.status === status)
       .filter((item) => !onlyUnstarted || !history || !openedByKey.has(itemKey(item.mediaType, item.id)))
       .filter((item) => {
         if (!normalizedQuery) return true;
@@ -330,7 +370,7 @@ export function WatchlistView({
         }
         return new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime();
       });
-  }, [enrichedItems, filter, history, onlyUnstarted, openedByKey, query, sortMode]);
+  }, [enrichedItems, filter, history, onlyUnstarted, openedByKey, query, sortMode, status]);
 
   const stats = useMemo(() => {
     const movies = enrichedItems.filter((item) => item.mediaType === "movie").length;
@@ -441,13 +481,30 @@ export function WatchlistView({
               </select>
             </label>
           </div>
-          {history && (
-            <label className="mt-3 inline-flex min-h-8 cursor-pointer items-center gap-2 text-sm text-slate-300">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <select aria-label="Lọc theo trạng thái xem" value={status}
+              onChange={(event) => setStatus(event.target.value as typeof status)}
+              className="min-h-11 rounded-md border border-slate-700 bg-slate-900 px-3 text-sm text-white">
+              <option value="all">Mọi trạng thái</option>
+              {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            {history && <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-300">
               <input type="checkbox" checked={onlyUnstarted} onChange={(event) => setOnlyUnstarted(event.target.checked)}
                 className="size-4 rounded border-slate-600 accent-cyan-400" />
               Not started
-            </label>
-          )}
+            </label>}
+            {selection.enabled ? (
+              <>
+                <Button type="button" variant="outline" className="min-h-11" disabled={removing} onClick={selection.clear}>Hủy chọn</Button>
+                <Button type="button" variant="destructive" className="min-h-11" disabled={!selectedItems.length || removing}
+                  onClick={() => void onRemove(selectedItems).then((removed) => { if (removed) selection.clear(); })}>
+                  Bỏ lưu ({selectedItems.length})
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="outline" className="min-h-11" onClick={selection.start}>Chọn nhiều</Button>
+            )}
+          </div>
         </section>
 
         {filteredItems.length === 0 ? (
@@ -464,7 +521,11 @@ export function WatchlistView({
                 item={item}
                 opened={openedByKey.get(itemKey(item.mediaType, item.id))}
                 removing={removing}
-                onRemove={onRemove}
+                selecting={selection.enabled}
+                selected={selection.selected.includes(itemKey(item.mediaType, item.id))}
+                onSelect={() => selection.toggle(itemKey(item.mediaType, item.id))}
+                onRemove={(target) => void onRemove([target])}
+                onStatusChange={onStatusChange}
               />
             ))}
           </div>
@@ -476,25 +537,13 @@ export function WatchlistView({
   );
 }
 
-export function WatchlistPage({ userEmail }: { userEmail: string }) {
-  const { items, currentUserEmail, setCurrentUser, fetchWatchlist, removeFromWatchlist } = useWatchlistStore();
+export function WatchlistPage({ userKey }: { userKey: string }) {
+  const { items, currentUserKey, hasLoaded, isLoading, error, fetchWatchlist, editWatchlist } = useWatchlistStore();
   const { toast } = useToast();
   const history = useRecentWatches();
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [removing, setRemoving] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    setCurrentUser(userEmail);
-    void fetchWatchlist().then(() => {
-      if (!active) return;
-      setLoadState(useWatchlistStore.getState().error ? "error" : "ready");
-    });
-    return () => { active = false; };
-  }, [fetchWatchlist, loadAttempt, setCurrentUser, userEmail]);
-
-  const saved = currentUserEmail === userEmail && loadState === "ready" && Array.isArray(items) ? items : [];
+  const saved = currentUserKey === userKey && hasLoaded ? items : [];
   const metadata = useQueries({
     queries: saved.map((item) => ({
       queryKey: ["watchlist-metadata", item.mediaType, item.id],
@@ -524,18 +573,49 @@ export function WatchlistPage({ userEmail }: { userEmail: string }) {
       runtimeLabel: show?.number_of_seasons
         ? show.number_of_seasons + (show.number_of_seasons === 1 ? " season" : " seasons")
         : item.mediaType === "movie" ? formatRuntime(movie?.runtime) : "Seasons unknown",
-      status: getStatus(releaseDate, details ? details.status : "Saved"),
+      releaseStatus: getStatus(releaseDate, details ? details.status : "Saved"),
     };
   });
 
-  const remove = async (item: EnrichedWatchlistItem) => {
+  const undoRemoval = async (removed: WatchlistItem[]) => {
+    if (useWatchlistStore.getState().currentUserKey !== userKey) return;
+    try {
+      await editWatchlist({ action: "restore", items: removed });
+      toast({ title: "Đã khôi phục phim đã lưu" });
+    } catch {
+      toast({ title: "Chưa thể khôi phục phim đã lưu", variant: "destructive",
+        action: <ToastAction altText="Thử khôi phục lại" onClick={() => void undoRemoval(removed)}>Thử lại</ToastAction> });
+    }
+  };
+
+  const remove = async (selected: EnrichedWatchlistItem[]) => {
+    if (removing) return false;
+    const selectedKeys = new Set(selected.map((item) => itemKey(item.mediaType, item.id)));
+    const removed = saved.filter((item) => selectedKeys.has(itemKey(item.mediaType, item.id)));
+    if (!removed.length) return false;
+    setRemoving(true);
+    try {
+      await editWatchlist({ action: "remove", items: removed });
+      toast({
+        title: `Đã bỏ lưu ${removed.length} phim`,
+        action: <ToastAction altText="Hoàn tác bỏ lưu" onClick={() => void undoRemoval(removed)}>Hoàn tác</ToastAction>,
+      });
+      return true;
+    } catch {
+      toast({ title: "Couldn’t remove title", description: "Please try again.", variant: "destructive" });
+      return false;
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const updateStatus = async (item: EnrichedWatchlistItem, status: WatchStatus) => {
     if (removing) return;
     setRemoving(true);
     try {
-      await removeFromWatchlist(item.id, item.mediaType);
-      toast({ title: "Removed from Watchlist", description: item.title });
+      await editWatchlist({ action: "status", items: [item], status });
     } catch {
-      toast({ title: "Couldn’t remove title", description: "Please try again.", variant: "destructive" });
+      toast({ title: "Chưa thể cập nhật trạng thái", description: "Vui lòng thử lại.", variant: "destructive" });
     } finally {
       setRemoving(false);
     }
@@ -545,12 +625,13 @@ export function WatchlistPage({ userEmail }: { userEmail: string }) {
     <WatchlistView
       enrichedItems={enrichedItems}
       history={history}
-      loading={loadState === "loading"}
-      loadError={loadState === "error"}
+      loading={currentUserKey !== userKey || (!hasLoaded && (isLoading || !error))}
+      loadError={!hasLoaded && Boolean(error)}
       loadingDetails={metadata.some((item) => item.isPending)}
       removing={removing}
-      onRetry={() => { setLoadState("loading"); setLoadAttempt((attempt) => attempt + 1); }}
-      onRemove={(item) => void remove(item)}
+      onRetry={() => void fetchWatchlist(true)}
+      onRemove={remove}
+      onStatusChange={(item, status) => void updateStatus(item, status)}
     />
   );
 }

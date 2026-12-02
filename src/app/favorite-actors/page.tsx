@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { useAuth } from "@/hooks/useAuth";
+import { useProtectedPage } from "@/hooks/useAuth";
 import { useFavoriteStore } from "@/store/favoriteStore";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,9 +37,9 @@ interface FavoriteActor {
 }
 
 function FavoriteActorsPage() {
-  const router = useRouter();
   const { toast } = useToast();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, sessionError, retrySession } = useProtectedPage("/favorite-actors");
+  const userId = user?.id;
   const {
     actors,
     isLoading: favoriteLoading,
@@ -54,26 +53,26 @@ function FavoriteActorsPage() {
   const [removingActorId, setRemovingActorId] = useState<number | null>(null);
 
   useEffect(() => {
-    const initializePage = async () => {
-      try {
-        if (!user && !authLoading) {
-          router.replace("/login");
-          return;
-        }
+    if (!userId) return;
+    let active = true;
+    setIsLoading(true);
+    void fetchFavoriteActors().finally(() => {
+      if (active) setIsLoading(false);
+    });
+    return () => { active = false; };
+  }, [userId, fetchFavoriteActors]);
 
-        if (user) {
-          await fetchFavoriteActors();
-        }
-      } catch (error) {
-        console.error("Error initializing page:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    initializePage();
-  }, [user, authLoading, router, fetchFavoriteActors]);
-
+  if (sessionError) {
+    return (
+      <>
+        <Header />
+        <main className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 py-16 text-center">
+          <p role="alert">{sessionError}</p>
+          <Button onClick={() => void retrySession()}>Thử lại</Button>
+        </main>
+      </>
+    );
+  }
   if (isLoading || authLoading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-gradient-to-br from-gray-900 via-slate-900 to-black">

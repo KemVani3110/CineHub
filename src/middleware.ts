@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { loginHref } from '@/lib/login-return';
 
 async function getAuthState(request: NextRequest) {
   const authHeader = request.headers.get('authorization');
@@ -15,16 +16,13 @@ async function getAuthState(request: NextRequest) {
 export async function middleware(request: NextRequest) {
   const authState = await getAuthState(request);
 
-  const isAdminRoute = request.nextUrl.pathname.startsWith('/admin');
-
-  // Handle admin routes
-  if (isAdminRoute) {
-    if (!authState.authenticated) {
-      return NextResponse.redirect(new URL('/login', request.url));
-    }
+  const path = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  if (!authState.authenticated) {
+    return NextResponse.redirect(new URL(loginHref(path), request.url));
   }
-
-  return NextResponse.next();
+  const headers = new Headers(request.headers);
+  headers.set('x-cinehub-admin-path', path);
+  return NextResponse.next({ request: { headers } });
 }
 
 export const config = {

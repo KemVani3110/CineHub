@@ -1,41 +1,22 @@
 "use client";
 
-import { useEffect } from "react";
-import { useAuth } from "@/hooks/useAuth";
-import { useRouter } from "next/navigation";
-import { useToast } from "@/components/ui/use-toast";
+import { useProtectedPage } from "@/hooks/useAuth";
 import { WatchlistPage } from "@/components/watch/WatchlistPage";
 import Header from "@/components/common/Header";
-
-
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 export default function Page() {
-  const { user, loading } = useAuth();
-  const router = useRouter();
-  const { toast } = useToast();
-
-  useEffect(() => {
-    if (!loading && !user) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to access your watchlist",
-        variant: "destructive",
-      });
-      router.push("/login");
-    }
-  }, [user, loading, router, toast]);
-
-  if (loading) {
-    return ;
-  }
-
-  if (!user) {
-    return null;
-  }
+  const { user, sessionError, retrySession } = useProtectedPage("/watchlist");
 
   return (
     <>
       <Header />
-      <WatchlistPage key={user.email} userEmail={user.email} />
+      {user ? <WatchlistPage key={user.uid ?? user.email} userKey={user.uid ?? user.email} /> : sessionError ? (
+        <main role="alert" className="mx-auto max-w-xl space-y-3 p-6">
+          <p>{sessionError}</p>
+          <Button variant="outline" onClick={() => void retrySession()}>Thử lại</Button>
+        </main>
+      ) : <Skeleton className="mx-auto mt-8 h-40 max-w-7xl rounded-xl" />}
     </>
   );
-} 
+}

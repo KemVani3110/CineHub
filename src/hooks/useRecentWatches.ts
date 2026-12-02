@@ -1,33 +1,35 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { useAuth } from "@/hooks/useAuth";
 
 export type RecentWatch = {
+  id: number;
   media_type: "movie" | "tv";
   movie_id: number | null;
   tv_id: number | null;
   title: string;
   poster_path: string;
+  watched_at: string;
   current_season: number | null;
   current_episode: number | null;
+  hidden_from_continue?: boolean;
+  marked_watched?: boolean;
 };
 
-export function useRecentWatches() {
-  const [userId, setUserId] = useState<string | null>(null);
-  useEffect(() => onAuthStateChanged(auth, (user) => setUserId(user?.uid ?? null)), []);
+export const recentHistoryKey = ["recent-watches"] as const;
 
-  const { data } = useQuery({
-    queryKey: ["recent-watches", userId],
-    enabled: userId !== null,
+export function useRecentHistoryQuery() {
+  const { user } = useAuth();
+  return useQuery<RecentWatch[]>({
+    queryKey: [...recentHistoryKey, user?.uid ?? user?.email],
+    enabled: Boolean(user),
     staleTime: 0,
-    gcTime: 0,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
     queryFn: async ({ signal }) => {
-      if (!userId || auth.currentUser?.uid !== userId) return [];
-      const response = await authenticatedFetch("/api/history", { signal, cache: "no-store" });
+      const response = await authenticatedFetch("/api/history", { signal, cache: "no-store" }, user?.uid);
       if (!response.ok) throw new Error("Failed to load recent watch history");
       const history: RecentWatch[] = await response.json();
       return history.filter((item) =>
@@ -36,6 +38,8 @@ export function useRecentWatches() {
       );
     },
   });
+}
 
-  return userId ? data : undefined;
+export function useRecentWatches() {
+  return useRecentHistoryQuery().data;
 }

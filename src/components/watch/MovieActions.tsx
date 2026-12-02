@@ -48,7 +48,7 @@ export function MovieActions({ title, onShare, id, posterPath, voteAverage, vote
         <Star className="mr-2 h-4 w-4" />
         Rate &amp; review
       </Button>
-      {ratingOpen && <MovieRating movieId={id} tmdbRating={voteAverage} />}
+      {ratingOpen && <MovieRating movieId={id} tmdbRating={voteAverage} title={title} />}
 
       {/* Action Stats */}
       <div className="bg-gradient-to-br from-slate-800/60 to-slate-900/60 rounded-xl sm:rounded-2xl border border-slate-700/40 backdrop-blur-sm shadow-xl p-3 sm:p-6">

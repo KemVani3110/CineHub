@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,16 +16,12 @@ import {
 import {
   ArrowLeft,
   Activity,
-  BadgeCheck,
   BookOpen,
   CalendarDays,
   Camera,
   Clock3,
   Film,
   Heart,
-  Image as ImageIcon,
-  KeyRound,
-  LockKeyhole,
   Mail,
   PlayCircle,
   Shield,
@@ -36,8 +33,9 @@ import {
 import Link from "next/link";
 import { useProfileStore } from "@/store/profileStore";
 import Loading from "@/components/common/Loading";
-import { useAuth } from "@/hooks/useAuth";
-import { useRouter } from "next/navigation";
+import { useProtectedPage } from "@/hooks/useAuth";
+import Header from "@/components/common/Header";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Settings from "@/components/profile/Settings";
 import { AuthProvider } from "@/types/auth";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
@@ -61,7 +59,6 @@ interface ProfileStats {
     profilePath: string;
     addedAt: string;
   }>;
-  activityScore: number;
   recentActivity: Array<{
     id: string;
     type: string;
@@ -71,53 +68,72 @@ interface ProfileStats {
   }>;
 }
 
-function formatProfileDate(value?: string) {
-  if (!value) return "Not available";
+function formatProfileDate(value?: string, includeTime = false) {
+  if (!value) return "Chưa có dữ liệu";
 
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Not available";
+  if (Number.isNaN(date.getTime())) return "Chưa có dữ liệu";
 
-  return date.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "medium",
+    timeStyle: includeTime ? "short" : undefined,
+  }).format(date);
 }
 
-function getProviderLabel(provider?: AuthProvider) {
+function getProviderLabel(provider?: string) {
   if (provider === AuthProvider.GOOGLE) return "Google";
   if (provider === AuthProvider.FACEBOOK) return "Facebook";
   return "Email";
 }
 
-function formatActivityTime(value?: string) {
-  if (!value) return "Recently";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Recently";
-
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
 export default function ProfilePage() {
-  const router = useRouter();
   const { toast } = useToast();
-  const { user: authUser, loading: authLoading } = useAuth();
+  const { user: authUser, sessionError, retrySession } = useProtectedPage("/profile");
   const {
-    user,
+    user: profileUser,
     isAvatarDialogOpen,
     availableAvatars,
-    loading: profileLoading,
-    setActiveTab,
     setIsAvatarDialogOpen,
     updateAvatar,
-    fetchUserData,
     fetchAvatars,
+    fetchUserData,
   } = useProfileStore();
-  const [profileStats, setProfileStats] = useState<ProfileStats>({
+  const userId = authUser?.uid ?? authUser?.email;
+  const profileUserId = profileUser?.uid ?? profileUser?.email;
+  const user = profileUserId === userId ? profileUser ?? authUser : authUser;
+  const [profileLoadError, setProfileLoadError] = useState(false);
+
+  async function retryProfile() {
+    setProfileLoadError(false);
+    try {
+      await fetchUserData();
+    } catch {
+      setProfileLoadError(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!userId || profileUserId === userId) return;
+    let active = true;
+    setProfileLoadError(false);
+    void fetchUserData().catch(() => {
+      if (active) setProfileLoadError(true);
+    });
+    return () => { active = false; };
+  }, [fetchUserData, profileUserId, userId]);
+
+  const stats = useQuery<ProfileStats>({
+    queryKey: ["profile-stats", userId],
+    enabled: Boolean(userId),
+    refetchOnMount: "always",
+    queryFn: async ({ signal }) => {
+      const response = await authenticatedFetch("/api/profile/stats", { cache: "no-store", signal }, authUser?.uid);
+      if (!response.ok) throw new Error("Không tải được hoạt động xem.");
+      return response.json();
+    },
+  });
+  const { isPending: statsLoading } = stats;
+  const profileStats = stats.data ?? {
     watched: 0,
     watchlist: 0,
     ratings: 0,
@@ -131,48 +147,12 @@ export default function ProfilePage() {
       watchlistTV: 0,
     },
     favoriteActorPreview: [],
-    activityScore: 0,
     recentActivity: [],
-  });
-  const [statsLoading, setStatsLoading] = useState(true);
+  };
 
   useEffect(() => {
-    if (authLoading) {
-      return;
-    }
-
-    if (!authUser) {
-      router.push("/login");
-      return;
-    }
-
-    const initializeProfile = async () => {
-      try {
-        const statsRequest = authenticatedFetch("/api/profile/stats", {
-          cache: "no-store",
-        });
-
-        await Promise.all([fetchUserData(), fetchAvatars()]);
-
-        const statsResponse = await statsRequest;
-        if (statsResponse.ok) {
-          setProfileStats(await statsResponse.json());
-        }
-        setActiveTab("settings");
-      } catch (error) {
-        console.error("Error initializing profile:", error);
-        toast({
-          title: "Error",
-          description: "Failed to load profile data. Please try again.",
-          variant: "destructive",
-        });
-      } finally {
-        setStatsLoading(false);
-      }
-    };
-
-    initializeProfile();
-  }, [authUser, authLoading, router, fetchUserData, fetchAvatars, setActiveTab, toast]);
+    if (userId && isAvatarDialogOpen) void fetchAvatars();
+  }, [fetchAvatars, isAvatarDialogOpen, userId]);
 
   const handleAvatarSelect = async (avatarPath: string) => {
     try {
@@ -201,26 +181,32 @@ export default function ProfilePage() {
       .slice(0, 2);
   };
 
-  if (authLoading || profileLoading) {
-    return <Loading message="Loading profile..." />;
+  if (sessionError) {
+    return (
+      <main className="mx-auto max-w-lg space-y-4 px-4 py-20 text-center">
+        <p role="alert">{sessionError}</p>
+        <Button onClick={retrySession}>Thử lại</Button>
+      </main>
+    );
   }
 
-  const providerLabel = getProviderLabel(user?.provider);
+  if (!user) return <Loading message="Đang tải hồ sơ…" />;
+  const providerLabel = getProviderLabel(user.provider);
   const accountStats = [
     {
-      label: "Member since",
+      label: "Thành viên từ",
       value: formatProfileDate(user?.created_at),
       icon: CalendarDays,
       tone: "text-[var(--cinehub-accent)]",
     },
     {
-      label: "Last active",
-      value: formatProfileDate(user?.last_login_at),
+      label: "Lần đăng nhập gần nhất",
+      value: formatProfileDate(authUser?.last_login_at, true),
       icon: Clock3,
       tone: "text-[var(--cinehub-accent)]",
     },
     {
-      label: "Sign-in method",
+      label: "Phương thức đăng nhập",
       value: providerLabel,
       icon: Shield,
       tone: "text-[var(--cinehub-accent)]",
@@ -228,7 +214,7 @@ export default function ProfilePage() {
   ];
   const engagementStats = [
     {
-      label: "Watched",
+      label: "History",
       value: profileStats.watched,
       icon: PlayCircle,
       href: "/history",
@@ -243,10 +229,10 @@ export default function ProfilePage() {
       label: "Ratings",
       value: profileStats.ratings,
       icon: Star,
-      href: "/history",
+      href: "/profile/ratings",
     },
     {
-      label: "Favorite actors",
+      label: "Diễn viên yêu thích",
       value: profileStats.favoriteActors,
       icon: Heart,
       href: "/favorite-actors",
@@ -254,33 +240,28 @@ export default function ProfilePage() {
   ];
   const insightStats = [
     {
-      label: "Average rating",
-      value: profileStats.averageRating ? `${profileStats.averageRating}/5` : "No ratings",
-      detail: `${profileStats.ratings} rating(s), ${profileStats.reviews} review(s)`,
+      label: "Điểm trung bình",
+      value: profileStats.averageRating ? `${profileStats.averageRating}/5` : "Chưa chấm sao",
+      detail: `${profileStats.ratings} lượt chấm sao · ${profileStats.reviews} nhận xét`,
       icon: Star,
     },
     {
-      label: "Watched mix",
+      label: "Phim đã mở",
       value: `${profileStats.mediaMix.watchedMovies}M / ${profileStats.mediaMix.watchedTV}TV`,
-      detail: "Movies and TV shows in history",
+      detail: "Phim lẻ và phim bộ trong History",
       icon: Film,
     },
     {
-      label: "Saved mix",
+      label: "Phim đã lưu",
       value: `${profileStats.mediaMix.watchlistMovies}M / ${profileStats.mediaMix.watchlistTV}TV`,
-      detail: "Movies and TV shows in watchlist",
+      detail: "Phim lẻ và phim bộ trong Watchlist",
       icon: Tv,
-    },
-    {
-      label: "Activity score",
-      value: statsLoading ? "..." : `${profileStats.activityScore}/100`,
-      detail: "Based on watching, saving, ratings, reviews, and favorite actors",
-      icon: TrendingUp,
     },
   ];
 
   return (
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)]">
+      <Header />
       <section className="border-b border-[var(--border)]/60 bg-[linear-gradient(135deg,rgba(20,184,166,0.18),rgba(15,23,42,0.96)_42%,rgba(248,113,113,0.12))]">
         <div className="container mx-auto px-4 py-5 sm:px-6 lg:px-8">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
@@ -295,13 +276,9 @@ export default function ProfilePage() {
               </Link>
             </Button>
 
-            <Badge className="min-h-9 border border-[var(--cinehub-accent)]/30 bg-[var(--cinehub-accent)]/12 px-4 text-[var(--cinehub-accent)]">
-              <BadgeCheck className="mr-2 h-4 w-4" />
-              Account profile
-            </Badge>
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)] lg:items-end">
+          <div className="mx-auto max-w-5xl">
             <Card className="overflow-hidden border-[var(--border)]/70 bg-slate-950/55 shadow-2xl backdrop-blur-xl">
               <CardContent className="p-5 sm:p-7">
                 <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -344,29 +321,183 @@ export default function ProfilePage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-3">
-                      <Button
-                        type="button"
-                        className="min-h-11 cursor-pointer rounded-full bg-[var(--cinehub-accent)] px-5 font-semibold text-slate-950 hover:bg-[var(--cinehub-accent-hover)]"
-                        onClick={() => setIsAvatarDialogOpen(true)}
-                      >
-                        <ImageIcon className="mr-2 h-4 w-4" />
-                        Choose avatar
-                      </Button>
-                      <Button
-                        variant="outline"
-                        className="min-h-11 cursor-pointer rounded-full border-[var(--border)]/70 bg-slate-950/25 px-5 text-[var(--text-main)] hover:bg-slate-800/80"
-                        asChild
-                      >
-                        <Link href="/watchlist">View watchlist</Link>
-                      </Button>
-                    </div>
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
+          </div>
+        </div>
+      </section>
+
+      <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <Tabs defaultValue="activity" className="gap-6">
+          <TabsList aria-label="Các phần hồ sơ" className="grid h-12 w-full max-w-sm grid-cols-2">
+            <TabsTrigger value="activity">Hoạt động xem</TabsTrigger>
+            <TabsTrigger value="account">Tài khoản</TabsTrigger>
+          </TabsList>
+          <TabsContent value="activity">
+            {stats.isError && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+                <p role="alert">Không tải được hoạt động xem.</p>
+                <Button variant="outline" onClick={() => void stats.refetch()}>Thử lại</Button>
+              </div>
+            )}
+            <section className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {engagementStats.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className="group rounded-2xl border border-[var(--border)]/70 bg-slate-950/45 p-5 transition-colors hover:border-[var(--cinehub-accent)]/45 hover:bg-slate-900/75"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--cinehub-accent)]/12">
+                        <Icon className="h-5 w-5 text-[var(--cinehub-accent)]" />
+                      </div>
+                    </div>
+                    <p className="mt-4 text-3xl font-bold text-white">
+                      {statsLoading ? "…" : stats.data ? item.value : "—"}
+                    </p>
+                    <p className="mt-1 text-sm text-[var(--text-sub)]">
+                      {item.label}
+                    </p>
+                  </Link>
+                );
+              })}
+            </section>
+
+            {stats.data && (
+            <>
+            <section className="mb-8 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+              <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
+                <CardContent className="p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
+                      <TrendingUp className="h-5 w-5 text-[var(--cinehub-accent)]" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-white">Thống kê xem phim</h2>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {insightStats.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div
+                          key={item.label}
+                          className="rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-4"
+                        >
+                          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950/70">
+                            <Icon className="h-5 w-5 text-[var(--cinehub-accent)]" />
+                          </div>
+                          <p className="text-xs uppercase tracking-wider text-[var(--text-sub)]">
+                            {item.label}
+                          </p>
+                          <p className="mt-2 text-lg font-bold text-white">{item.value}</p>
+                          <p className="mt-1 text-xs leading-5 text-[var(--text-sub)]">
+                            {item.detail}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
+                <CardContent className="p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
+                      <Heart className="h-5 w-5 text-[var(--cinehub-accent)]" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-white">Diễn viên yêu thích</h2>
+                    </div>
+                  </div>
+
+                  {profileStats.favoriteActorPreview.length ? (
+                    <div className="space-y-3">
+                      {profileStats.favoriteActorPreview.map((actor) => (
+                        <Link
+                          key={actor.actorId}
+                          href={`/actor/${actor.actorId}`}
+                          className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-3 transition-colors hover:border-[var(--cinehub-accent)]/40 hover:bg-slate-900/75"
+                        >
+                          <span className="truncate font-semibold text-white">{actor.name}</span>
+                          <Badge variant="outline" className="border-[var(--cinehub-accent)]/35 text-[var(--cinehub-accent)]">
+                            Xem
+                          </Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
+                      Bạn chưa lưu diễn viên nào.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+
+            <section className="grid gap-5">
+              <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
+                <CardContent className="p-5 sm:p-6">
+                  <div className="mb-5 flex items-center gap-3">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
+                      <Activity className="h-5 w-5 text-[var(--cinehub-accent)]" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl font-bold text-white">
+                        Hoạt động gần đây
+                      </h2>
+                    </div>
+                  </div>
+
+                  {profileStats.recentActivity.length > 0 ? (
+                    <div className="space-y-3">
+                      {profileStats.recentActivity.map((item) => (
+                        <div
+                          key={item.type + ":" + item.id}
+                          className="flex items-center gap-3 rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-3"
+                        >
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950/70">
+                            {item.mediaType === "actor" ? (
+                              <Heart className="h-4 w-4 text-[var(--cinehub-accent)]" />
+                            ) : item.mediaType === "tv" ? (
+                              <BookOpen className="h-4 w-4 text-[var(--cinehub-accent)]" />
+                            ) : (
+                              <PlayCircle className="h-4 w-4 text-[var(--cinehub-accent)]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-semibold text-white">
+                              {item.type} · {item.title}
+                            </p>
+                            <p className="text-xs text-[var(--text-sub)]">
+                              {formatProfileDate(item.date)}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
+                      Bạn chưa có hoạt động xem, lưu phim hoặc đánh giá.
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+            </section>
+            </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="account" className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-3">
               {accountStats.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -387,248 +518,52 @@ export default function ProfilePage() {
                 );
               })}
             </div>
-          </div>
-        </div>
-      </section>
 
-      <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
-        <section className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {engagementStats.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="group rounded-2xl border border-[var(--border)]/70 bg-slate-950/45 p-5 transition-colors hover:border-[var(--cinehub-accent)]/45 hover:bg-slate-900/75"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--cinehub-accent)]/12">
-                    <Icon className="h-5 w-5 text-[var(--cinehub-accent)]" />
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
+                <UserRound className="h-5 w-5 text-[var(--cinehub-accent)]" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold text-white">Profile settings</h2>
+                <p className="text-sm text-[var(--text-sub)]">
+                  Manage your public identity and account security.
+                </p>
+              </div>
+            </div>
+
+            {user?.provider === AuthProvider.LOCAL ? (
+              profileUserId === userId ? <Settings /> : (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
+                  {profileLoadError ? (
+                    <>
+                      <p role="alert">Không tải được thông tin tài khoản.</p>
+                      <Button variant="outline" onClick={() => void retryProfile()}>Thử lại</Button>
+                    </>
+                  ) : <p role="status">Đang tải thông tin tài khoản…</p>}
+                </div>
+              )
+            ) : (
+              <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
+                <CardContent className="p-6 sm:p-8">
+                  <div className="mx-auto max-w-2xl text-center">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
+                      <Shield className="h-6 w-6 text-[var(--cinehub-accent)]" />
+                    </div>
+                    <h3 className="text-xl font-semibold text-white">Managed by {providerLabel}</h3>
+                    <p className="mt-2 text-sm leading-6 text-[var(--text-sub)]">
+                      Profile editing and password changes are only available for email accounts.
+                      This account signs in with {providerLabel}, so authentication details are managed by that provider.
+                    </p>
                   </div>
-                  <Badge
-                    variant="outline"
-                    className="border-[var(--cinehub-accent)]/25 bg-[var(--cinehub-accent)]/8 text-[var(--cinehub-accent)]"
-                  >
-                    Live
-                  </Badge>
-                </div>
-                <p className="mt-4 text-3xl font-bold text-white">
-                  {statsLoading ? "..." : item.value}
-                </p>
-                <p className="mt-1 text-sm text-[var(--text-sub)]">
-                  {item.label}
-                </p>
-              </Link>
-            );
-          })}
-        </section>
-
-        <section className="mb-8 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-          <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-                  <TrendingUp className="h-5 w-5 text-[var(--cinehub-accent)]" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">Viewing insights</h2>
-                  <p className="text-sm text-[var(--text-sub)]">
-                    A practical snapshot of your CineHub taste.
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-                {insightStats.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div
-                      key={item.label}
-                      className="rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-4"
-                    >
-                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950/70">
-                        <Icon className="h-5 w-5 text-[var(--cinehub-accent)]" />
-                      </div>
-                      <p className="text-xs uppercase tracking-wider text-[var(--text-sub)]">
-                        {item.label}
-                      </p>
-                      <p className="mt-2 text-lg font-bold text-white">{item.value}</p>
-                      <p className="mt-1 text-xs leading-5 text-[var(--text-sub)]">
-                        {item.detail}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-                  <Heart className="h-5 w-5 text-[var(--cinehub-accent)]" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">Favorite actors</h2>
-                  <p className="text-sm text-[var(--text-sub)]">
-                    Recent actor signals for recommendations.
-                  </p>
-                </div>
-              </div>
-
-              {profileStats.favoriteActorPreview.length ? (
-                <div className="space-y-3">
-                  {profileStats.favoriteActorPreview.map((actor) => (
-                    <Link
-                      key={actor.actorId}
-                      href={`/actor/${actor.actorId}`}
-                      className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-3 transition-colors hover:border-[var(--cinehub-accent)]/40 hover:bg-slate-900/75"
-                    >
-                      <span className="truncate font-semibold text-white">{actor.name}</span>
-                      <Badge variant="outline" className="border-[var(--cinehub-accent)]/35 text-[var(--cinehub-accent)]">
-                        View
-                      </Badge>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
-                  Favorite actors will appear here after you save actors.
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
-        <section className="mb-8 grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-                  <Activity className="h-5 w-5 text-[var(--cinehub-accent)]" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">
-                    Activity timeline
-                  </h2>
-                  <p className="text-sm text-[var(--text-sub)]">
-                    Your latest saved, watched, and favorite activity.
-                  </p>
-                </div>
-              </div>
-
-              {profileStats.recentActivity.length > 0 ? (
-                <div className="space-y-3">
-                  {profileStats.recentActivity.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-3 rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-3"
-                    >
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950/70">
-                        {item.mediaType === "actor" ? (
-                          <Heart className="h-4 w-4 text-[var(--cinehub-accent)]" />
-                        ) : item.mediaType === "tv" ? (
-                          <BookOpen className="h-4 w-4 text-[var(--cinehub-accent)]" />
-                        ) : (
-                          <PlayCircle className="h-4 w-4 text-[var(--cinehub-accent)]" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-white">
-                          {item.type}: {item.title}
-                        </p>
-                        <p className="text-xs text-[var(--text-sub)]">
-                          {formatActivityTime(item.date)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-2xl border border-dashed border-[var(--border)]/70 p-8 text-center text-sm text-[var(--text-sub)]">
-                  Start watching or saving titles and your timeline will appear
-                  here.
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
-            <CardContent className="p-5 sm:p-6">
-              <div className="mb-5 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-                  <LockKeyhole className="h-5 w-5 text-[var(--cinehub-accent)]" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-white">
-                    Account security
-                  </h2>
-                  <p className="text-sm text-[var(--text-sub)]">
-                    Sign-in method and password control.
-                  </p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <div className="rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-4">
-                  <p className="text-xs uppercase tracking-wider text-[var(--text-sub)]">
-                    Provider
-                  </p>
-                  <p className="mt-1 font-semibold text-white">
-                    {providerLabel}
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-[var(--border)]/60 bg-slate-900/45 p-4">
-                  <p className="text-xs uppercase tracking-wider text-[var(--text-sub)]">
-                    Password changes
-                  </p>
-                  <p className="mt-1 flex items-center gap-2 font-semibold text-white">
-                    <KeyRound className="h-4 w-4 text-[var(--cinehub-accent)]" />
-                    {user?.provider === AuthProvider.LOCAL
-                      ? "Available below"
-                      : `Managed by ${providerLabel}`}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </section>
-
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-            <UserRound className="h-5 w-5 text-[var(--cinehub-accent)]" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-white">Profile settings</h2>
-            <p className="text-sm text-[var(--text-sub)]">
-              Manage your public identity and account security.
-            </p>
-          </div>
-        </div>
-
-        {user?.provider === AuthProvider.LOCAL ? (
-          <Settings />
-        ) : (
-          <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
-            <CardContent className="p-6 sm:p-8">
-              <div className="mx-auto max-w-2xl text-center">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--cinehub-accent)]/12">
-                  <Shield className="h-6 w-6 text-[var(--cinehub-accent)]" />
-                </div>
-                <h3 className="text-xl font-semibold text-white">Managed by {providerLabel}</h3>
-                <p className="mt-2 text-sm leading-6 text-[var(--text-sub)]">
-                  Profile editing and password changes are only available for email accounts.
-                  This account signs in with {providerLabel}, so authentication details are managed by that provider.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        </Tabs>
       </main>
 
       <Dialog open={isAvatarDialogOpen} onOpenChange={setIsAvatarDialogOpen}>
-        <DialogContent className="border-[var(--border)]/70 bg-slate-950 text-white sm:max-w-3xl">
+        <DialogContent className="border-[var(--border)]/70 max-h-[90dvh] overflow-y-auto bg-slate-950 text-white sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="text-xl">Choose your public avatar</DialogTitle>
           </DialogHeader>

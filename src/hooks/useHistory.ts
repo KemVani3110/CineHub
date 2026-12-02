@@ -1,199 +1,147 @@
-import { useEffect } from "react";
-import { useHistoryStore, HistoryItem } from "@/store/historyStore";
-import { useAuth } from "./useAuth";
-import { useToast } from "@/components/ui/use-toast";
-import { useRouter } from "next/navigation";
-import { fetchMovieDetails, fetchTVShowDetails } from "@/services/tmdb";
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { useAuth } from "@/hooks/useAuth";
+import { recentHistoryKey, useRecentHistoryQuery, type RecentWatch } from "@/hooks/useRecentWatches";
+
+export interface HistoryItem {
+  id?: number;
+  mediaType: "movie" | "tv";
+  movieId?: number;
+  tvId?: number;
+  title: string;
+  posterPath: string;
+  watchedAt: string;
+  currentSeason?: number | null;
+  currentEpisode?: number | null;
+  hiddenFromContinue?: boolean;
+  markedWatched?: boolean;
+}
+
+type HistoryChange = {
+  mediaType: HistoryItem["mediaType"];
+  mediaId: number;
+  hiddenFromContinue?: boolean;
+  markedWatched?: boolean;
+};
+
+const emptyHistory: HistoryItem[] = [];
 
 export const useHistory = () => {
   const { user } = useAuth();
-  const { toast } = useToast();
-  const router = useRouter();
-  const { items, addToHistory, removeFromHistory, clearHistory, getRecentHistory, setHistory } = useHistoryStore();
+  const userId = user?.uid ?? user?.email;
+  const queryClient = useQueryClient();
+  const query = useRecentHistoryQuery();
+  const history = useMemo<HistoryItem[]>(() => query.data?.map((item) => ({
+    id: item.id,
+    mediaType: item.media_type,
+    movieId: item.movie_id ?? undefined,
+    tvId: item.tv_id ?? undefined,
+    title: item.title,
+    posterPath: item.poster_path,
+    watchedAt: item.watched_at,
+    currentSeason: item.current_season,
+    currentEpisode: item.current_episode,
+    hiddenFromContinue: item.hidden_from_continue,
+    markedWatched: item.marked_watched,
+  })) ?? emptyHistory, [query.data]);
 
-  useEffect(() => {
-    if (user) {
-      fetchHistory();
-    }
-  }, [user]);
+  const updateHistory = async (items: HistoryChange[]) => {
+    const response = await authenticatedFetch("/api/history", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items }),
+    }, user?.uid);
+    if (!response.ok) throw new Error("Failed to update history");
 
-  const fetchHistory = async () => {
-    try {
-      const response = await authenticatedFetch("/api/history");
-      if (!response.ok) throw new Error("Failed to fetch history");
-      const data = await response.json();
-      
-      // Lấy thông tin chi tiết từ TMDB API
-      const formattedData = await Promise.all(
-        data.map(async (item: any) => {
-          let details;
-          if (item.media_type === "movie" && item.movie_id) {
-            details = await fetchMovieDetails(item.movie_id);
-          } else if (item.media_type === "tv" && item.tv_id) {
-            details = await fetchTVShowDetails(item.tv_id);
-          }
-
-          return {
-            id: item.id,
-            mediaType: item.media_type,
-            movieId: item.movie_id,
-            tvId: item.tv_id,
-            title: details?.title || details?.name || item.title || "",
-            posterPath: details?.poster_path || item.poster_path || "",
-            watchedAt: item.watched_at,
-            vote_average: details?.vote_average || 0,
-            currentSeason: item.current_season || null,
-            currentEpisode: item.current_episode || null,
-          };
-        })
-      );
-      
-      // Check for duplicates based on mediaType and movieId/tvId
-      const uniqueData = formattedData.filter((item, index, self) => 
-        index === self.findIndex((t) => 
-          (t.mediaType === item.mediaType && 
-           ((t.mediaType === 'movie' && t.movieId === item.movieId) ||
-            (t.mediaType === 'tv' && t.tvId === item.tvId)))
-        )
-      );
-      
-      setHistory(uniqueData);
-    } catch (error) {
-      console.error("Error fetching history:", error);
-      toast({
-        title: "Error",
-        description: "Failed to fetch watch history",
-        variant: "destructive",
-      });
-    }
+    const key = [...recentHistoryKey, userId] as const;
+    await queryClient.cancelQueries({ queryKey: key });
+    const changes = new Map(items.map((item) => [`${item.mediaType}:${item.mediaId}`, item]));
+    queryClient.setQueryData<RecentWatch[]>(key, (current) => current?.map((record) => {
+      const change = changes.get(`${record.media_type}:${record.movie_id ?? record.tv_id}`);
+      if (!change) return record;
+      return {
+        ...record,
+        hidden_from_continue: change.hiddenFromContinue ?? record.hidden_from_continue,
+        marked_watched: change.markedWatched ?? record.marked_watched,
+      };
+    }));
+    void queryClient.invalidateQueries({ queryKey: key });
   };
 
-  const addToWatchHistory = async (
-    mediaType: 'movie' | 'tv',
-    movieId: number | null,
-    tvId: number | null,
-    title: string,
-    posterPath: string,
-    currentSeason?: number | null,
-    currentEpisode?: number | null
-  ) => {
-    try {
-      // Check if item already exists in history
-      const existingItem = items.find(
-        (item) =>
-          item.mediaType === mediaType &&
-          ((mediaType === 'movie' && item.movieId === movieId) ||
-           (mediaType === 'tv' && item.tvId === tvId))
-      );
+  const deleteHistory = async (id?: number) => {
+    const response = await authenticatedFetch(id === undefined ? "/api/history" : `/api/history?id=${id}`, {
+      method: "DELETE",
+    }, user?.uid);
+    if (!response.ok) throw new Error("Failed to remove history");
 
-      const response = await authenticatedFetch('/api/history', {
-        method: existingItem ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          mediaType,
-          movieId,
-          tvId,
-          title,
-          posterPath,
-          currentSeason,
-          currentEpisode,
-        }),
-      });
-
-      if (!response.ok) {
-        if (response.status === 409) {
-          // If record exists, try updating it
-          const updateResponse = await authenticatedFetch('/api/history', {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              mediaType,
-              movieId,
-              tvId,
-              title,
-              posterPath,
-              currentSeason,
-              currentEpisode,
-            }),
-          });
-          
-          if (!updateResponse.ok) {
-            throw new Error('Failed to update history');
-          }
-        } else {
-          throw new Error(existingItem ? 'Failed to update history' : 'Failed to add to history');
-        }
-      }
-
-      // Refresh history after adding/updating
-      await fetchHistory();
-    } catch (error) {
-      console.error('Error adding to history:', error);
-      toast({
-        title: "Error",
-        description: "Failed to update watch history",
-        variant: "destructive",
-      });
-      throw error;
-    }
-  };
-
-  const removeFromWatchHistory = async (id: number) => {
-    try {
-      const response = await authenticatedFetch(`/api/history?id=${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) throw new Error("Failed to remove from history");
-
-      removeFromHistory(id);
-      toast({
-        title: "Success",
-        description: "Removed from watch history",
-      });
-    } catch (error) {
-      console.error("Error removing from history:", error);
-      toast({
-        title: "Error",
-        description: "Failed to remove from watch history",
-        variant: "destructive",
-      });
-    }
-  };
-
-  const clearWatchHistory = async () => {
-    try {
-      const response = await authenticatedFetch("/api/history", {
-        method: "DELETE",
-      });
-
-      if (!response.ok) throw new Error("Failed to clear history");
-
-      clearHistory();
-      toast({
-        title: "Success",
-        description: "Watch history cleared",
-      });
-    } catch (error) {
-      console.error("Error clearing history:", error);
-      toast({
-        title: "Error",
-        description: "Failed to clear watch history",
-        variant: "destructive",
-      });
-    }
+    const key = [...recentHistoryKey, userId] as const;
+    await queryClient.cancelQueries({ queryKey: key });
+    queryClient.setQueryData<RecentWatch[]>(key, (current) =>
+      id === undefined ? [] : current?.filter((item) => item.id !== id)
+    );
+    void queryClient.invalidateQueries({ queryKey: key });
   };
 
   return {
-    history: items,
-    addToWatchHistory,
-    removeFromWatchHistory,
-    clearWatchHistory,
-    getRecentHistory,
+    history,
+    isLoading: Boolean(user) && query.isPending,
+    isError: query.isError,
+    refetch: query.refetch,
+    updateHistory,
+    deleteHistory,
   };
-}; 
+};
+
+export function useRecordOpenedTitle({
+  ready,
+  mediaType,
+  mediaId,
+  title,
+  posterPath,
+  season,
+  episode,
+}: {
+  ready: boolean;
+  mediaType?: "movie" | "tv";
+  mediaId?: number | string;
+  title: string;
+  posterPath?: string;
+  season?: number | string;
+  episode?: number | string;
+}) {
+  const { user } = useAuth();
+  const uid = user?.uid;
+  const userId = uid ?? user?.email;
+  const queryClient = useQueryClient();
+  const recorded = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!ready || userId === undefined || !mediaType || !mediaId || posterPath === undefined) return;
+    const key = `${userId}:${mediaType}:${mediaId}:${season ?? ""}:${episode ?? ""}`;
+    if (recorded.current === key) return;
+    recorded.current = key;
+
+    void authenticatedFetch("/api/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mediaType,
+        movieId: mediaType === "movie" ? Number(mediaId) : null,
+        tvId: mediaType === "tv" ? Number(mediaId) : null,
+        title,
+        posterPath,
+        currentSeason: season !== undefined ? Number(season) : null,
+        currentEpisode: episode !== undefined ? Number(episode) : null,
+      }),
+    }, uid).then((response) => {
+      if (!response.ok) throw new Error("Failed to record watch history");
+      void queryClient.invalidateQueries({ queryKey: [...recentHistoryKey, userId] });
+    }).catch((error) => {
+      if (recorded.current === key) recorded.current = null;
+      console.error("Could not record opened title:", error);
+    });
+  }, [ready, userId, uid, mediaType, mediaId, title, posterPath, season, episode, queryClient]);
+}

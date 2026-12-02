@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
@@ -10,6 +11,7 @@ import {
   History,
   ListFilter,
   Play,
+  RotateCcw,
   Search,
   Trash2,
   Tv,
@@ -20,9 +22,16 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/ui/pagination";
-import { useAuth } from "@/hooks/useAuth";
-import { useHistory } from "@/hooks/useHistory";
-import { HistoryItem } from "@/store/historyStore";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { ToastAction } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/use-toast";
+import { useProtectedPage } from "@/hooks/useAuth";
+import { useHistory, type HistoryItem } from "@/hooks/useHistory";
+import { useLibrarySelection } from "@/hooks/useLibrarySelection";
+import { auth } from "@/lib/firebase";
 
 const ITEMS_PER_PAGE = 12;
 
@@ -71,8 +80,8 @@ function isThisWeek(value: string) {
 function getWatchPath(item: HistoryItem) {
   if (item.mediaType === "movie") return `/watch-movie/${item.movieId}`;
 
-  const season = item.currentSeason || 1;
-  const episode = item.currentEpisode || 1;
+  const season = item.currentSeason ?? 1;
+  const episode = item.currentEpisode ?? 1;
   return `/watch-tv/${item.tvId}/season/${season}/episode/${episode}`;
 }
 
@@ -83,7 +92,7 @@ function getDetailPath(item: HistoryItem) {
 }
 
 function getEpisodeLabel(item: HistoryItem) {
-  if (item.mediaType !== "tv" || !item.currentSeason || !item.currentEpisode) {
+  if (item.mediaType !== "tv" || item.currentSeason == null || item.currentEpisode == null) {
     return null;
   }
 
@@ -96,13 +105,8 @@ function getActivityBucket(value: string) {
   return "Earlier";
 }
 
-function getProgressValue(item: HistoryItem) {
-  if (typeof item.progress === "number" && Number.isFinite(item.progress)) {
-    return Math.min(100, Math.max(0, item.progress));
-  }
-
-  return item.mediaType === "movie" ? 12 : 18;
-}
+const canContinue = (item: HistoryItem) => !item.hiddenFromContinue && !item.markedWatched;
+const itemKey = (item: HistoryItem) => `${item.mediaType}:${item.movieId ?? item.tvId}`;
 
 function HistoryPoster({ item, priority = false }: { item: HistoryItem; priority?: boolean }) {
   const poster = getPosterUrl(item.posterPath);
@@ -132,24 +136,31 @@ function HistoryPoster({ item, priority = false }: { item: HistoryItem; priority
 }
 
 export default function HistoryPage() {
-  const { history, removeFromWatchHistory, clearWatchHistory } = useHistory();
-  const { user, loading: isAuthLoading } = useAuth();
+  const { user, sessionError, retrySession } = useProtectedPage("/history");
+
+  return (
+    <div className="min-h-screen bg-main text-white">
+      <Header />
+      {user ? <HistoryView key={user.uid ?? user.email} /> : sessionError ? (
+        <main role="alert" className="mx-auto max-w-xl space-y-3 p-6">
+          <p>{sessionError}</p>
+          <Button variant="outline" onClick={() => void retrySession()}>Thử lại</Button>
+        </main>
+      ) : <Skeleton className="mx-auto mt-8 h-40 max-w-7xl rounded-xl" />}
+    </div>
+  );
+}
+
+function HistoryView() {
+  const { history, updateHistory, deleteHistory, isLoading, isError, refetch } = useHistory();
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(true);
+  const { toast } = useToast();
+  const selection = useLibrarySelection<string>();
+  const [busy, setBusy] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [filter, setFilter] = useState<"all" | "movie" | "tv">("all");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"recent" | "oldest" | "title">("recent");
-
-  useEffect(() => {
-    if (!isAuthLoading) {
-      if (!user) {
-        router.push("/login");
-      } else {
-        setIsLoading(false);
-      }
-    }
-  }, [user, isAuthLoading, router]);
 
   const sortedHistory = useMemo(() => {
     const items = [...history];
@@ -182,7 +193,7 @@ export default function HistoryPage() {
     [filter, query, sortedHistory]
   );
 
-  const latestItem = sortedHistory[0];
+  const latestItem = history.find(canContinue);
   const totalPages = Math.max(1, Math.ceil(filteredHistory.length / ITEMS_PER_PAGE));
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const currentItems = filteredHistory.slice(startIndex, startIndex + ITEMS_PER_PAGE);
@@ -204,7 +215,6 @@ export default function HistoryPage() {
       tv: sortedHistory.filter((item) => item.mediaType === "tv").length,
       today: sortedHistory.filter((item) => isSameDay(item.watchedAt)).length,
       thisWeek: sortedHistory.filter((item) => isThisWeek(item.watchedAt)).length,
-      resumeReady: sortedHistory.filter((item) => getProgressValue(item) > 0).length,
     }),
     [sortedHistory]
   );
@@ -219,19 +229,65 @@ export default function HistoryPage() {
     [filteredHistory]
   );
 
+  const selectedItems = history.filter((item) => selection.selected.includes(itemKey(item)));
+
+  const changeStatus = async (
+    items: HistoryItem[],
+    field: "hiddenFromContinue" | "markedWatched",
+    value: boolean
+  ) => {
+    if (busy) return;
+    const changes = items.flatMap((item) => {
+      const mediaId = item.movieId ?? item.tvId;
+      return mediaId && Boolean(item[field]) !== value
+        ? [{ mediaType: item.mediaType, mediaId, [field]: value }]
+        : [];
+    });
+    if (!changes.length) return;
+    const owner = auth.currentUser?.uid;
+    setBusy(true);
+    try {
+      await updateHistory(changes);
+      selection.clear();
+      const undo = async () => {
+        if (!owner || auth.currentUser?.uid !== owner) return;
+        try {
+          await updateHistory(changes.map((item) => ({ ...item, [field]: !value })));
+          toast({ title: "Đã hoàn tác" });
+        } catch {
+          toast({ title: "Chưa thể hoàn tác", variant: "destructive",
+            action: <ToastAction altText="Thử hoàn tác lại" onClick={() => void undo()}>Thử lại</ToastAction> });
+        }
+      };
+      const title = field === "markedWatched" ? (value ? "Đã đánh dấu đã xem" : "Đã bỏ đánh dấu đã xem")
+        : value ? "Đã ẩn khỏi Xem tiếp" : "Đã hiện lại trong Xem tiếp";
+      toast({
+        title,
+        action: <ToastAction altText="Hoàn tác thay đổi lịch sử xem" onClick={() => void undo()}>Hoàn tác</ToastAction>,
+      });
+    } catch {
+      toast({ title: "Chưa thể cập nhật lịch sử xem", description: "Vui lòng thử lại.", variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleRemove = async (id?: number) => {
-    if (!id) return;
-    await removeFromWatchHistory(id);
+    if (busy) return;
+    setBusy(true);
+    try {
+      await deleteHistory(id);
+      toast({ title: id === undefined ? "Đã xóa lịch sử xem" : "Đã xóa mục khỏi lịch sử xem" });
+    } catch {
+      toast({ title: "Chưa thể xóa lịch sử xem", variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleClear = async () => {
-    await clearWatchHistory();
-  };
-
-  if (isLoading || isAuthLoading) {
+  if (isLoading) {
     return (
       <div className="min-h-screen bg-main">
-        <Header />
         <div className="container mx-auto px-4 py-8">
           <Skeleton className="mb-6 h-36 rounded-2xl bg-card-custom" />
           <div className="grid gap-4 md:grid-cols-2">
@@ -244,10 +300,17 @@ export default function HistoryPage() {
     );
   }
 
+  if (isError && !history.length) {
+    return (
+      <main role="alert" className="mx-auto max-w-xl space-y-3 p-6">
+        <p>Chưa thể tải lịch sử xem.</p>
+        <Button variant="outline" onClick={() => void refetch()}>Thử lại</Button>
+      </main>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-main text-white">
-      <Header />
-
       <main className="container mx-auto px-4 py-8">
         <section className="mb-8 rounded-2xl border border-custom/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-slate-950 p-5 shadow-2xl sm:p-7">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -264,14 +327,24 @@ export default function HistoryPage() {
             </div>
 
             {stats.total > 0 && (
-              <Button
-                variant="outline"
-                onClick={handleClear}
-                className="w-full border-red-500/40 bg-red-500/5 text-red-300 hover:bg-red-500 hover:text-white sm:w-auto"
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Clear History
-              </Button>
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" disabled={busy}
+                    className="w-full border-red-500/40 bg-red-500/5 text-red-300 hover:bg-red-500 hover:text-white sm:w-auto">
+                    <Trash2 className="mr-2 h-4 w-4" /> Clear History
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Xóa toàn bộ lịch sử xem?</AlertDialogTitle>
+                    <AlertDialogDescription>Các phim đã mở sẽ biến mất khỏi Lịch sử và Xem tiếp.</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Hủy</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => void handleRemove()}>Xóa lịch sử</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             )}
           </div>
 
@@ -403,6 +476,20 @@ export default function HistoryPage() {
                 </div>
               </div>
 
+              <div className="flex flex-wrap gap-2">
+                {selection.enabled ? (
+                  <>
+                    <Button variant="outline" className="min-h-11" disabled={busy} onClick={selection.clear}>Hủy chọn</Button>
+                    <Button variant="outline" className="min-h-11" disabled={busy || !selectedItems.some((item) => !item.markedWatched)}
+                      onClick={() => void changeStatus(selectedItems, "markedWatched", true)}>Đánh dấu đã xem ({selectedItems.length})</Button>
+                    <Button variant="outline" className="min-h-11" disabled={busy || !selectedItems.some((item) => !item.hiddenFromContinue)}
+                      onClick={() => void changeStatus(selectedItems, "hiddenFromContinue", true)}>Ẩn khỏi Xem tiếp ({selectedItems.length})</Button>
+                  </>
+                ) : (
+                  <Button variant="outline" className="min-h-11" onClick={selection.start}>Chọn nhiều</Button>
+                )}
+              </div>
+
               <div className="grid gap-3 rounded-2xl border border-custom/30 bg-card-custom/35 p-3 md:grid-cols-[minmax(0,1fr)_220px]">
                 <label className="relative block">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-sub" />
@@ -485,44 +572,54 @@ export default function HistoryPage() {
                             <Clock className="h-4 w-4 text-accent" />
                             {getWatchedTime(item.watchedAt)}
                           </p>
-                          <div className="mt-3">
-                            <div className="mb-1 flex items-center justify-between text-xs text-sub">
-                              <span>Resume progress</span>
-                              <span>{getProgressValue(item)}%</span>
-                            </div>
-                            <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
-                              <div
-                                className="h-full rounded-full bg-accent"
-                                style={{ width: `${getProgressValue(item)}%` }}
-                              />
-                            </div>
-                          </div>
+                          <p className="mt-2 text-xs text-sub">
+                            {item.markedWatched ? "Đã xem" : "Đã mở"}
+                            {item.hiddenFromContinue && " · Đã ẩn khỏi Xem tiếp"}
+                          </p>
                         </div>
 
-                        <Button
+                        {selection.enabled ? (
+                          <label className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-slate-800">
+                            <input type="checkbox" checked={selection.selected.includes(itemKey(item))}
+                              onChange={() => selection.toggle(itemKey(item))} disabled={busy}
+                              aria-label={`Chọn ${item.title}`} className="size-4 accent-teal-300" />
+                          </label>
+                        ) : <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => handleRemove(item.id)}
-                          className="h-9 w-9 shrink-0 text-slate-400 hover:bg-red-500/10 hover:text-red-300"
+                          disabled={busy || item.id === undefined}
+                          aria-label={`Xóa ${item.title} khỏi lịch sử`}
+                          onClick={() => { if (item.id !== undefined) void handleRemove(item.id); }}
+                          className="size-11 shrink-0 text-slate-400 hover:bg-red-500/10 hover:text-red-300"
                         >
                           <Trash2 className="h-4 w-4" />
-                        </Button>
+                        </Button>}
                       </div>
 
-                      <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                      <div className="mt-4 flex flex-wrap gap-2">
                         <Button
-                          onClick={() => router.push(getWatchPath(item))}
-                          className="h-10 bg-accent text-slate-950 hover:bg-accent/90"
+                          asChild
+                          className="min-h-11 bg-accent text-slate-950 hover:bg-accent/90"
                         >
-                          <Play className="mr-2 h-4 w-4 fill-current" />
-                          Resume
+                          <Link href={getWatchPath(item)}>
+                            <RotateCcw className="h-4 w-4" />
+                            Xem lại từ đầu
+                          </Link>
                         </Button>
                         <Button
                           variant="outline"
                           onClick={() => router.push(getDetailPath(item))}
-                          className="h-10 border-slate-600 bg-slate-900/40 text-white hover:border-accent hover:text-accent"
+                          className="min-h-11 border-slate-600 bg-slate-900/40 text-white hover:border-accent hover:text-accent"
                         >
                           Details
+                        </Button>
+                        <Button variant="ghost" className="min-h-11" disabled={busy}
+                          onClick={() => void changeStatus([item], "markedWatched", !item.markedWatched)}>
+                          {item.markedWatched ? "Bỏ đánh dấu" : "Đánh dấu đã xem"}
+                        </Button>
+                        <Button variant="ghost" className="min-h-11" disabled={busy}
+                          onClick={() => void changeStatus([item], "hiddenFromContinue", !item.hiddenFromContinue)}>
+                          {item.hiddenFromContinue ? "Hiện lại trong Xem tiếp" : "Ẩn khỏi Xem tiếp"}
                         </Button>
                       </div>
                     </div>

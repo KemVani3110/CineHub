@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     }
 
     const token = authHeader.split(" ")[1];
-    const decodedToken = await adminAuth.verifyIdToken(token);
+    const decodedToken = await adminAuth.verifyIdToken(token, true);
     const userDoc = await getUserDocument(decodedToken.uid);
 
     if (!userDoc.exists) {
@@ -24,7 +24,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ user });
   } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code && ["auth/argument-error", "auth/invalid-id-token", "auth/id-token-expired", "auth/id-token-revoked", "auth/user-disabled", "auth/user-not-found"].includes(code)) {
+      return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    }
     console.error("Get current user error:", error);
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ message: "Session service unavailable" }, { status: 503 });
   }
 }

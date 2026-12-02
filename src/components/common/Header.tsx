@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Menu,
   User,
   LogIn,
   Home,
   Compass,
-  Bell,
   LogOut,
   Search,
   PanelLeft,
@@ -18,6 +17,8 @@ import {
   BookmarkPlus,
   History,
   Heart,
+  ChevronRight,
+  type LucideIcon,
 } from "lucide-react";
 import {
   Sheet,
@@ -29,10 +30,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -40,9 +41,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileStore } from "@/store/profileStore";
-import { useToast } from "@/components/ui/use-toast";
-import { useRouter } from "next/navigation";
-import { useHistoryStore } from "@/store/historyStore";
+import { currentReturnPath, loginHref } from "@/lib/login-return";
+import { cn } from "@/lib/utils";
 import { useHeaderStore } from "@/store/headerStore";
 import { APP_VERSION } from "@/lib/app-info";
 import NotificationBell from "./NotificationBell";
@@ -53,6 +53,34 @@ interface HeaderProps {
   appearance?: "default" | "detail";
 }
 
+const accountMenuItemClass = "group min-h-11 gap-3 rounded-lg px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-800/85 hover:text-white focus:bg-slate-800/85 focus:text-white";
+
+function AccountMenuLink({ item, pathname }: {
+  item: { name: string; path: string; icon: LucideIcon };
+  pathname: string;
+}) {
+  const active = pathname === item.path || pathname.startsWith(`${item.path}/`);
+  return (
+    <DropdownMenuItem asChild className={cn(accountMenuItemClass, active && "bg-teal-400/10 text-teal-100")}>
+      <Link href={item.path} aria-current={active ? "page" : undefined}>
+        <span className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-lg bg-slate-800/80 text-slate-300 transition-colors group-hover:bg-teal-400/10 group-hover:text-teal-200 group-focus:bg-teal-400/10 group-focus:text-teal-200",
+          active && "bg-teal-400/15 text-teal-200",
+        )}>
+          <item.icon aria-hidden="true" className="size-4" />
+        </span>
+        <span className="flex-1">{item.name}</span>
+        <ChevronRight aria-hidden="true" className="size-4 text-slate-500 opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100" />
+      </Link>
+    </DropdownMenuItem>
+  );
+}
+
+const accountMenuItems = [
+  { name: "Profile", path: "/profile", icon: User },
+  { name: "Favorite Actors", path: "/favorite-actors", icon: Heart },
+];
+
 const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
   const pathname = usePathname();
   const hasParallax = pathname === "/home" || pathname === "/watchlist" || appearance === "detail";
@@ -62,12 +90,17 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
     setIsMobileMenuOpen,
     closeMobileMenu,
   } = useHeaderStore();
-  const { user: authUser, logout } = useAuth();
-  const { user: profileUser } = useProfileStore();
-  const { toast } = useToast();
+  const { user, loading, sessionError, retrySession, logout } = useAuth();
+  const profileUser = useProfileStore((state) => state.user);
+  const authUser = user && {
+    ...user,
+    ...(profileUser && (profileUser.uid ?? profileUser.email) === (user.uid ?? user.email)
+      ? { name: profileUser.name, avatar: profileUser.avatar || user.avatar }
+      : {}),
+  };
+  const checkingSession = !authUser && loading;
+  const canSignIn = !authUser && !loading && !sessionError;
   const router = useRouter();
-  const { getRecentHistory } = useHistoryStore();
-  const recentHistory = getRecentHistory(5);
 
   const navItems = [
     { name: "Home", path: "/home", icon: Home },
@@ -77,9 +110,8 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
       name: "Watchlist",
       path: "/watchlist",
       icon: BookmarkPlus,
-      requiresAuth: true,
     },
-    { name: "History", path: "/history", icon: History, requiresAuth: true },
+    { name: "History", path: "/history", icon: History },
   ];
 
   const adminMenuItems = [
@@ -100,31 +132,16 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
     },
   ];
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-      closeMobileMenu();
-      router.push("/login");
-    } catch (error) {
-      toast({
-        title: "Logout Failed",
-        description: "There was an error logging out. Please try again.",
-        variant: "destructive",
-      });
-    }
+  const handleLogout = () => {
+    closeMobileMenu();
+    void logout();
   };
 
-  const handleNavClick = (item: (typeof navItems)[0]) => {
-    if (item.requiresAuth && !authUser) {
-      toast({
-        title: "Authentication Required",
-        description: "Please sign in to access this feature",
-        variant: "destructive",
-      });
-      router.push("/login");
-      return;
-    }
-    router.push(item.path);
+  const handleSignIn = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    closeMobileMenu();
+    router.push(loginHref(currentReturnPath()));
   };
 
   // Get user initials for avatar fallback
@@ -135,26 +152,6 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
       .map((word) => word.charAt(0).toUpperCase())
       .join("")
       .slice(0, 2);
-  };
-
-  // Get user avatar with fallback
-  const getUserAvatar = () => {
-    if (!authUser) return null;
-
-    // First check if user has a custom avatar from our system
-    if (profileUser?.avatar) {
-      return profileUser.avatar;
-    }
-
-    // Then check social auth avatars
-    const socialAvatar =
-      (authUser as any).picture ||
-      (authUser as any).photoURL ||
-      (authUser as any).image ||
-      (authUser as any).profilePicture ||
-      authUser.avatar;
-
-    return socialAvatar || null;
   };
 
   return (
@@ -198,15 +195,16 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
             </div>
 
             {/* Desktop Navigation */}
-            <nav className="hidden lg:flex items-center">
+            <nav aria-label="Main navigation" className="hidden lg:flex items-center">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = pathname === item.path;
                 return (
-                  <button
+                  <Link
                     key={item.path}
-                    onClick={() => handleNavClick(item)}
-                    className={`nav-item flex min-h-11 items-center space-x-2 px-4 py-2 mx-1 rounded-full text-sm font-medium transition-all duration-200 ${
+                    href={item.path}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`nav-item flex min-h-11 items-center space-x-2 px-3 xl:px-4 py-2 mx-1 rounded-full text-sm font-medium transition-all duration-200 ${
                       isActive
                         ? "text-white bg-primary shadow-lg shadow-primary/25"
                         : "text-slate-300 hover:text-white hover:bg-slate-700/50"
@@ -214,7 +212,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                   >
                     <Icon size={20} />
                     <span>{item.name}</span>
-                  </button>
+                  </Link>
                 );
               })}
             </nav>
@@ -232,11 +230,12 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
-                        className="hidden sm:flex h-11 w-11 p-1 rounded-full hover:!bg-transparent focus-visible:ring-0"
+                        aria-label={`Tài khoản ${authUser.name || authUser.email}`}
+                        className="hidden size-11 rounded-full p-0.5 transition-colors hover:bg-teal-400/10 focus-visible:ring-teal-300/60 data-[state=open]:bg-teal-400/15 sm:flex"
                       >
-                        <Avatar className="h-8 w-8 md:h-10 md:w-10 border-2 border-primary/20">
+                        <Avatar className="size-9 border border-teal-300/25 md:size-10">
                           <AvatarImage
-                            src={getUserAvatar()}
+                            src={authUser.avatar}
                             alt={authUser.name || authUser.email || "User"}
                             className="object-cover"
                             referrerPolicy="no-referrer"
@@ -249,73 +248,63 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                         </Avatar>
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                      <DropdownMenuLabel className="pb-2">
-                        <div className="flex items-center space-x-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage
-                              src={getUserAvatar()}
-                              alt={authUser.name || authUser.email || "User"}
-                              referrerPolicy="no-referrer"
-                            />
-                            <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                              {getUserInitials(
-                                authUser.name || authUser.email || "User"
-                              )}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex flex-col min-w-0 flex-1">
-                            <span className="font-medium truncate">
-                              {authUser.name || authUser.email}
+                    <DropdownMenuContent
+                      align="end"
+                      sideOffset={12}
+                      collisionPadding={12}
+                      className="w-68 max-w-[calc(100vw-1.5rem)] rounded-2xl border-slate-700/80 bg-slate-950 p-1.5 text-slate-100 shadow-xl shadow-black/45 ring-1 ring-white/5"
+                    >
+                      <DropdownMenuLabel className="mb-1 flex min-h-16 items-center gap-3 rounded-xl border border-teal-300/10 bg-gradient-to-br from-teal-950/65 to-slate-900 px-3 py-2.5">
+                        <Avatar className="size-10 shrink-0 border border-teal-300/25">
+                          <AvatarImage
+                            src={authUser.avatar}
+                            alt=""
+                            className="object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                          <AvatarFallback className="bg-teal-950 text-sm font-semibold text-teal-200">
+                            {getUserInitials(authUser.name || authUser.email)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-semibold text-white">
+                            {authUser.name || authUser.email}
+                          </span>
+                          {authUser.email && authUser.name && authUser.email.trim().toLowerCase() !== authUser.name.trim().toLowerCase() && (
+                            <span className="truncate text-xs font-normal text-slate-400">
+                              {authUser.email}
                             </span>
-                            {authUser.email && authUser.name && (
-                              <span className="text-xs text-muted-foreground truncate">
-                                {authUser.email}
-                              </span>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem asChild>
-                        <Link href="/profile" className="cursor-pointer">
-                          <User className="mr-3 h-4 w-4" />
-                          Profile
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link
-                          href="/favorite-actors"
-                          className="cursor-pointer"
-                        >
-                          <Heart className="mr-3 h-4 w-4" />
-                          Favorite Actors
-                        </Link>
-                      </DropdownMenuItem>
+                      <DropdownMenuGroup aria-label="Account">
+                        {accountMenuItems.map((item) => <AccountMenuLink key={item.path} item={item} pathname={pathname} />)}
+                      </DropdownMenuGroup>
                       {authUser?.role === "admin" && (
                         <>
-                          {adminMenuItems.map((item) => (
-                            <DropdownMenuItem key={item.path} asChild>
-                              <Link href={item.path} className="cursor-pointer">
-                                <item.icon className="mr-3 h-4 w-4" />
-                                {item.name}
-                              </Link>
-                            </DropdownMenuItem>
-                          ))}
+                          <DropdownMenuSeparator className="mx-2 my-1.5 bg-slate-800" />
+                          <DropdownMenuGroup aria-label="Administration">
+                            <DropdownMenuLabel className="px-2.5 py-1 text-xs font-medium text-slate-400">
+                              Administration
+                            </DropdownMenuLabel>
+                            {adminMenuItems.map((item) => <AccountMenuLink key={item.path} item={item} pathname={pathname} />)}
+                          </DropdownMenuGroup>
                         </>
                       )}
-                      <DropdownMenuSeparator />
+                      <DropdownMenuSeparator className="mx-2 my-1.5 bg-slate-800" />
                       <DropdownMenuItem
-                        onClick={handleLogout}
-                        className="cursor-pointer text-destructive focus:text-destructive"
+                        onSelect={handleLogout}
+                        className={cn(accountMenuItemClass, "text-rose-300 hover:bg-rose-400/10 hover:text-rose-200 focus:bg-rose-400/10 focus:text-rose-200")}
                       >
-                        <LogOut className="mr-3 h-4 w-4" />
+                        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-rose-400/10 text-rose-300">
+                          <LogOut aria-hidden="true" className="size-4" />
+                        </span>
                         Logout
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </>
-              ) : (
+              ) : canSignIn ? (
                 <>
                   {/* Auth Buttons */}
                   <div className="hidden sm:flex items-center space-x-2">
@@ -324,7 +313,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                       asChild
                       className="h-11 rounded-full px-4"
                     >
-                      <Link href="/login">
+                      <Link href={loginHref(pathname)} onClick={handleSignIn}>
                         <LogIn size={18} className="mr-2" />
                         Sign In
                       </Link>
@@ -337,10 +326,19 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                     </Button>
                   </div>
                 </>
+              ) : checkingSession ? (
+                <div role="status" aria-label="Đang kiểm tra phiên" className="hidden size-9 animate-pulse rounded-full bg-slate-700/60 sm:block" />
+              ) : (
+                <Button variant="ghost" className="hidden min-h-11 sm:inline-flex" onClick={() => void retrySession()}>
+                  Thử lại
+                </Button>
               )}
 
               {/* Mobile Menu */}
-              <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+              <Sheet open={isMobileMenuOpen} onOpenChange={(open) => {
+                setIsMobileMenuOpen(open);
+                if (!open) onSidebarChange?.(false);
+              }}>
                 <SheetTrigger asChild>
                   <Button
                     variant="ghost"
@@ -365,7 +363,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                         <div className="flex items-center space-x-3">
                           <Avatar className="h-12 w-12">
                             <AvatarImage
-                              src={getUserAvatar()}
+                              src={authUser.avatar}
                               alt={authUser.name || authUser.email || "User"}
                               referrerPolicy="no-referrer"
                             />
@@ -386,7 +384,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                             )}
                           </div>
                         </div>
-                      ) : (
+                      ) : canSignIn ? (
                         <div className="flex items-center space-x-3">
                           <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
                             <User className="h-6 w-6 text-primary" />
@@ -398,12 +396,16 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                             </p>
                           </div>
                         </div>
+                      ) : (
+                        <p className="text-sm text-slate-300" role="status">
+                          {checkingSession ? "Đang kiểm tra phiên…" : sessionError}
+                        </p>
                       )}
                     </div>
 
                     {/* Navigation */}
                     <div className="flex-1 overflow-y-auto p-4">
-                      <div className="space-y-2">
+                      <nav aria-label="Mobile navigation" className="space-y-2">
                         {navItems.map((item) => {
                           const Icon = item.icon;
                           const isActive = pathname === item.path;
@@ -412,6 +414,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                               key={item.path}
                               href={item.path}
                               onClick={closeMobileMenu}
+                              aria-current={isActive ? "page" : undefined}
                               className={`flex min-h-12 items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
                                 isActive
                                   ? "text-white bg-primary shadow-lg shadow-primary/25"
@@ -423,7 +426,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                             </Link>
                           );
                         })}
-                      </div>
+                      </nav>
 
                       <Separator className="my-4 bg-slate-700" />
 
@@ -448,11 +451,11 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                             <span>Favorite Actors</span>
                           </Link>
                         </div>
-                      ) : (
+                      ) : canSignIn ? (
                         <div className="space-y-2">
                           <Link
-                            href="/login"
-                            onClick={closeMobileMenu}
+                            href={loginHref(pathname)}
+                            onClick={handleSignIn}
                             className="flex min-h-12 items-center space-x-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-700/50"
                           >
                             <LogIn size={20} className="flex-shrink-0" />
@@ -467,6 +470,10 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                             <span>Register</span>
                           </Link>
                         </div>
+                      ) : sessionError && (
+                        <Button variant="outline" className="min-h-11" onClick={() => void retrySession()}>
+                          Thử lại
+                        </Button>
                       )}
 
                       {authUser?.role === "admin" && (

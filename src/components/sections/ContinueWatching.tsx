@@ -7,7 +7,9 @@ import { useRecentWatches } from "@/hooks/useRecentWatches";
 import { getImageUrl } from "@/services/tmdb";
 
 export default function ContinueWatching() {
-  const items = useRecentWatches()?.slice(0, 6);
+  const items = useRecentWatches()
+    ?.filter((item) => !item.hidden_from_continue && !item.marked_watched)
+    .slice(0, 6);
   if (!items?.length) return null;
 
   return (
