@@ -1,6 +1,6 @@
 # CineHub Architecture
 
-CineHub v3.0.0 is a Next.js App Router application with Firebase as the authentication and data backbone. TMDB provides public movie and TV metadata, Firestore stores user/admin data, and route handlers protect server-side writes and operational workflows.
+CineHub v3.0.1 is a Next.js App Router application with Firebase as the authentication and data backbone. TMDB provides public movie and TV metadata, Firestore stores user/admin data, and route handlers protect server-side writes and operational workflows.
 
 ## High-Level System
 

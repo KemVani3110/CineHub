@@ -6,10 +6,12 @@ import { Star, Play, Calendar, Film } from "lucide-react";
 import { getImageUrl } from "@/services/tmdb";
 import Link from "next/link";
 import { format } from "date-fns";
-import { TMDBTVShow } from "@/types/tmdb";
+import type { TMDBEpisode, TMDBTVShow } from "@/types/tmdb";
 
 interface TVShowCardProps {
-  show: TMDBTVShow;
+  show: Omit<TMDBTVShow, "next_episode_to_air"> & {
+    next_episode_to_air?: TMDBTVShow["next_episode_to_air"] | TMDBEpisode | null;
+  };
   showRating?: boolean;
   showCharacter?: boolean;
 }
@@ -62,7 +64,7 @@ export function TVShowCard({
   const releaseDate = show.first_air_date;
   const year = releaseDate?.slice(0, 4);
   const rating = show.vote_average;
-  const isCurrentlyAiring = show.next_episode_to_air !== undefined;
+  const isCurrentlyAiring = Boolean(show.next_episode_to_air);
 
   return (
     <Link href={`/tv/${show.id}`} className="group relative block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-300">

@@ -1,13 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useQueries } from "@tanstack/react-query";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {
-  CalendarDays,
-  Clock3,
   Film,
   Grid3X3,
   Heart,
@@ -23,9 +20,11 @@ import { useToast } from "@/components/ui/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { useLibrarySelection } from "@/hooks/useLibrarySelection";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { fetchMovieMetadata, fetchTVShowMetadata, getImageUrl } from "@/services/tmdb";
+import { fetchMovieMetadata, fetchTVShowMetadata } from "@/services/tmdb";
+import { MovieCard } from "@/components/common/MovieCard";
+import { TVShowCard } from "@/components/common/TVShowCard";
+import type { TMDBEpisode } from "@/types/tmdb";
 import BackToTop from "@/components/common/BackToTop";
 import { useRecentWatches, type RecentWatch } from "@/hooks/useRecentWatches";
 import { isFutureDate } from "@/lib/trailer-utils";
@@ -44,10 +43,7 @@ interface WatchlistDetails {
   backdropPath: string;
   releaseDate: string | null;
   rating: number;
-  overview: string;
-  genres: string[];
-  runtimeLabel: string;
-  releaseStatus: string;
+  nextEpisode?: TMDBEpisode | null;
 }
 
 export interface EnrichedWatchlistItem extends WatchlistDetails {
@@ -69,20 +65,7 @@ function formatDate(date?: string | null) {
   return format(parsed, "MMM d, yyyy");
 }
 
-function formatRuntime(minutes?: number | null) {
-  if (!minutes) return "Runtime unknown";
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (!hours) return `${mins}m`;
-  return mins ? `${hours}h ${mins}m` : `${hours}h`;
-}
-
-function getStatus(releaseDate?: string | null, fallback?: string) {
-  if (isFutureDate(releaseDate)) {
-    return "Upcoming";
-  }
-  return fallback || "Released";
-}
+const cardGrid = "grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6";
 
 function WatchlistSkeleton() {
   return (
@@ -94,9 +77,9 @@ function WatchlistSkeleton() {
             <div key={index} className="h-24 rounded-lg bg-slate-800/50 animate-pulse" />
           ))}
         </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className={cardGrid}>
           {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="h-[420px] rounded-xl bg-slate-800/50 animate-pulse" />
+            <div key={index} className="aspect-[2/3] rounded-xl bg-slate-800/50 animate-pulse" />
           ))}
         </div>
       </div>
@@ -185,88 +168,38 @@ function WatchlistCard({
   } else if (!upcoming) {
     actionLabel = "Episodes";
   }
-  const posterUrl = item.posterPath ? getImageUrl(item.posterPath, "w500") : null;
+  const cardMedia = {
+    id: item.id,
+    poster_path: item.posterPath || null,
+    vote_average: item.rating,
+  };
 
   return (
-    <article className="group overflow-hidden rounded-xl border border-slate-800 bg-slate-950/75 shadow-lg shadow-black/20 transition-colors hover:border-cyan-400/40">
-      <Link href={detailHref} className="block">
-        <div className="relative aspect-[2/3] overflow-hidden bg-slate-900">
-          {posterUrl ? <Image
-            src={posterUrl}
-            alt={`${item.title} poster`}
-            fill
-            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover motion-safe:transition-transform motion-safe:group-hover:scale-105"
-          /> : (
-            <div className="absolute inset-0 grid place-items-center text-slate-400"><Film aria-hidden="true" className="size-9" /></div>
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent opacity-90" />
-
-          <div className="absolute left-3 top-3 flex flex-wrap gap-2">
-            <Badge className="border border-white/10 bg-slate-950/80 text-white backdrop-blur">
-              {item.mediaType === "movie" ? (
-                <Film className="mr-1.5 h-3.5 w-3.5" />
-              ) : (
-                <Tv className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              {item.mediaType === "movie" ? "Movie" : "TV Show"}
-            </Badge>
-            {item.releaseStatus && (
-              <Badge className="border border-cyan-300/20 bg-cyan-300/15 text-cyan-100">
-                {item.releaseStatus}
-              </Badge>
-            )}
-          </div>
-
-          {item.rating > 0 && (
-            <div className="absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-slate-950/85 px-3 py-1 text-sm font-semibold text-white backdrop-blur">
-              <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-              {item.rating.toFixed(1)}
-            </div>
-          )}
-        </div>
-      </Link>
-
-      <div className="space-y-4 p-4">
-        <div>
-          <Link href={detailHref} className="line-clamp-1 text-lg font-semibold text-white hover:text-cyan-200">
-            {item.title}
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <CalendarDays className="h-3.5 w-3.5" />
-              {formatDate(item.releaseDate)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock3 className="h-3.5 w-3.5" />
-              {item.runtimeLabel}
-            </span>
-          </div>
-        </div>
-
-        <p className="line-clamp-2 min-h-10 text-sm leading-5 text-slate-400">
-          {item.overview || "No overview is available yet."}
-        </p>
-
-        <div className="flex min-h-7 flex-wrap gap-2">
-          {item.genres.slice(0, 2).map((genre) => (
-            <span
-              key={genre}
-              className="rounded-full border border-slate-700 px-2.5 py-1 text-xs text-slate-300"
-            >
-              {genre}
-            </span>
-          ))}
-        </div>
+    <article className="flex min-w-0 flex-col rounded-2xl">
+      {item.mediaType === "movie" ? (
+        <MovieCard movie={{ ...cardMedia, title: item.title, release_date: item.releaseDate }} />
+      ) : (
+        <TVShowCard show={{
+          ...cardMedia,
+          name: item.title,
+          first_air_date: item.releaseDate || "",
+          backdrop_path: item.backdropPath || null,
+          overview: "",
+          vote_count: 0,
+          genre_ids: [],
+          next_episode_to_air: item.nextEpisode,
+        }} />
+      )}
+      <div className="mt-auto space-y-2 px-1 pt-3 sm:px-2">
 
         <div className="text-xs text-slate-500">Saved {formatDate(item.addedAt)}</div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-1">
           <select
             aria-label={`Watch status for ${item.title}`}
             value={item.status}
             disabled={removing}
             onChange={(event) => onStatusChange(item, event.target.value as WatchStatus)}
-            className="min-h-11 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 text-sm text-white"
+            className="min-h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-1.5 text-xs text-white sm:px-2 sm:text-sm"
           >
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -280,17 +213,17 @@ function WatchlistCard({
         </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">
-          <Button asChild className="bg-cyan-400 text-slate-950 hover:bg-cyan-300">
-            <Link href={actionHref}>
-              <Play className="mr-2 h-4 w-4" />
-              {actionLabel}
+          <Button asChild variant="outline" className="h-10 w-full min-w-0 gap-1 border-slate-700 bg-slate-900 px-2 text-xs text-teal-200 sm:text-sm">
+            <Link href={actionHref} title={actionLabel}>
+              <Play className="hidden size-3.5 shrink-0 sm:block" />
+              <span className="truncate">{actionLabel}</span>
             </Link>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="icon"
-            className="border-red-400/30 text-red-200 hover:bg-red-500/15 hover:text-red-100"
+            className="size-10 border-slate-700 bg-slate-900 text-slate-300 hover:border-red-400/30 hover:bg-red-500/15 hover:text-red-100"
             disabled={removing}
             onClick={() => onRemove(item)}
             aria-label={`Remove ${item.title} from watchlist`}
@@ -514,7 +447,7 @@ export function WatchlistView({
             <p className="mt-2 text-sm text-slate-400">Try clearing the search or adjusting the filters.</p>
           </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className={cardGrid}>
             {filteredItems.map((item) => (
               <WatchlistCard
                 key={`${item.mediaType}-${item.id}-${item.addedAt}`}
@@ -568,12 +501,7 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
       backdropPath: details?.backdrop_path || "",
       releaseDate,
       rating: details?.vote_average || 0,
-      overview: details?.overview || "",
-      genres: details?.genres?.map((genre) => genre.name) || [],
-      runtimeLabel: show?.number_of_seasons
-        ? show.number_of_seasons + (show.number_of_seasons === 1 ? " season" : " seasons")
-        : item.mediaType === "movie" ? formatRuntime(movie?.runtime) : "Seasons unknown",
-      releaseStatus: getStatus(releaseDate, details ? details.status : "Saved"),
+      nextEpisode: show?.next_episode_to_air,
     };
   });
 
