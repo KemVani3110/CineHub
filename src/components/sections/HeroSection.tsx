@@ -324,7 +324,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-bg-main/60" />
 
         {/* Navigation Buttons Skeleton */}
-        <div className="absolute top-3 sm:top-4 lg:top-6 left-3 sm:left-4 lg:left-6 flex gap-2 sm:gap-3 z-20">
+        <div className="absolute top-3 left-3 z-20 flex gap-2 max-[375px]:top-16 sm:top-4 sm:left-4 sm:gap-3 lg:top-6 lg:left-6">
           <div className="skeleton w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-bg-card via-border to-bg-card" />
           <div className="skeleton w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-bg-card via-border to-bg-card" />
         </div>
@@ -597,11 +597,11 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
       </div>
 
       {/*  Navigation Buttons */}
-      <div className="absolute top-3 sm:top-4 lg:top-6 left-3 sm:left-4 lg:left-6 flex gap-2 sm:gap-3 z-20">
+      <div className="absolute top-3 left-3 z-20 flex gap-2 max-[375px]:top-16 sm:top-4 sm:left-4 sm:gap-3 lg:top-6 lg:left-6">
         <motion.button
           aria-label="Previous featured title"
           onClick={scrollPrev}
-          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent p-2 sm:p-2.5 rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden"
+          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent grid size-11 place-items-center rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden sm:size-auto sm:p-2.5"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
@@ -617,7 +617,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
         <motion.button
           aria-label="Next featured title"
           onClick={scrollNext}
-          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent p-2 sm:p-2.5 rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden"
+          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent grid size-11 place-items-center rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden sm:size-auto sm:p-2.5"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
         >
@@ -639,7 +639,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
               randomizeTVCategory();
             }
           }}
-          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent p-2 sm:p-2.5 rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden"
+          className="relative bg-gradient-to-br from-bg-card/40 via-bg-card/30 to-bg-card/40 backdrop-blur-md border border-border/50 hover:border-cinehub-accent/60 text-white hover:text-cinehub-accent grid size-11 place-items-center rounded-full transition-all duration-300 hover:shadow-xl cursor-pointer group overflow-hidden sm:size-auto sm:p-2.5"
           whileHover={{ scale: 1.1 }}
           whileTap={{ scale: 0.95 }}
           title={`Random ${
@@ -674,7 +674,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
             setActiveTab("movies");
             emblaApi?.scrollTo(0);
           }}
-          className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-medium text-xs sm:text-sm transition-all duration-300 backdrop-blur-sm hover:scale-105 cursor-pointer ${
+          className={`min-h-11 px-2.5 py-1.5 sm:min-h-0 sm:px-4 sm:py-2 rounded-full font-medium text-xs sm:text-sm transition-all duration-300 backdrop-blur-sm hover:scale-105 cursor-pointer ${
             activeTab === "movies"
               ? "bg-cinehub-accent text-bg-main hover:bg-cinehub-accent-hover"
               : "bg-bg-card/30 border border-border text-text-main hover:bg-bg-card/50 hover:border-cinehub-accent hover:text-cinehub-accent"
@@ -688,7 +688,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
             setActiveTab("tv");
             emblaApi?.scrollTo(0);
           }}
-          className={`px-3 py-1.5 sm:px-4 sm:py-2 rounded-full font-medium text-xs sm:text-sm transition-all duration-300 backdrop-blur-sm hover:scale-105 cursor-pointer ${
+          className={`min-h-11 px-2.5 py-1.5 sm:min-h-0 sm:px-4 sm:py-2 rounded-full font-medium text-xs sm:text-sm transition-all duration-300 backdrop-blur-sm hover:scale-105 cursor-pointer ${
             activeTab === "tv"
               ? "bg-cinehub-accent text-bg-main hover:bg-cinehub-accent-hover"
               : "bg-bg-card/30 border border-border text-text-main hover:bg-bg-card/50 hover:border-cinehub-accent hover:text-cinehub-accent"

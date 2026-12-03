@@ -192,7 +192,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,rgba(79,209,197,0.14),transparent_30%),linear-gradient(135deg,var(--bg-main),#102136_48%,var(--bg-main))]">
       <section className="border-b border-border/40 bg-bg-main/35">
-        <div className="container mx-auto px-4 py-5 sm:px-6 lg:px-8">
+        <div className="container mx-auto px-4 py-2.5 sm:px-6 sm:py-5 lg:px-8">
           <Button
             variant="ghost"
             onClick={handleBack}
@@ -204,11 +204,11 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
         </div>
       </section>
 
-      <main className="container mx-auto space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+      <main className="container mx-auto space-y-5 px-4 py-4 sm:space-y-8 sm:px-6 sm:py-8 lg:px-8">
         <section className="overflow-hidden rounded-3xl border border-border/60 bg-bg-card/70 shadow-2xl backdrop-blur-xl">
           <div className="grid gap-0 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
             <div className="border-b border-border/50 bg-bg-main/35 p-4 sm:p-6 lg:border-b-0 lg:border-r">
-              <div className="mx-auto aspect-[2/3] w-full max-w-[320px] overflow-hidden rounded-2xl border border-border/60 bg-bg-main shadow-2xl">
+              <div className="mx-auto aspect-[2/3] w-full max-w-36 overflow-hidden sm:max-w-[320px] rounded-2xl border border-border/60 bg-bg-main shadow-2xl">
                 {actorData.profile_path ? (
                   <Image
                     src={getImageUrl(actorData.profile_path, "original")}
@@ -216,7 +216,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
                     width={480}
                     height={720}
                     className="h-full w-full object-cover object-center"
-                    sizes="(max-width: 768px) 86vw, (max-width: 1200px) 320px, 360px"
+                    sizes="(max-width: 639px) 144px, (max-width: 1200px) 320px, 360px"
                     priority
                   />
                 ) : (
@@ -226,7 +226,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
                 )}
               </div>
 
-              <div className="mx-auto mt-4 grid max-w-[320px] grid-cols-2 gap-3">
+              <div className="mx-auto mt-3 grid max-w-[320px] grid-cols-2 gap-2 sm:mt-4 sm:gap-3">
                 <Button
                   variant="outline"
                   onClick={handleFavorite}
@@ -259,7 +259,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
               </div>
             </div>
 
-            <div className="flex min-w-0 flex-col justify-between p-5 sm:p-7 lg:p-8">
+            <div className="flex min-w-0 flex-col justify-between p-4 sm:p-7 lg:p-8">
               <div className="space-y-6">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -277,7 +277,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
                   </div>
 
                   <div>
-                    <h1 className="text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
+                    <h1 className="text-3xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
                       {actorData.name}
                     </h1>
                     <p className="mt-3 max-w-3xl text-base leading-7 text-text-sub sm:text-lg">
@@ -289,7 +289,7 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
                   </div>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
                   <div className="rounded-2xl border border-border/45 bg-bg-main/55 p-4">
                     <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-cinehub-accent/12 text-cinehub-accent">
                       <Film className="h-5 w-5" />
@@ -458,19 +458,19 @@ export default function ActorDetail({ actor }: ActorDetailProps) {
               <TabsList className="grid h-auto w-full grid-cols-3 rounded-2xl border border-border/50 bg-bg-main/70 p-1 xl:w-[360px]">
                 <TabsTrigger
                   value="all"
-                  className="min-h-10 cursor-pointer rounded-xl text-sm font-semibold transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
+                  className="min-h-11 cursor-pointer rounded-xl text-sm font-semibold sm:min-h-10 transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
                 >
                   All ({sortedCredits.length})
                 </TabsTrigger>
                 <TabsTrigger
                   value="movie"
-                  className="min-h-10 cursor-pointer rounded-xl text-sm font-semibold transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
+                  className="min-h-11 cursor-pointer rounded-xl text-sm font-semibold sm:min-h-10 transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
                 >
                   Movies ({movieCreditsCount})
                 </TabsTrigger>
                 <TabsTrigger
                   value="tv"
-                  className="min-h-10 cursor-pointer rounded-xl text-sm font-semibold transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
+                  className="min-h-11 cursor-pointer rounded-xl text-sm font-semibold sm:min-h-10 transition-all duration-300 data-[state=active]:bg-cinehub-accent data-[state=active]:text-slate-950"
                 >
                   TV ({tvCreditsCount})
                 </TabsTrigger>

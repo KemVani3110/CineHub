@@ -312,7 +312,7 @@ function HistoryView() {
   return (
     <div className="min-h-screen bg-main text-white">
       <main className="container mx-auto px-4 py-8">
-        <section className="mb-8 rounded-2xl border border-custom/30 bg-gradient-to-br from-slate-900/90 via-slate-900/70 to-slate-950 p-5 shadow-2xl sm:p-7">
+        <section className="mb-5 rounded-2xl border border-custom/30 bg-gradient-to-br sm:mb-8 from-slate-900/90 via-slate-900/70 to-slate-950 p-5 shadow-2xl sm:p-7">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-4">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-accent/30 bg-accent/10">
@@ -349,7 +349,7 @@ function HistoryView() {
           </div>
 
           {stats.total > 0 && (
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-6 sm:gap-3 lg:grid-cols-5">
               {[
                 { label: "Total", value: stats.total, icon: Clock },
                 { label: "Movies", value: stats.movies, icon: Film },
@@ -361,7 +361,7 @@ function HistoryView() {
                 return (
                   <div
                     key={item.label}
-                    className="rounded-xl border border-custom/20 bg-card-custom/50 p-4"
+                    className="rounded-xl border border-custom/20 bg-card-custom/50 p-2.5 sm:p-4"
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-sub">
@@ -400,16 +400,16 @@ function HistoryView() {
         ) : (
           <div className="space-y-8">
             {latestItem && (
-              <section className="grid gap-5 rounded-2xl border border-accent/20 bg-gradient-to-r from-accent/10 via-card-custom/60 to-card-custom/30 p-4 md:grid-cols-[150px_1fr] md:p-5">
+              <section className="grid grid-cols-[64px_minmax(0,1fr)] items-start gap-3 rounded-2xl border border-accent/20 bg-gradient-to-r from-accent/10 via-card-custom/60 to-card-custom/30 p-3 md:grid-cols-[150px_minmax(0,1fr)] md:gap-5 md:p-5">
                 <HistoryPoster item={latestItem} priority />
                 <div className="flex flex-col justify-center">
                   <Badge className="mb-3 w-fit border-accent/30 bg-accent/10 text-accent hover:bg-accent/10">
                     Continue Watching
                   </Badge>
-                  <h2 className="text-2xl font-bold leading-tight md:text-3xl">
+                  <h2 className="text-lg font-bold leading-tight md:text-3xl">
                     {latestItem.title}
                   </h2>
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-sub">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-sub md:mt-3 md:gap-3 md:text-sm">
                     <span className="flex items-center gap-2">
                       {latestItem.mediaType === "movie" ? (
                         <Film className="h-4 w-4 text-accent" />
@@ -425,10 +425,10 @@ function HistoryView() {
                     )}
                     <span>{getWatchedTime(latestItem.watchedAt)}</span>
                   </div>
-                  <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                  <div className="mt-3 flex flex-wrap gap-2 md:mt-6 md:gap-3">
                     <Button
                       onClick={() => router.push(getWatchPath(latestItem))}
-                      className="bg-accent text-slate-950 hover:bg-accent/90"
+                      className="min-h-11 bg-accent px-2 text-slate-950 hover:bg-accent/90 sm:px-4"
                     >
                       <Play className="mr-2 h-4 w-4 fill-current" />
                       Resume
@@ -436,7 +436,7 @@ function HistoryView() {
                     <Button
                       variant="outline"
                       onClick={() => router.push(getDetailPath(latestItem))}
-                      className="border-slate-600 bg-slate-900/40 text-white hover:border-accent hover:text-accent"
+                      className="min-h-11 border-slate-600 bg-slate-900/40 px-2 text-white hover:border-accent hover:text-accent sm:px-4"
                     >
                       View Details
                     </Button>

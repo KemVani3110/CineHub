@@ -108,7 +108,7 @@ const PressPage = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-cinehub-accent hover:text-cinehub-accent-hover"
+                        className="text-cinehub-accent hover:text-cinehub-accent-hover max-sm:min-h-11"
                       >
                         <ExternalLink className="w-4 h-4 mr-2" />
                         Read More
@@ -165,7 +165,7 @@ const PressPage = () => {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="text-cinehub-accent hover:text-cinehub-accent-hover"
+                      className="text-cinehub-accent hover:text-cinehub-accent-hover max-sm:min-h-11"
                     >
                       Download
                       <ArrowRight className="w-4 h-4 ml-2" />

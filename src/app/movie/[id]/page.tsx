@@ -133,11 +133,11 @@ export default function MovieDetail() {
         mobileBackdropUrl={movie.backdrop_path ? getImageUrl(movie.backdrop_path, "w780") : undefined}
       >
         {/* Content Container */}
-        <div className="relative z-10 container mx-auto px-4 sm:px-6 lg:px-8 min-h-screen flex items-center">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full max-w-7xl pb-20 pt-24 lg:pt-28">
+        <div className="relative z-10 container mx-auto flex items-center px-4 sm:min-h-screen sm:px-6 lg:px-8">
+          <div className="grid w-full max-w-7xl grid-cols-1 gap-4 pb-10 pt-18 sm:gap-8 sm:pb-20 sm:pt-24 lg:grid-cols-12 lg:gap-12 lg:pt-28">
             {/* Movie Poster */}
             <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start order-1 lg:order-1">
-              <div className="relative group w-full mx-auto max-w-[clamp(15rem,58vw,17rem)] sm:max-w-sm lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">
+              <div className="relative group w-full mx-auto max-w-36 min-[400px]:max-w-40 sm:max-w-sm lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">
                 {/* Gradient border effect */}
                 <div className="absolute -inset-1 bg-gradient-to-r from-[#4fd1c5] to-[#38b2ac] rounded-2xl blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
 
@@ -148,7 +148,7 @@ export default function MovieDetail() {
                       src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
                       alt={movie.title}
                       fill
-                      sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      sizes="(max-width: 639px) 160px, (max-width: 1024px) 50vw, 25vw"
                       className="object-cover transition-transform duration-300 group-hover:scale-105"
                       priority
                       unoptimized={false}
@@ -166,22 +166,22 @@ export default function MovieDetail() {
             </div>
 
             {/* Movie Information */}
-            <div className="lg:col-span-8 xl:col-span-9 space-y-8 text-center lg:text-left order-2 lg:order-2 lg:min-h-[calc(100vh-4rem)]">
+            <div className="flex min-w-0 flex-col gap-3 text-center sm:gap-8 lg:col-span-8 xl:col-span-9 lg:text-left order-2 lg:order-2 lg:min-h-[calc(100vh-4rem)]">
               {/* Title and Basic Info */}
-              <div className="space-y-4">
+              <div className="space-y-2 sm:space-y-4">
                 <div className="space-y-2">
-                  <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold leading-tight text-white tracking-tight">
+                  <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold leading-tight text-white tracking-tight">
                     {movie.title}
                   </h1>
                   {movie.tagline && (
-                    <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-slate-300 italic font-light">
+                    <p className="text-sm sm:text-lg md:text-xl lg:text-2xl text-slate-300 italic font-light">
                       "{movie.tagline}"
                     </p>
                   )}
                 </div>
 
                 {/* Movie Meta Info */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 sm:gap-4 md:gap-6 text-slate-300">
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 sm:gap-4 md:gap-6 text-slate-300">
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-[#4fd1c5]" />
                     <span className="text-base sm:text-lg font-medium">
@@ -205,6 +205,43 @@ export default function MovieDetail() {
                 </div>
               </div>
 
+              {/* Action Buttons */}
+              <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2 sm:order-last sm:flex sm:flex-wrap sm:gap-5 md:gap-7">
+                {isUpcoming ? (
+                  <TrailerActionButton
+                    videos={movie.videos}
+                    title={movie.title}
+                    className="cursor-pointer max-sm:col-span-2 max-sm:h-12"
+                  />
+                ) : (
+                  <WatchButton
+                    mediaType="movie"
+                    movieId={movie.id}
+                    tvId={null}
+                    title={movie.title}
+                    posterPath={movie.poster_path || ""}
+                    className="flex items-center justify-center col-span-2 h-12 w-full rounded-full font-bold sm:h-14 sm:min-w-[190px] sm:flex-1 lg:w-[210px] lg:flex-none text-base px-6 transition-all duration-300 bg-gradient-to-r from-[#4fd1c5] to-[#38b2ac] hover:from-[#38b2ac] hover:to-[#319795] text-slate-900 shadow-none border-none cursor-pointer"
+                    isDetailView={true}
+                  />
+                )}
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-11 rounded-full px-2 text-sm font-semibold sm:h-14 sm:px-6 sm:text-base border-2 border-slate-600 text-white hover:bg-slate-800 hover:border-[#4fd1c5] hover:text-[#4fd1c5] transition-all duration-300 shadow-none bg-slate-900/40 cursor-pointer"
+                  onClick={handleShare}
+                >
+                  <Share2 className="mr-1 size-4 sm:mr-2 sm:size-5" />
+                  <span>Share</span>
+                </Button>
+                <WatchlistButton
+                  id={movie.id}
+                  mediaType="movie"
+                  title={movie.title}
+                  posterPath={movie.poster_path || ""}
+                  className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-11 rounded-full px-2 text-sm font-semibold sm:h-14 sm:px-6 sm:text-base border-2 border-slate-600 text-white hover:bg-slate-800 hover:border-[#4fd1c5] hover:text-[#4fd1c5] transition-all duration-300 shadow-none bg-slate-900/40 cursor-pointer"
+                />
+              </div>
+
               {/* Genre Tags  styling */}
               <div className="flex flex-wrap gap-2 sm:gap-3 justify-center lg:justify-start">
                 {movie.genres.slice(0, 4).map((genre: TMDBGenre) => (
@@ -223,7 +260,7 @@ export default function MovieDetail() {
               </div>
 
               <div
-                className={`rounded-2xl border p-4 backdrop-blur-md ${
+                className={`rounded-2xl border p-3 backdrop-blur-md sm:p-4 ${
                   isUpcoming
                     ? "border-amber-400/30 bg-amber-400/10"
                     : "border-emerald-400/30 bg-emerald-400/10"
@@ -272,47 +309,10 @@ export default function MovieDetail() {
                   tmdbRating={movie.vote_average}
                 />
               </div>
-
-              {/* Action Buttons */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-5 md:gap-7">
-                {isUpcoming ? (
-                  <TrailerActionButton
-                    videos={movie.videos}
-                    title={movie.title}
-                    className="cursor-pointer"
-                  />
-                ) : (
-                  <WatchButton
-                    mediaType="movie"
-                    movieId={movie.id}
-                    tvId={null}
-                    title={movie.title}
-                    posterPath={movie.poster_path || ""}
-                    className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-14 rounded-full font-bold text-base px-6 transition-all duration-300 bg-gradient-to-r from-[#4fd1c5] to-[#38b2ac] hover:from-[#38b2ac] hover:to-[#319795] text-slate-900 shadow-none border-none cursor-pointer"
-                    isDetailView={true}
-                  />
-                )}
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-14 rounded-full font-semibold text-base px-6 border-2 border-slate-600 text-white hover:bg-slate-800 hover:border-[#4fd1c5] hover:text-[#4fd1c5] transition-all duration-300 shadow-none bg-slate-900/40 cursor-pointer"
-                  onClick={handleShare}
-                >
-                  <Share2 className="w-5 h-5 mr-2" />
-                  <span>Share</span>
-                </Button>
-                <WatchlistButton
-                  id={movie.id}
-                  mediaType="movie"
-                  title={movie.title}
-                  posterPath={movie.poster_path || ""}
-                  className="flex items-center justify-center w-full sm:min-w-[190px] sm:flex-1 lg:flex-none lg:w-[210px] h-14 rounded-full font-semibold text-base px-6 border-2 border-slate-600 text-white hover:bg-slate-800 hover:border-[#4fd1c5] hover:text-[#4fd1c5] transition-all duration-300 shadow-none bg-slate-900/40 cursor-pointer"
-                />
-              </div>
             </div>
           </div>
         </div>
-        <div className="relative z-10 container mx-auto -mt-12 px-4 pb-4 sm:px-6 lg:px-8">
+        <div className="relative z-10 container mx-auto -mt-6 px-4 pb-4 sm:-mt-12 sm:px-6 lg:px-8">
           <DetailTabsNav tabs={movieTabs} value={activeTab} />
         </div>
       </DetailParallaxHero>

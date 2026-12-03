@@ -72,7 +72,7 @@ function WatchlistSkeleton() {
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-8 h-36 rounded-xl bg-slate-800/60 animate-pulse" />
-        <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-5 grid grid-cols-2 gap-2 sm:mb-8 sm:gap-4 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, index) => (
             <div key={index} className="h-24 rounded-lg bg-slate-800/50 animate-pulse" />
           ))}
@@ -121,12 +121,12 @@ function StatCard({
   icon: typeof Heart;
 }) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-400">{label}</span>
-        <Icon className="h-4 w-4 text-cyan-300" />
+    <div className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 sm:p-4">
+      <div className="flex items-center justify-between gap-1">
+        <span className="text-xs text-slate-400 sm:text-sm">{label}</span>
+        <Icon className="h-4 w-4 shrink-0 text-cyan-300" />
       </div>
-      <div className="mt-3 text-2xl font-semibold text-white">{value}</div>
+      <div className="mt-1 text-xl font-semibold text-white sm:mt-3 sm:text-2xl">{value}</div>
     </div>
   );
 }
@@ -199,7 +199,7 @@ function WatchlistCard({
             value={item.status}
             disabled={removing}
             onChange={(event) => onStatusChange(item, event.target.value as WatchStatus)}
-            className="min-h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-1.5 text-xs text-white sm:px-2 sm:text-sm"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-1.5 text-sm sm:min-h-10 text-white sm:px-2 sm:text-sm"
           >
             {Object.entries(statusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -213,7 +213,7 @@ function WatchlistCard({
         </div>
 
         <div className="grid grid-cols-[1fr_auto] gap-2">
-          <Button asChild variant="outline" className="h-10 w-full min-w-0 gap-1 border-slate-700 bg-slate-900 px-2 text-xs text-teal-200 sm:text-sm">
+          <Button asChild variant="outline" className="h-11 w-full min-w-0 gap-1 sm:h-10 border-slate-700 bg-slate-900 px-2 text-xs text-teal-200 sm:text-sm">
             <Link href={actionHref} title={actionLabel}>
               <Play className="hidden size-3.5 shrink-0 sm:block" />
               <span className="truncate">{actionLabel}</span>
@@ -223,7 +223,7 @@ function WatchlistCard({
             type="button"
             variant="outline"
             size="icon"
-            className="size-10 border-slate-700 bg-slate-900 text-slate-300 hover:border-red-400/30 hover:bg-red-500/15 hover:text-red-100"
+            className="size-11 border-slate-700 bg-slate-900 text-slate-300 sm:size-10 hover:border-red-400/30 hover:bg-red-500/15 hover:text-red-100"
             disabled={removing}
             onClick={() => onRemove(item)}
             aria-label={`Remove ${item.title} from watchlist`}
@@ -333,22 +333,22 @@ export function WatchlistView({
   return (
     <main className={catalogBackdropScope + " relative isolate min-h-screen overflow-clip bg-background"}>
       <CatalogBackdrop path={backgroundPath} />
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <section className="mb-8 rounded-xl border border-slate-800 bg-slate-950">
-          <div className="grid gap-6 p-5 lg:grid-cols-[1fr_auto] lg:items-end lg:p-7">
+      <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
+        <section className="mb-5 rounded-xl border border-slate-800 bg-slate-950 sm:mb-8">
+          <div className="grid gap-3 p-4 sm:gap-6 sm:p-5 lg:grid-cols-[1fr_auto] lg:items-end lg:p-7">
             <div>
-              <div className="mb-4 inline-flex items-center rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-1 text-sm text-cyan-100">
+              <div className="mb-4 hidden items-center rounded-full border border-cyan-300/20 sm:inline-flex bg-cyan-300/10 px-3 py-1 text-sm text-cyan-100">
                 <Heart className="mr-2 h-4 w-4" />
                 Personal Library
               </div>
               <h1 className="text-3xl font-bold text-white sm:text-4xl">Watchlist</h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400 sm:mt-3">
                 Your saved movies and TV shows.
                 {loadingDetails ? " Updating details…" : ""}
               </p>
             </div>
 
-            <Button asChild variant="outline" className="border-cyan-300/30 text-cyan-100 hover:bg-cyan-300/10">
+            <Button asChild variant="outline" className="min-h-11 border-cyan-300/30 text-cyan-100 hover:bg-cyan-300/10 sm:min-h-0">
               <Link href="/explore">
                 <Search className="mr-2 h-4 w-4" />
                 Add More
@@ -357,14 +357,14 @@ export function WatchlistView({
           </div>
         </section>
 
-        <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="mb-5 grid grid-cols-2 gap-2 sm:mb-8 sm:gap-4 lg:grid-cols-4">
           <StatCard label="Saved Titles" value={stats.total.toString()} icon={Heart} />
           <StatCard label="Movies" value={stats.movies.toString()} icon={Film} />
           <StatCard label="TV Shows" value={stats.tvShows.toString()} icon={Tv} />
           <StatCard label="Average Rating" value={stats.average} icon={Star} />
         </section>
 
-        <section className="mb-8 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+        <section className="mb-5 rounded-xl border border-slate-800 bg-slate-950 sm:mb-8/70 p-4">
           <div className="grid gap-3 lg:grid-cols-[1fr_auto_auto] lg:items-center">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
@@ -373,7 +373,7 @@ export function WatchlistView({
                 onChange={(event) => setQuery(event.target.value)}
                 aria-label="Search your watchlist"
                 placeholder="Search your watchlist"
-                className="border-slate-700 bg-slate-900/80 pl-9 text-white placeholder:text-slate-500"
+                className="min-h-11 border-slate-700 bg-slate-900/80 pl-9 text-white sm:min-h-0 placeholder:text-slate-500"
               />
             </div>
 
@@ -388,7 +388,7 @@ export function WatchlistView({
                   type="button"
                   aria-pressed={filter === option.value}
                   onClick={() => setFilter(option.value as FilterType)}
-                  className={`rounded-md px-3 py-2 text-sm transition-colors ${
+                  className={`min-h-11 flex-1 rounded-md px-2 py-2 text-sm transition-colors sm:min-h-0 sm:flex-none sm:px-3 ${
                     filter === option.value
                       ? "bg-cyan-400 text-slate-950"
                       : "text-slate-300 hover:bg-slate-800 hover:text-white"
@@ -399,13 +399,13 @@ export function WatchlistView({
               ))}
             </div>
 
-            <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-300">
-              <ListFilter className="h-4 w-4 text-cyan-300" />
+            <label className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 text-sm text-slate-300 sm:py-2">
+              <ListFilter className="h-4 w-4 shrink-0 text-cyan-300" />
               <select
                 aria-label="Sort watchlist"
                 value={sortMode}
                 onChange={(event) => setSortMode(event.target.value as SortMode)}
-                className="bg-transparent text-sm text-white outline-none"
+                className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-white outline-none sm:min-h-0 sm:text-sm"
               >
                 <option className="bg-slate-950" value="recent">Recently saved</option>
                 <option className="bg-slate-950" value="rating">Highest rated</option>

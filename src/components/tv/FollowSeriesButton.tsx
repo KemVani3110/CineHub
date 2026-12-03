@@ -26,7 +26,7 @@ export function FollowSeriesButton({ id, title }: { id: number; title: string })
 
   return (
     <Button type="button" variant="outline" aria-pressed={following}
-      className="h-14 w-full gap-2 rounded-full border-2 border-slate-600 bg-slate-900/40 px-6 text-base font-semibold text-white hover:border-teal-300 hover:text-teal-200 sm:w-auto"
+      className="col-span-2 h-11 w-full gap-2 rounded-full sm:h-14 border-2 border-slate-600 bg-slate-900/40 px-6 text-base font-semibold text-white hover:border-teal-300 hover:text-teal-200 sm:w-auto"
       disabled={save.isPending || Boolean(owner && isPending && !isError)} onClick={() => void toggle()}>
       {following ? <BellRing size={19} /> : <Bell size={19} />}{following ? "Following" : "Follow series"}
     </Button>

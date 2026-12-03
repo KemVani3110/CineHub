@@ -176,7 +176,7 @@ export function SocialLoginButtons({ onLogin }: SocialLoginButtonsProps) {
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Divider with text */}
-      <div className="relative">
+      <div className="relative hidden sm:block">
         <div className="absolute inset-0 flex items-center">
           <span className="w-full border-t border-border" />
         </div>

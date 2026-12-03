@@ -34,7 +34,7 @@ export default function VietnameseFilmSchedule({ initialDate }: { initialDate: s
           Choose films for the home page banner. The schedule changes at midnight Vietnam time. Unscheduled days use the default rotation.
         </p>
       </header>
-      <div className="flex flex-wrap items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2 max-sm:[&_button]:min-h-11">
         <label className="space-y-1 text-sm font-medium" htmlFor="film-week">
           <span className="block">Choose a date</span>
           <Input id="film-week" type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
@@ -139,7 +139,7 @@ function WeekSchedule({ dates }: { dates: string[] }) {
 
   return (
     <section className="space-y-4">
-      <form onSubmit={search} className="flex flex-wrap items-end gap-2" role="search">
+      <form onSubmit={search} className="flex flex-wrap items-end gap-2 max-sm:[&_button]:min-h-11" role="search">
         <label className="min-w-0 flex-1 space-y-1 text-sm font-medium" htmlFor="film-search">
           <span className="block">Search TMDB for Vietnamese films</span>
           <Input id="film-search" type="search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Enter a film title" />
@@ -160,7 +160,7 @@ function WeekSchedule({ dates }: { dates: string[] }) {
                 id={"film-" + date}
                 value={value}
                 disabled={saving}
-                className="min-h-10 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 text-sm text-white"
+                className="min-h-11 w-full min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-2 text-base text-white sm:min-h-10 sm:text-sm"
                 onChange={(event) => {
                   const next = event.target.value;
                   setChanges((current) => {
@@ -173,7 +173,7 @@ function WeekSchedule({ dates }: { dates: string[] }) {
                 <option value="">Default rotation · {fallback.title}</option>
                 {[...options].map(([id, title]) => <option key={id} value={id}>{title}</option>)}
               </select>
-              <Button type="button" variant="outline" disabled={saving || value === saved} aria-label={"Save " + dateText} onClick={() => void save([date])}>
+              <Button type="button" variant="outline" className="max-sm:min-h-11" disabled={saving || value === saved} aria-label={"Save " + dateText} onClick={() => void save([date])}>
                 Save day
               </Button>
             </li>
@@ -181,7 +181,7 @@ function WeekSchedule({ dates }: { dates: string[] }) {
         })}
       </ul>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={saving || !changedDays.length} onClick={() => void save(changedDays)}>
+        <Button type="button" className="max-sm:min-h-11" disabled={saving || !changedDays.length} onClick={() => void save(changedDays)}>
           {saving ? "Saving…" : "Save weekly schedule"}
         </Button>
         {message && <p role={message.error ? "alert" : "status"} className={message.error ? "text-sm text-red-300" : "text-sm text-emerald-300"}>{message.text}</p>}

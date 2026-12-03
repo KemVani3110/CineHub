@@ -286,7 +286,7 @@ const BlogPage = () => {
               >
                 <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:w-auto">
                   <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm sm:w-40">
+                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm max-sm:min-h-11 sm:w-40">
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
@@ -300,7 +300,7 @@ const BlogPage = () => {
                   </Select>
 
                   <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm sm:w-40">
+                    <SelectTrigger className="w-full min-w-0 bg-background/50 backdrop-blur-sm max-sm:min-h-11 sm:w-40">
                       <SelectValue placeholder="Sort by" />
                     </SelectTrigger>
                     <SelectContent>
@@ -313,7 +313,7 @@ const BlogPage = () => {
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="gap-2 bg-background/50 backdrop-blur-sm">
+                    <Button variant="outline" className="gap-2 bg-background/50 backdrop-blur-sm max-sm:min-h-11">
                       <Filter className="w-4 h-4" />
                       More Filters
                     </Button>
@@ -566,7 +566,7 @@ const BlogPage = () => {
                       placeholder="Enter your email"
                       className="w-full bg-background/50 backdrop-blur-sm border-2 border-primary/20 focus:border-primary focus:ring-primary"
                     />
-                    <Button className="w-full group">
+                    <Button className="group w-full max-sm:min-h-11">
                       Subscribe
                       <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform duration-300" />
                     </Button>

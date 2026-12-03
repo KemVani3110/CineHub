@@ -119,20 +119,20 @@ export default function ContactPage() {
         <div className="absolute inset-0 bg-[linear-gradient(135deg,rgba(20,184,166,0.16),rgba(15,23,42,0.96)_44%,rgba(248,113,113,0.12))]" />
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:44px_44px] opacity-40" />
 
-        <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.9fr)_minmax(420px,0.8fr)] lg:items-center lg:px-8 lg:py-20">
+        <div className="relative mx-auto grid max-w-7xl gap-4 px-4 py-6 sm:gap-8 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,0.9fr)_minmax(420px,0.8fr)] lg:grid-rows-[1fr_1fr] lg:px-8 lg:py-20">
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45 }}
-            className="space-y-7"
+            className="space-y-3 sm:space-y-7 lg:col-start-1 lg:row-start-1 lg:self-end"
           >
             <div className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--cinehub-accent)]/35 bg-slate-950/45 px-4 text-sm font-semibold text-[var(--cinehub-accent)] backdrop-blur">
               <Sparkles className="h-4 w-4" />
               Contact
             </div>
 
-            <div className="space-y-5">
-              <h1 className="max-w-4xl text-4xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
+            <div className="space-y-3 sm:space-y-5">
+              <h1 className="max-w-4xl text-3xl font-bold leading-tight text-white sm:text-5xl lg:text-6xl">
                 Let&apos;s talk about CineHub or your next idea.
               </h1>
               <p className="max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
@@ -140,48 +140,19 @@ export default function ContactPage() {
                 to look at. I will reply from my main email.
               </p>
             </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              {contactCards.map((item, index) => {
-                const Icon = item.icon;
-                const content = (
-                  <motion.div
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.08 * index }}
-                    className="h-full rounded-lg border border-white/10 bg-slate-950/45 p-4 backdrop-blur transition-colors hover:border-[var(--cinehub-accent)]/45 hover:bg-slate-900/70"
-                  >
-                    <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-lg ${item.bg}`}>
-                      <Icon className={`h-5 w-5 ${item.tone}`} />
-                    </div>
-                    <p className="text-sm font-semibold text-white">{item.title}</p>
-                    <p className="mt-1 break-words text-sm leading-6 text-slate-400">
-                      {item.value}
-                    </p>
-                  </motion.div>
-                );
-
-                return item.href ? (
-                  <a key={item.title} href={item.href} className="min-h-11 cursor-pointer">
-                    {content}
-                  </a>
-                ) : (
-                  <div key={item.title}>{content}</div>
-                );
-              })}
-            </div>
           </motion.div>
 
           <motion.div
             initial={{ opacity: 0, x: 28 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: 0.08 }}
+            className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center"
           >
             <Card className="border-white/10 bg-slate-950/70 shadow-2xl backdrop-blur-xl">
               <CardContent className="p-5 sm:p-6">
-                <div className="mb-6 flex items-start justify-between gap-4">
+                <div className="mb-4 flex items-start justify-between gap-4 sm:mb-6">
                   <div>
-                    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-[var(--cinehub-accent)]/14">
+                    <div className="mb-2 flex size-10 items-center justify-center rounded-lg sm:mb-3 sm:size-12 bg-[var(--cinehub-accent)]/14">
                       <MessageSquareText className="h-6 w-6 text-[var(--cinehub-accent)]" />
                     </div>
                     <h2 className="text-2xl font-bold text-white">Send a message</h2>
@@ -286,6 +257,36 @@ export default function ContactPage() {
               </CardContent>
             </Card>
           </motion.div>
+
+          <div className="grid gap-3 sm:grid-cols-3 lg:col-start-1 lg:row-start-2 lg:self-start">
+            {contactCards.map((item, index) => {
+              const Icon = item.icon;
+              const content = (
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.08 * index }}
+                  className="h-full rounded-lg border border-white/10 bg-slate-950/45 p-4 backdrop-blur transition-colors hover:border-[var(--cinehub-accent)]/45 hover:bg-slate-900/70"
+                >
+                  <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-lg ${item.bg}`}>
+                    <Icon className={`h-5 w-5 ${item.tone}`} />
+                  </div>
+                  <p className="text-sm font-semibold text-white">{item.title}</p>
+                  <p className="mt-1 break-words text-sm leading-6 text-slate-400">
+                    {item.value}
+                  </p>
+                </motion.div>
+              );
+
+              return item.href ? (
+                <a key={item.title} href={item.href} className="min-h-11 cursor-pointer">
+                  {content}
+                </a>
+              ) : (
+                <div key={item.title}>{content}</div>
+              );
+            })}
+          </div>
         </div>
       </section>
 

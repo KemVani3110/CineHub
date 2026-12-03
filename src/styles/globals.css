@@ -455,3 +455,20 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
 }
+@media (min-width: 640px) {
+  .watch-fullscreen {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 600px) {
+  .watch-fullscreen {
+    display: inline-flex;
+  }
+
+  .watch-player-frame:not(:fullscreen) {
+    margin-inline: auto;
+    max-width: calc((100dvh - 7.5rem) * 16 / 9);
+    aspect-ratio: 16 / 9;
+  }
+}

@@ -223,7 +223,7 @@ const Footer = ({ isSidebarOpen = false }: FooterProps) => {
                           ? "noopener noreferrer"
                           : undefined
                       }
-                      className={`flex h-10 w-10 items-center justify-center rounded-full border border-border/50 bg-background/50 text-muted-foreground transition-all duration-300 hover:scale-110 hover:text-white hover:shadow-lg ${link.color}`}
+                      className={`flex size-11 items-center justify-center rounded-full sm:size-10 border border-border/50 bg-background/50 text-muted-foreground transition-all duration-300 hover:scale-110 hover:text-white hover:shadow-lg ${link.color}`}
                       title={link.name}
                     >
                       <Icon size={18} />

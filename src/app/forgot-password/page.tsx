@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
         </form>
         {status === "sent" && <p className="mt-4 text-sm text-teal-200" role="status">If an account exists for this email, you’ll receive a password reset link.</p>}
         {status === "error" && <p className="mt-4 text-sm text-red-300" role="alert">Could not request a reset link. Please try again.</p>}
-        <Link href="/login" className="mt-5 inline-flex min-h-10 items-center text-sm text-teal-200 hover:underline">Back to sign in</Link>
+        <Link href="/login" className="mt-5 inline-flex min-h-11 items-center sm:min-h-10 text-sm text-teal-200 hover:underline">Back to sign in</Link>
       </div>
     </main>
   );

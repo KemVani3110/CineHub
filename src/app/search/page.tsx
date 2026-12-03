@@ -11,6 +11,7 @@ import { ActorCard } from "@/components/common/ActorCard";
 import { MovieCard } from "@/components/common/MovieCard";
 import { TVShowCard } from "@/components/common/TVShowCard";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useSearch } from "@/hooks/useSearch";
 import { saveCatalogScroll, useCatalogScroll } from "@/hooks/useCatalogScroll";
 import { useSearchStore, type SearchType } from "@/store/searchStore";
@@ -78,6 +79,7 @@ function SearchResult({ item }: { item: TMDBSearchResult }) {
 function SearchContent() {
   const params = useSearchParams();
   const query = (params.get("query") || "").trim();
+  const hasQuery = query.length >= 2;
   const type = types.find((entry) => entry.id === params.get("type"))?.id ?? "all";
   const page = Math.min(500, Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1));
   const sortParam = params.get("sort");
@@ -131,13 +133,14 @@ function SearchContent() {
             className="object-cover object-[65%_42%] sm:object-[68%_43%]"
           />
           <div className="absolute inset-0 bg-linear-to-t from-[#101a2a] from-5% via-[#101a2a]/85 via-45% to-[#172132]/15 sm:bg-linear-to-r sm:from-[#101a2a] sm:via-[#101a2a]/90 sm:via-46% sm:to-[#172132]/15" />
-          <div className="relative px-5 pb-6 pt-23 sm:px-9 sm:py-11 lg:px-12 lg:py-12">
-            <h1 className="max-w-xl text-[clamp(2.25rem,6vw,4.4rem)] font-bold leading-[0.98] tracking-[-0.055em] text-white">
-              Find your <span className="text-teal-200">next watch.</span>
+          <div className={cn("relative px-5 sm:px-9 sm:py-11 lg:px-12 lg:py-12", hasQuery ? "py-3" : "pb-6 pt-23")}>
+            <h1 className={cn("max-w-xl font-bold tracking-[-0.055em] text-white sm:text-[clamp(2.25rem,6vw,4.4rem)] sm:leading-[0.98]", hasQuery ? "text-xl" : "text-[clamp(2.25rem,6vw,4.4rem)] leading-[0.98]")}>
+              {hasQuery && <span className="sm:hidden">Search</span>}
+              <span className={hasQuery ? "hidden sm:inline" : undefined}>Find your <span className="text-teal-200">next watch.</span></span>
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">Search movies, TV shows, and actors.</p>
+            <p className={cn("mt-3 text-sm leading-relaxed text-slate-200 sm:text-base", hasQuery && "hidden sm:block")}>Search movies, TV shows, and actors.</p>
             <form
-              className="mt-6 flex max-w-2xl items-center gap-1.5 rounded-2xl border border-white/20 bg-[#0b1220]/90 p-1.5 shadow-xl shadow-black/25 focus-within:border-teal-300/70 sm:p-2"
+              className={cn("flex max-w-2xl items-center gap-1 rounded-2xl border border-white/20 bg-[#0b1220]/90 p-1.5 shadow-xl shadow-black/25 focus-within:border-teal-300/70 sm:mt-6 sm:gap-1.5 sm:p-2", hasQuery ? "mt-2" : "mt-6")}
               role="search"
               onSubmit={(event) => { event.preventDefault(); submit(draft); }}
             >
@@ -151,7 +154,7 @@ function SearchContent() {
                 autoComplete="off"
               />
               {draft && (
-                <button type="button" aria-label="Clear search" className="grid size-8 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:size-10" onClick={() => { setDraft(""); update(""); }}>
+                <button type="button" aria-label="Clear search" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:size-10" onClick={() => { setDraft(""); update(""); }}>
                   <X size={17} />
                 </button>
               )}
@@ -162,10 +165,10 @@ function SearchContent() {
           </div>
         </section>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 sm:mt-5 sm:gap-3 sm:pb-4">
           <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-[#111b2a] p-1 sm:flex sm:w-auto" role="group" aria-label="Filter search results">
             {types.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={id === type} onClick={() => update(draft, id)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-teal-300 aria-pressed:bg-teal-300/15 aria-pressed:text-teal-200 sm:px-4">
+              <button key={id} type="button" aria-pressed={id === type} onClick={() => update(draft, id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl sm:min-h-10 px-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-teal-300 aria-pressed:bg-teal-300/15 aria-pressed:text-teal-200 sm:px-4">
                 <Icon size={15} aria-hidden />{label}
               </button>
             ))}
@@ -174,7 +177,7 @@ function SearchContent() {
             <label className="flex items-center gap-2 text-sm text-slate-400">
               <span>Sort by</span>
               <select aria-label="Sort results" value={sort} onChange={(event) => update(query, type, page, false, event.target.value as SearchSort)}
-                className="min-h-10 rounded-xl border border-white/10 bg-[#111b2a] px-3 text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-teal-300">
+                className="min-h-11 rounded-xl border border-white/10 bg-[#111b2a] sm:min-h-10 px-3 text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-teal-300">
                 {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
@@ -229,7 +232,7 @@ function SearchContent() {
             </div>
           </div>
         ) : (
-          <section className="mt-7" aria-busy={isLoading}>
+          <section className="mt-4 sm:mt-7" aria-busy={isLoading}>
             <h2 className="mb-5 wrap-anywhere text-2xl font-semibold tracking-tight sm:text-3xl">Results for <span className="text-teal-200">“{query}”</span></h2>
             {isLoading ? (
               <div className={resultGrid} role="status" aria-label="Searching">{Array.from({ length: 6 }, (_, index) => <div key={index} className="aspect-[2/3] animate-pulse rounded-xl bg-slate-900" />)}</div>

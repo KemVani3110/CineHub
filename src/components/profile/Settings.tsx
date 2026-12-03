@@ -266,7 +266,7 @@ export default function Settings() {
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="absolute right-2 top-1/2 h-9 w-9 -translate-y-1/2 cursor-pointer rounded-lg text-slate-400 hover:bg-cinehub-accent/10 hover:text-cinehub-accent"
+                      className="absolute right-1 top-1/2 size-11 sm:right-2 sm:size-9 -translate-y-1/2 cursor-pointer rounded-lg text-slate-400 hover:bg-cinehub-accent/10 hover:text-cinehub-accent"
                       onClick={() => togglePasswordVisibility(item.field)}
                       aria-label={`Toggle ${item.label.toLowerCase()} visibility`}
                     >

@@ -100,7 +100,7 @@ export default function RegisterForm() {
         <Link href="/home">
           <Button
             variant="ghost"
-            className="flex min-h-10 items-center rounded-full px-3 text-muted-foreground transition-colors hover:text-foreground"
+            className="flex min-h-11 items-center sm:min-h-10 rounded-full px-3 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             <span className="text-sm hidden sm:inline">Return to Main Page</span>
@@ -384,7 +384,7 @@ export default function RegisterForm() {
               </span>
               <Link
                 href={loginHref(searchParams.get("next") ?? undefined)}
-                className="inline-flex min-h-10 items-center text-sm font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
+                className="inline-flex min-h-11 items-center sm:min-h-10 text-sm font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
               >
                 Sign In
               </Link>

@@ -263,8 +263,8 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-[var(--bg-main)] text-[var(--text-main)]">
       <Header />
       <section className="border-b border-[var(--border)]/60 bg-[linear-gradient(135deg,rgba(20,184,166,0.18),rgba(15,23,42,0.96)_42%,rgba(248,113,113,0.12))]">
-        <div className="container mx-auto px-4 py-5 sm:px-6 lg:px-8">
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div className="container mx-auto px-4 py-3 sm:px-6 sm:py-5 lg:px-8">
+          <div className="mb-3 flex flex-wrap sm:mb-8 items-center justify-between gap-4">
             <Button
               variant="ghost"
               className="min-h-11 cursor-pointer rounded-full border border-[var(--border)]/70 bg-slate-950/30 px-4 text-[var(--text-main)] hover:bg-slate-800/80"
@@ -281,9 +281,9 @@ export default function ProfilePage() {
           <div className="mx-auto max-w-5xl">
             <Card className="overflow-hidden border-[var(--border)]/70 bg-slate-950/55 shadow-2xl backdrop-blur-xl">
               <CardContent className="p-5 sm:p-7">
-                <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+                <div className="flex items-center gap-4 sm:gap-6">
                   <div className="relative w-fit shrink-0">
-                    <Avatar className="h-28 w-28 border-4 border-[var(--cinehub-accent)]/35 shadow-2xl sm:h-32 sm:w-32">
+                    <Avatar className="size-16 border-2 sm:border-4 border-[var(--cinehub-accent)]/35 shadow-2xl sm:h-32 sm:w-32">
                       <AvatarImage
                         src={user?.avatar}
                         alt={user?.name || "User"}
@@ -296,19 +296,21 @@ export default function ProfilePage() {
                     <Button
                       type="button"
                       size="icon"
-                      className="absolute -bottom-2 -right-2 h-11 w-11 cursor-pointer rounded-full border-2 border-slate-950 bg-[var(--cinehub-accent)] text-slate-950 shadow-xl hover:bg-[var(--cinehub-accent-hover)]"
+                      className="group absolute -bottom-2 -right-2 size-11 cursor-pointer rounded-full bg-transparent p-0 text-slate-950 shadow-none hover:bg-transparent sm:border-2 sm:border-slate-950 sm:bg-[var(--cinehub-accent)] sm:shadow-xl sm:hover:bg-[var(--cinehub-accent-hover)]"
                       onClick={() => setIsAvatarDialogOpen(true)}
                       aria-label="Change avatar"
                     >
-                      <Camera className="h-5 w-5" />
+                      <span className="grid size-7 place-items-center rounded-full border border-slate-950 bg-[var(--cinehub-accent)] shadow-md group-hover:bg-[var(--cinehub-accent-hover)] sm:contents">
+                        <Camera className="size-3.5 sm:size-5" />
+                      </span>
                     </Button>
                     <span className="absolute right-1 top-1 h-4 w-4 rounded-full border-2 border-slate-950 bg-emerald-400" />
                   </div>
 
                   <div className="min-w-0 flex-1 space-y-4">
                     <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="break-words text-3xl font-bold tracking-normal text-white sm:text-4xl">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
+                        <h1 className="min-w-0 wrap-anywhere text-xl font-bold tracking-normal text-white sm:text-4xl">
                           {user?.name || "CineHub User"}
                         </h1>
                         <Badge variant="outline" className="h-8 border-[var(--cinehub-accent)]/40 bg-[var(--cinehub-accent)]/10 px-3 capitalize text-[var(--cinehub-accent)]">
@@ -330,11 +332,11 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      <main className="container mx-auto px-4 py-8 sm:px-6 lg:px-8">
+      <main className="container mx-auto px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
         <Tabs defaultValue="activity" className="gap-6">
-          <TabsList aria-label="Profile sections" className="grid h-12 w-full max-w-sm grid-cols-2">
-            <TabsTrigger value="activity">Viewing Activity</TabsTrigger>
-            <TabsTrigger value="account">Account</TabsTrigger>
+          <TabsList aria-label="Profile sections" className="grid h-auto w-full max-w-sm grid-cols-2 sm:h-12">
+            <TabsTrigger className="max-sm:min-h-11" value="activity">Viewing Activity</TabsTrigger>
+            <TabsTrigger className="max-sm:min-h-11" value="account">Account</TabsTrigger>
           </TabsList>
           <TabsContent value="activity">
             {stats.isError && (

@@ -92,14 +92,14 @@ export default function NotificationBell() {
         <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-3">
           <div><h2 className="font-semibold">Notifications</h2><p className="text-xs text-slate-400">{unreadCount ? `${unreadCount} unread` : "All caught up"}</p></div>
           <div className="flex items-center">
-            <Button variant="ghost" size="icon" aria-label="Refresh notifications" onClick={() => { void fetchNotifications(); void checkSeries(); }}><RefreshCw size={16} /></Button>
-            <Button variant="ghost" size="icon" aria-label="Close notifications" onClick={() => setOpen(false)}><X size={17} /></Button>
+            <Button variant="ghost" size="icon" className="max-sm:size-11" aria-label="Refresh notifications" onClick={() => { void fetchNotifications(); void checkSeries(); }}><RefreshCw size={16} /></Button>
+            <Button variant="ghost" size="icon" className="max-sm:size-11" aria-label="Close notifications" onClick={() => setOpen(false)}><X size={17} /></Button>
           </div>
         </div>
         <Tabs value={tab} onValueChange={setTab} className="gap-0">
-          <TabsList className="mx-3 my-2 grid w-auto grid-cols-2 bg-slate-900">
-            <TabsTrigger value="inbox">Inbox</TabsTrigger>
-            <TabsTrigger value="following">Following</TabsTrigger>
+          <TabsList className="mx-3 my-2 grid w-auto grid-cols-2 bg-slate-900 max-sm:h-auto">
+            <TabsTrigger value="inbox" className="max-sm:min-h-11">Inbox</TabsTrigger>
+            <TabsTrigger value="following" className="max-sm:min-h-11">Following</TabsTrigger>
           </TabsList>
           <TabsContent value="inbox" className="min-h-0">
             {(unreadCount > 0 || notifications.some((item) => item.read)) && <div className="flex flex-wrap justify-end border-b border-slate-800 px-3">
@@ -138,7 +138,7 @@ export default function NotificationBell() {
                   <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => save.mutate({ ...show, followed: false }, { onError: (failure) => toast({ title: failure.message, variant: "destructive" }) })}>Unfollow</Button>
                 </div>
                 {(["release", "sources"] as const).map((field) => (
-                  <label key={field} className="flex min-h-10 items-center justify-between gap-3 text-sm text-slate-300">
+                  <label key={field} className="flex min-h-11 items-center justify-between gap-3 text-sm text-slate-300">
                     {field === "release" ? "Episode released" : "Source available"}
                     <input type="checkbox" checked={show[field]} disabled={save.isPending} className="size-5 accent-teal-400"
                       onChange={(event) => save.mutate({ ...show, followed: true, [field]: event.target.checked }, { onError: (failure) => toast({ title: failure.message, variant: "destructive" }) })} />

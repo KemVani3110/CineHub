@@ -249,16 +249,16 @@ export default function ExplorePage() {
                     </SheetTrigger>
                     <SheetContent
                       side="bottom"
-                      className="h-[88vh] rounded-t-3xl border-slate-700 bg-slate-950 p-0"
+                      className="flex h-[88dvh] flex-col gap-0 rounded-t-3xl border-slate-700 bg-slate-950 p-0"
                     >
-                      <SheetHeader className="border-b border-slate-800 px-4 py-4 text-left">
+                      <SheetHeader className="shrink-0 border-b border-slate-800 py-4 pl-4 pr-16 text-left">
                         <SheetTitle className="flex items-center gap-2 text-white">
                           <SlidersHorizontal className="h-5 w-5 text-primary" />
                           Explore Filters
                         </SheetTitle>
                       </SheetHeader>
-                      <div className="h-[calc(88vh-65px)] overflow-hidden">
-                        <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+                      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2">
                           <p className="text-sm text-slate-400">
                             Refine movies and TV shows
                           </p>
@@ -268,7 +268,7 @@ export default function ExplorePage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={clearFilters}
-                                className="h-10 gap-1 rounded-lg border-red-500/30 bg-red-500/5 text-red-300 hover:bg-red-500/10"
+                                className="h-11 gap-1 rounded-lg border-red-500/30 bg-red-500/5 text-red-300 hover:bg-red-500/10"
                               >
                                 <X className="h-3.5 w-3.5" />
                                 Clear
@@ -278,7 +278,7 @@ export default function ExplorePage() {
                               variant="outline"
                               size="sm"
                               onClick={resetFilters}
-                              className="h-10 rounded-lg"
+                              className="h-11 rounded-lg"
                             >
                               Reset
                             </Button>
@@ -286,7 +286,7 @@ export default function ExplorePage() {
                         </div>
                         <ExploreFilters
                           genres={genres || []}
-                          className="h-full min-h-0 rounded-none border-0 bg-transparent shadow-none"
+                          className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none"
                         />
                       </div>
                     </SheetContent>

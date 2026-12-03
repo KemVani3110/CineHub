@@ -203,7 +203,7 @@ function FavoriteActorsPage() {
                         sortBy === "recent"
                           ? "bg-cinehub-accent text-slate-950 hover:bg-cinehub-accent/90"
                           : "bg-bg-card/50 text-white hover:bg-bg-card hover:text-cinehub-accent"
-                      } border-cinehub-accent/30 cursor-pointer transition-colors`}
+                      } border-cinehub-accent/30 cursor-pointer transition-colors max-sm:min-h-11`}
                     >
                       <Calendar className="w-4 h-4 mr-2" />
                       Recent
@@ -216,7 +216,7 @@ function FavoriteActorsPage() {
                         sortBy === "oldest"
                           ? "bg-cinehub-accent text-slate-950 hover:bg-cinehub-accent/90"
                           : "bg-bg-card/50 text-white hover:bg-bg-card hover:text-cinehub-accent"
-                      } border-cinehub-accent/30 cursor-pointer transition-colors`}
+                      } border-cinehub-accent/30 cursor-pointer transition-colors max-sm:min-h-11`}
                     >
                       <ArrowUpDown className="w-4 h-4 mr-2" />
                       Oldest
@@ -229,7 +229,7 @@ function FavoriteActorsPage() {
                         sortBy === "name"
                           ? "bg-cinehub-accent text-slate-950 hover:bg-cinehub-accent/90"
                           : "bg-bg-card/50 text-white hover:bg-bg-card hover:text-cinehub-accent"
-                      } border-cinehub-accent/30 cursor-pointer transition-colors`}
+                      } border-cinehub-accent/30 cursor-pointer transition-colors max-sm:min-h-11`}
                     >
                       <Filter className="w-4 h-4 mr-2" />
                       A-Z
@@ -245,7 +245,7 @@ function FavoriteActorsPage() {
                         viewMode === "grid"
                           ? "bg-cinehub-accent text-slate-950 hover:bg-cinehub-accent/90"
                           : "bg-bg-card/50 text-white hover:bg-bg-card hover:text-cinehub-accent"
-                      } border-cinehub-accent/30 cursor-pointer transition-colors`}
+                      } border-cinehub-accent/30 cursor-pointer transition-colors max-sm:min-h-11 max-sm:min-w-11`}
                       aria-label="Show favorite actors as grid"
                       title="Grid view"
                     >
@@ -259,7 +259,7 @@ function FavoriteActorsPage() {
                         viewMode === "list"
                           ? "bg-cinehub-accent text-slate-950 hover:bg-cinehub-accent/90"
                           : "bg-bg-card/50 text-white hover:bg-bg-card hover:text-cinehub-accent"
-                      } border-cinehub-accent/30 cursor-pointer transition-colors`}
+                      } border-cinehub-accent/30 cursor-pointer transition-colors max-sm:min-h-11 max-sm:min-w-11`}
                       aria-label="Show favorite actors as list"
                       title="List view"
                     >
@@ -390,7 +390,7 @@ function FavoriteActorsPage() {
                             size="icon"
                             disabled={removingActorId === actor.actor_id}
                             onClick={() => handleRemoveActor(actor)}
-                            className="h-8 w-8 shrink-0 rounded-lg text-red-300 hover:bg-red-500/10 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="size-11 shrink-0 rounded-lg text-red-300 sm:size-8 hover:bg-red-500/10 hover:text-red-200 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label={`Remove ${actor.name}`}
                           >
                             <Trash2 className="h-4 w-4" />

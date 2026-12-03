@@ -77,7 +77,7 @@ export default function LoginForm() {
         <Link href="/home">
           <Button
             variant="ghost"
-            className="flex min-h-10 items-center rounded-full px-3 text-muted-foreground transition-colors hover:text-foreground"
+            className="flex min-h-11 items-center rounded-full sm:min-h-10 px-3 text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             <span className="text-sm hidden sm:inline">Return to Main Page</span>
@@ -214,7 +214,7 @@ export default function LoginForm() {
               <div className="text-right">
                 <Link
                   href="/forgot-password"
-                  className="inline-flex min-h-10 items-center text-sm text-primary transition-colors hover:text-primary/80 hover:underline"
+                  className="inline-flex min-h-11 items-center text-sm sm:min-h-10 text-primary transition-colors hover:text-primary/80 hover:underline"
                 >
                   Forgot your password?
                 </Link>
@@ -251,7 +251,7 @@ export default function LoginForm() {
                     event.preventDefault();
                     router.push(registerHref());
                   }}
-                  className="inline-flex min-h-10 items-center text-sm font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
+                  className="inline-flex min-h-11 items-center text-sm sm:min-h-10 font-medium text-primary transition-colors hover:text-primary/80 hover:underline"
                 >
                   Create Account
                 </Link>

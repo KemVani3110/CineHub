@@ -225,7 +225,7 @@ export default function WatchTVEpisodePage() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 shrink-0 cursor-pointer rounded-full text-foreground transition-all duration-200 hover:scale-105 hover:bg-accent/20 hover:text-accent"
+              className="h-11 w-11 shrink-0 cursor-pointer rounded-full sm:h-10 sm:w-10 text-foreground transition-all duration-200 hover:scale-105 hover:bg-accent/20 hover:text-accent"
               onClick={() => router.push(`/tv/${id}`)}
             >
               <ArrowLeft className="h-4 w-4 sm:h-5 sm:w-5" />
@@ -324,7 +324,7 @@ export default function WatchTVEpisodePage() {
                       });
                     }
                   }}
-                  className="h-9 w-9 shrink-0 border-foreground/15 bg-foreground/5 sm:hidden"
+                  className="watch-fullscreen size-11 shrink-0 border-foreground/15 bg-foreground/5"
                 >
                   <Maximize className="h-4 w-4" />
                 </Button>
@@ -336,7 +336,7 @@ export default function WatchTVEpisodePage() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 cursor-pointer rounded-full text-foreground transition-all duration-200 hover:bg-accent/20 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-11 w-11 cursor-pointer rounded-full sm:h-10 sm:w-10 text-foreground transition-all duration-200 hover:bg-accent/20 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   const newEpisode = Number(episodeNumber) - 1;
                   router.push(
@@ -350,7 +350,7 @@ export default function WatchTVEpisodePage() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-10 w-10 cursor-pointer rounded-full text-foreground transition-all duration-200 hover:bg-accent/20 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
+                className="h-11 w-11 cursor-pointer rounded-full sm:h-10 sm:w-10 text-foreground transition-all duration-200 hover:bg-accent/20 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50"
                 onClick={() => {
                   const newEpisode = Number(episodeNumber) + 1;
                   router.push(

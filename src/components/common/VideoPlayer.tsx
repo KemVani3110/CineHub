@@ -174,7 +174,7 @@ export function VideoPlayer({
       <div
         id="stream-player"
         className={cn(
-          "relative aspect-video w-full overflow-hidden rounded-xl border border-slate-700/50 bg-black shadow-2xl sm:aspect-[21/9] sm:rounded-2xl",
+          "watch-player-frame relative aspect-video w-full overflow-hidden rounded-xl border border-slate-700/50 bg-black shadow-2xl sm:aspect-[21/9] sm:rounded-2xl",
           frameClassName,
         )}
       >
@@ -249,7 +249,7 @@ export function VideoPlayer({
             {sources.map((source) => source.type === "external" ? (
               <a
                 key={source.url}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-300 hover:border-teal-400"
+                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm sm:min-h-0 text-slate-300 hover:border-teal-400"
                 href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -261,7 +261,7 @@ export function VideoPlayer({
               <button
                 key={source.url}
                 aria-pressed={source.url === selectedSource?.url}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-300 hover:border-teal-400 aria-pressed:border-teal-400 aria-pressed:bg-teal-400/10 aria-pressed:text-teal-200"
+                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm sm:min-h-0 text-slate-300 hover:border-teal-400 aria-pressed:border-teal-400 aria-pressed:bg-teal-400/10 aria-pressed:text-teal-200"
                 onClick={() => {
                   setSourceUrl(source.url);
                   setFailed(false);
@@ -285,9 +285,9 @@ export function VideoPlayer({
             </p>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-4 text-sm text-slate-300">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-300 sm:gap-4">
           <button
-            className="flex items-center gap-2"
+            className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
             onClick={() => {
               setFailed(false);
               setReload((value) => value + 1);
@@ -298,7 +298,7 @@ export function VideoPlayer({
           </button>
           {selectedSource && (
             <a
-              className="flex items-center gap-2"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
               href={selectedSource.url}
               target="_blank"
               rel="noopener noreferrer"
@@ -310,7 +310,7 @@ export function VideoPlayer({
           {mediaId && mediaType && (
             <button
               aria-expanded={showReport}
-              className="flex items-center gap-2"
+              className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
               onClick={() => setShowReport(!showReport)}
             >
               <Flag size={15} />
@@ -328,7 +328,7 @@ export function VideoPlayer({
           >
             <select
               aria-label="Report reason"
-              className="rounded-lg bg-slate-800 p-2"
+              className="min-h-11 w-full rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:w-auto sm:text-sm"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
             >
@@ -339,14 +339,14 @@ export function VideoPlayer({
               ))}
             </select>
             <input
-              className="min-w-0 flex-1 rounded-lg bg-slate-800 p-2"
+              className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:text-sm"
               aria-label="Optional report note"
               placeholder="Optional note"
               maxLength={240}
               value={reportNote}
               onChange={(event) => setReportNote(event.target.value)}
             />
-            <Button disabled={isReportingSource} type="submit">
+            <Button disabled={isReportingSource} type="submit" className="min-h-11 sm:min-h-0">
               Send report
             </Button>
           </form>
