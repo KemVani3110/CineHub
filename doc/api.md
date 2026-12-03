@@ -1,6 +1,6 @@
 # CineHub API Documentation
 
-This document lists the current Next.js route handlers in CineHub v3.0.1. All routes live under `src/app/api`.
+This document lists the current Next.js route handlers in CineHub v3.0.2. All routes live under `src/app/api`.
 
 ## Auth Routes
 
@@ -200,5 +200,5 @@ If `missing` contains values, add them in Vercel and redeploy.
 ## Vietnamese film schedule
 
 - `GET /api/featured-vietnamese-film` returns the current film for the Vietnam date and falls back to the default rotation.
-- `GET /api/admin/vietnamese-films?date=YYYY-MM-DD` reads the Monday–Sunday schedule containing that date. Admin access is required.
-- `PUT /api/admin/vietnamese-films` saves up to seven dates in the same week using an array of `{ date, movieId }` objects. Set `movieId` to `null` to restore the default rotation for that date. Admin access is required.
+- `GET /api/admin/vietnamese-films?date=YYYY-MM-DD` reads the Monday–Sunday schedule and automatic daily picks for that week. Admin access is required.
+- `PUT /api/admin/vietnamese-films` saves up to seven dates in the same week using an array of `{ date, movieId }` objects. Set `movieId` to `null` to restore the weekly override or the automatic daily pick for that date. Admin access is required.

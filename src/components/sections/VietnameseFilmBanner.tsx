@@ -23,7 +23,7 @@ export default function VietnameseFilmBanner() {
     queryFn: async ({ signal }) => {
       const response = await fetch("/api/featured-vietnamese-film", { signal, cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load the featured film");
-      return (await response.json()) as { day: number; film: VietnameseFilm };
+      return (await response.json()) as { day: number; film: VietnameseFilm | null };
     },
   });
   const featuredFilm = data?.day === day ? data.film : defaultFilmForDay(day);
@@ -48,6 +48,8 @@ export default function VietnameseFilmBanner() {
       document.removeEventListener("visibilitychange", updateFilm);
     };
   }, []);
+
+  if (!featuredFilm) return null;
 
   return (
     <section
