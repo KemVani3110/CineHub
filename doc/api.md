@@ -1,6 +1,6 @@
 # CineHub API Documentation
 
-This document lists the current Next.js route handlers in CineHub v3.1.0. All routes live under `src/app/api`.
+This document lists the current Next.js route handlers in CineHub v3.2.0. All routes live under `src/app/api`.
 
 ## Auth Routes
 
@@ -9,6 +9,7 @@ This document lists the current Next.js route handlers in CineHub v3.1.0. All ro
 | `GET` | `/api/auth/health` | Report whether expected environment variables are present. |
 | `POST` | `/api/auth/register` | Verify the new Firebase user's ID token and initialize the app profile. |
 | `POST` | `/api/auth/login` | Verify a Firebase login token and sync user data. |
+| `POST` | `/api/auth/forgot-password` | Request a Firebase password reset email. Accepted requests use the same response for registered and unregistered addresses. |
 | `POST` | `/api/auth/logout` | End the app session. |
 | `GET` | `/api/auth/me` | Return current authenticated user data. |
 | `POST` | `/api/auth/social-login` | Sync Firebase social login users with the app backend. |

@@ -1,6 +1,6 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.1.0.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.2.0.
 
 ## Home
 
@@ -137,6 +137,7 @@ Admin starts at Dashboard for the most practical operational view.
 | Vietnamese Films | Preview the daily rotation, set daily or weekly overrides, and manage the automatic film pool. |
 | Source Reports | Review reported playback issues and update status. |
 | Contact Messages | Read messages and reply by email. |
+| Notifications | See password reset request counts by hour and when the latest request was made. |
 | Activity Logs | Review admin actions and audit context. |
 | User Avatar | Manage built-in and uploaded avatars. |
 | Settings | Review app, Firebase, TMDB, SMTP, and deployment configuration status. |
