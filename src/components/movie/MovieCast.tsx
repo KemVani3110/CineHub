@@ -1,375 +1,111 @@
-import { TMDBCredits } from "@/types/tmdb";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Users,
-  User,
-  Camera,
-  Award,
-  Star,
-  ChevronRight,
-  Sparkles,
-} from "lucide-react";
-import { getImageUrl } from "@/services/tmdb";
+"use client";
+
 import { useState } from "react";
-import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import {
+  CastSection,
+  CreditPortrait,
+  CreditsEmpty,
+  CreditsSection,
+  CreditsSkeleton,
+} from "@/components/common/DetailCredits";
+import type { TMDBCredits } from "@/types/tmdb";
 
 interface MovieCastProps {
   credits: TMDBCredits | null;
   isLoading?: boolean;
 }
 
-export default function MovieCast({
-  credits,
-  isLoading = false,
-}: MovieCastProps) {
+const keyCrewRoles = [
+  "Director",
+  "Producer",
+  "Executive Producer",
+  "Screenplay",
+  "Writer",
+  "Cinematography",
+  "Music",
+  "Editor",
+];
+const initialCrewCount = 8;
+const departmentPreviewCount = 5;
+
+export default function MovieCast({ credits, isLoading = false }: MovieCastProps) {
   const [showAllCast, setShowAllCast] = useState(false);
   const [showAllCrew, setShowAllCrew] = useState(false);
-  const router = useRouter();
 
-  if (isLoading) {
-    return <CastSkeleton />;
-  }
+  if (isLoading) return <CreditsSkeleton />;
+  if (!credits) return <CreditsEmpty message="No cast information available" />;
 
-  if (!credits) {
-    return (
-      <div className="text-center py-12">
-        <div className="max-w-md mx-auto space-y-4">
-          <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center">
-            <Users className="w-8 h-8 text-slate-400" />
-          </div>
-          <p className="text-text-sub text-lg">No cast information available</p>
-          <p className="text-text-sub/70 text-sm">
-            Cast details will appear here when available
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const displayCast = showAllCast ? credits.cast : credits.cast.slice(0, 12);
-  const keyCrewRoles = [
-    "Director",
-    "Producer",
-    "Executive Producer",
-    "Screenplay",
-    "Writer",
-    "Cinematography",
-    "Music",
-    "Editor",
-  ];
-  const keyCrew = credits.crew.filter((person) =>
-    keyCrewRoles.includes(person.job)
-  );
-  const displayCrew = showAllCrew ? keyCrew : keyCrew.slice(0, 8);
-
-  const CastCard = ({ person }: { person: (typeof credits.cast)[0] }) => {
-    const handleClick = () => {
-      router.push(`/actor/${person.id}`);
-    };
-
-    return (
-      <div className="group cursor-pointer" onClick={handleClick}>
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-bg-card/80 transition-all duration-300 hover:border-cinehub-accent/35 hover:bg-bg-card">
-          {/* Profile Image */}
-          <div className="relative aspect-[4/5] overflow-hidden bg-slate-900">
-            {person.profile_path ? (
-              <Image
-                src={getImageUrl(person.profile_path, "w500")}
-                alt={person.name}
-                fill
-                sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
-                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                loading="lazy"
-              />
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center">
-                <User className="w-12 h-12 text-slate-400" />
-              </div>
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-bg-main/80 via-transparent to-transparent opacity-70" />
-
-            <div className="absolute right-2 top-2 opacity-0 transition-all duration-300 group-hover:opacity-100">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full border border-cinehub-accent/30 bg-slate-950/70 backdrop-blur-sm">
-                <Sparkles className="w-4 h-4 text-cinehub-accent" />
-              </div>
-            </div>
-          </div>
-
-          {/* Info */}
-          <div className="space-y-1.5 p-3">
-            <h4 className="line-clamp-1 text-sm font-semibold leading-tight text-text-main transition-colors duration-300 group-hover:text-cinehub-accent">
-              {person.name}
-            </h4>
-            <p className="text-text-sub text-xs leading-tight line-clamp-2">
-              {person.character}
-            </p>
-            {person.popularity && (
-              <div className="flex w-fit items-center gap-1.5 rounded-full border border-cinehub-accent/20 bg-cinehub-accent/10 px-2 py-1">
-                <Star className="w-3 h-3 text-cinehub-accent fill-current" />
-                <span className="text-xs text-text-sub/80 font-medium">
-                  {person.popularity.toFixed(1)}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const CrewCard = ({ person }: { person: (typeof credits.crew)[0] }) => (
-    <div className="group cursor-pointer">
-      <Card className="bg-gradient-to-br from-bg-card to-bg-card/50 border-border hover:border-cinehub-accent/40 transition-all duration-300 group-hover:shadow-lg group-hover:shadow-cinehub-accent/10">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-4">
-            {/* Profile Image */}
-            <div className="relative w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-slate-700 to-slate-800 flex-shrink-0 border-2 border-transparent group-hover:border-cinehub-accent/30 transition-all duration-300">
-              {person.profile_path ? (
-                <img
-                  src={getImageUrl(person.profile_path, "w500")}
-                  alt={person.name}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center">
-                  <User className="w-8 h-8 text-slate-400" />
-                </div>
-              )}
-              {/* Ring effect */}
-              <div className="absolute inset-0 rounded-full ring-2 ring-transparent group-hover:ring-cinehub-accent/20 transition-all duration-300" />
-            </div>
-
-            {/* Info */}
-            <div className="flex-1 min-w-0 space-y-2">
-              <h4 className="font-semibold text-text-main text-base leading-tight group-hover:text-cinehub-accent transition-colors duration-300">
-                {person.name}
-              </h4>
-              <Badge
-                variant="outline"
-                className="border-cinehub-accent/40 text-cinehub-accent text-xs bg-cinehub-accent/10 hover:bg-cinehub-accent/20 transition-colors duration-300"
-              >
-                {person.job}
-              </Badge>
-              {person.department && person.department !== person.job && (
-                <p className="text-text-sub text-xs">{person.department}</p>
-              )}
-            </div>
-
-            {/* Arrow indicator */}
-            <div className="opacity-0 group-hover:opacity-100 transition-all duration-300 transform translate-x-2 group-hover:translate-x-0">
-              <ChevronRight className="w-4 h-4 text-cinehub-accent" />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
+  const keyCrew = credits.crew.filter((person) => keyCrewRoles.includes(person.job));
+  const displayCrew = showAllCrew ? keyCrew : keyCrew.slice(0, initialCrewCount);
+  const departments = Array.from(new Set(credits.crew.map((person) => person.department)));
 
   return (
-    <div className="space-y-10">
-      {/* Cast Section */}
-      <Card className="bg-gradient-to-br from-bg-card/80 to-bg-card/40 border-border backdrop-blur-sm shadow-2xl">
-        <CardContent className="p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div className="space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-bold text-text-main flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cinehub-accent/25 to-cinehub-accent/10 border border-cinehub-accent/25 flex items-center justify-center shadow-lg shadow-cinehub-accent/10">
-                  <Users className="w-5 h-5 text-cinehub-accent" />
-                </div>
-                Main Cast
-                <Badge
-                  variant="secondary"
-                  className="bg-cinehub-accent/10 text-cinehub-accent border-cinehub-accent/30 hidden sm:inline-flex"
-                >
-                  {credits.cast.length} members
-                </Badge>
-              </h3>
-              <p className="text-text-sub text-sm">
-                Meet the talented actors bringing this story to life
-              </p>
-            </div>
+    <div className="mx-auto max-w-7xl space-y-8 sm:space-y-10">
+      <CastSection cast={credits.cast} expanded={showAllCast} onToggle={() => setShowAllCast((value) => !value)} />
 
-            {credits.cast.length > 12 && (
-              <Button
-                variant="ghost"
-                onClick={() => setShowAllCast(!showAllCast)}
-                className="text-cinehub-accent hover:text-cinehub-accent-hover hover:bg-cinehub-accent/10 border border-cinehub-accent/20 hover:border-cinehub-accent/40 transition-all duration-300 cursor-pointer group self-start sm:self-auto"
-              >
-                {showAllCast
-                  ? "Show Less"
-                  : `Show All (${credits.cast.length})`}
-                <ChevronRight
-                  className={`w-4 h-4 ml-2 transition-transform duration-300 ${
-                    showAllCast ? "rotate-90" : "group-hover:translate-x-1"
-                  }`}
-                />
-              </Button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
-            {displayCast.map((person, index) => (
-              <CastCard key={`${person.id}-${index}`} person={person} />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Crew Section */}
-      <Card className="bg-gradient-to-br from-bg-card/80 to-bg-card/40 border-border backdrop-blur-sm shadow-2xl">
-        <CardContent className="p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div className="space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-bold text-text-main flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cinehub-accent/25 to-cinehub-accent/10 border border-cinehub-accent/25 flex items-center justify-center shadow-lg shadow-cinehub-accent/10">
-                  <Camera className="w-5 h-5 text-cinehub-accent" />
-                </div>
-                Key Crew
-                <Badge
-                  variant="secondary"
-                  className="bg-cinehub-accent/10 text-cinehub-accent border-cinehub-accent/30 hidden sm:inline-flex"
-                >
-                  {keyCrew.length} professionals
-                </Badge>
-              </h3>
-              <p className="text-text-sub text-sm">
-                The creative minds behind the scenes
-              </p>
-            </div>
-
-            {keyCrew.length > 8 && (
-              <Button
-                variant="ghost"
-                onClick={() => setShowAllCrew(!showAllCrew)}
-                className="text-cinehub-accent hover:text-cinehub-accent-hover hover:bg-cinehub-accent/10 border border-cinehub-accent/20 hover:border-cinehub-accent/40 transition-all duration-300 cursor-pointer group self-start sm:self-auto"
-              >
-                {showAllCrew ? "Show Less" : `Show All (${keyCrew.length})`}
-                <ChevronRight
-                  className={`w-4 h-4 ml-2 transition-transform duration-300 ${
-                    showAllCrew ? "rotate-90" : "group-hover:translate-x-1"
-                  }`}
-                />
-              </Button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+      <CreditsSection
+        title="Key Crew"
+        count={keyCrew.length}
+        onToggle={keyCrew.length > initialCrewCount ? () => setShowAllCrew((value) => !value) : undefined}
+        expanded={showAllCrew}
+      >
+        {displayCrew.length ? (
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {displayCrew.map((person, index) => (
-              <CrewCard
-                key={`${person.credit_id}-${person.id}-${index}`}
-                person={person}
-              />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Additional Crew by Department */}
-      {credits.crew.length > keyCrew.length && (
-        <Card className="bg-gradient-to-br from-bg-card/80 to-bg-card/40 border-border backdrop-blur-sm shadow-2xl">
-          <CardContent className="p-6 sm:p-8">
-            <div className="mb-8 space-y-2">
-              <h3 className="text-2xl sm:text-3xl font-bold text-text-main flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cinehub-accent/25 to-cinehub-accent/10 border border-cinehub-accent/25 flex items-center justify-center shadow-lg shadow-cinehub-accent/10">
-                  <Award className="w-5 h-5 text-cinehub-accent" />
-                </div>
-                Crew by Department
-              </h3>
-              <p className="text-text-sub text-sm">
-                Complete crew organized by their expertise
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {Array.from(
-                new Set(credits.crew.map((person) => person.department))
-              ).map((department) => {
-                const departmentCrew = credits.crew.filter(
-                  (person) => person.department === department
-                );
-                return (
-                  <div key={department} className="group cursor-pointer">
-                    <div className="bg-gradient-to-br from-cinehub-accent/10 to-cinehub-accent/5 border border-cinehub-accent/20 rounded-xl p-5 space-y-4 hover:border-cinehub-accent/40 hover:bg-cinehub-accent/10 transition-all duration-300">
-                      <div className="flex items-center justify-between">
-                        <h4 className="text-lg font-semibold text-cinehub-accent group-hover:text-cinehub-accent-hover transition-colors duration-300">
-                          {department}
-                        </h4>
-                        <Badge
-                          variant="outline"
-                          className="text-xs bg-cinehub-accent/10 border-cinehub-accent/30 text-cinehub-accent"
-                        >
-                          {departmentCrew.length}
-                        </Badge>
-                      </div>
-
-                      <div className="space-y-3">
-                        {departmentCrew.slice(0, 5).map((person, index) => (
-                          <div
-                            key={`${person.credit_id}-${person.id}-${index}`}
-                            className="flex justify-between items-center text-sm py-2 px-3 rounded-lg bg-bg-main/30 hover:bg-bg-main/50 transition-colors duration-200 cursor-pointer"
-                          >
-                            <span className="text-text-main font-medium">
-                              {person.name}
-                            </span>
-                            <span className="text-text-sub text-xs bg-bg-card/50 px-2 py-1 rounded-md">
-                              {person.job}
-                            </span>
-                          </div>
-                        ))}
-                        {departmentCrew.length > 5 && (
-                          <div className="text-center py-2">
-                            <span className="text-xs text-text-sub/70 italic bg-bg-main/20 px-3 py-1 rounded-full">
-                              +{departmentCrew.length - 5} more professionals
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
+              <li key={`${person.credit_id}-${person.id}-${index}`} className="min-w-0">
+                <Link
+                  href={`/actor/${person.id}`}
+                  prefetch={false}
+                  className="group flex h-full min-w-0 items-center gap-3 rounded-xl border border-border bg-bg-card/70 p-3.5 transition-colors hover:border-cinehub-accent/55 hover:bg-bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinehub-accent sm:p-4"
+                >
+                  <CreditPortrait path={person.profile_path ?? null} compact />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-semibold text-text-main transition-colors group-hover:text-cinehub-accent sm:text-base">{person.name}</p>
+                    <p className="mt-0.5 break-words text-xs font-medium text-cinehub-accent sm:text-sm">{person.job}</p>
+                    {person.department && person.department !== person.job && (
+                      <p className="mt-0.5 break-words text-xs text-text-sub">{person.department}</p>
+                    )}
                   </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
-}
-
-function CastSkeleton() {
-  return (
-    <div className="space-y-10">
-      <Card className="bg-gradient-to-br from-bg-card/80 to-bg-card/40 border-border backdrop-blur-sm">
-        <CardContent className="p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div className="flex items-center gap-3">
-              <div className="skeleton w-10 h-10 rounded-xl bg-gradient-to-br from-bg-card via-border to-bg-card animate-pulse" />
-              <div className="space-y-2">
-                <div className="skeleton h-8 w-32 rounded-lg bg-gradient-to-r from-bg-card to-border" />
-                <div className="skeleton h-4 w-48 rounded-lg bg-gradient-to-r from-bg-card to-border" />
-              </div>
-            </div>
-            <div className="skeleton h-10 w-32 rounded-lg bg-gradient-to-r from-bg-card to-border" />
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div
-                key={i}
-                className="space-y-4 animate-pulse"
-                style={{ animationDelay: `${i * 0.1}s` }}
-              >
-                <div className="skeleton aspect-[3/4] w-full rounded-xl bg-gradient-to-br from-bg-card via-border to-bg-card" />
-                <div className="skeleton h-4 w-3/4 rounded-lg bg-gradient-to-r from-bg-card to-border" />
-                <div className="skeleton h-3 w-1/2 rounded-lg bg-gradient-to-r from-bg-card to-border" />
-              </div>
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-sub transition-colors group-hover:text-cinehub-accent group-focus-visible:text-cinehub-accent" />
+                </Link>
+              </li>
             ))}
-          </div>
-        </CardContent>
-      </Card>
+          </ul>
+        ) : <CreditsEmpty message="No key crew information available" />}
+      </CreditsSection>
+
+      {credits.crew.length > keyCrew.length && (
+        <CreditsSection title="Crew by Department">
+          <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {departments.map((department) => {
+              const people = credits.crew.filter((person) => person.department === department);
+              return (
+                <li key={department} className="min-w-0 overflow-hidden rounded-xl border border-border bg-bg-card/55">
+                  <div className="flex items-center justify-between gap-2 border-b border-border bg-bg-card px-3.5 py-3 sm:px-4">
+                    <h3 className="min-w-0 break-words text-sm font-semibold text-text-main">{department}</h3>
+                    <span className="shrink-0 rounded-md bg-cinehub-accent/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-cinehub-accent">{people.length}</span>
+                  </div>
+                  <ul className="divide-y divide-border/70 px-3.5 sm:px-4">
+                    {people.slice(0, departmentPreviewCount).map((person, index) => (
+                      <li key={`${person.credit_id}-${person.id}-${index}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] gap-2 py-2.5">
+                        <span className="min-w-0 break-words text-sm font-medium text-text-main">{person.name}</span>
+                        <span className="min-w-0 break-words text-right text-xs leading-5 text-text-sub">{person.job}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {people.length > departmentPreviewCount && (
+                    <p className="border-t border-border px-3.5 py-2.5 text-xs text-text-sub sm:px-4">
+                      +{people.length - departmentPreviewCount} more
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </CreditsSection>
+      )}
     </div>
   );
 }

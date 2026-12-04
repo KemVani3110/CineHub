@@ -7,7 +7,7 @@
 <h3 align="center">A production-style movie and TV discovery platform built with Next.js, Firebase, Firestore, TMDB, and Vercel.</h3>
 
 <p align="center">
-  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.0.2-14b8a6?style=for-the-badge" /></a>
+  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.0.3-14b8a6?style=for-the-badge" /></a>
   <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.19-black?style=for-the-badge&logo=nextdotjs" /></a>
   <a href="#"><img alt="React" src="https://img.shields.io/badge/React-19.1.8-61dafb?style=for-the-badge&logo=react&logoColor=111827" /></a>
   <a href="#"><img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-f59e0b?style=for-the-badge&logo=firebase&logoColor=111827" /></a>
@@ -215,10 +215,10 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 ## Current Version
 
 ```text
-3.0.2
+3.0.3
 ```
 
-Version 3.0.2 rotates the featured Vietnamese film daily. Admins can override individual dates or a whole week and preview the banner while keeping original Vietnamese film titles.
+Version 3.0.3 refreshes the Cast & Crew and Trailers & Clips tabs with compact layouts, responsive trailer playback, and links from Key Crew cards to person profiles.
 
 Version 3.0.0 updates account navigation, Watchlist, History, and Reviews. It adds redesigned Search, persistent Explore filters, episode notifications for followed series, and additional streaming sources.
 
