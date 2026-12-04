@@ -20,13 +20,6 @@ CineHub is a personal final project by Huynh Chu Minh Khoi. It is designed like 
 
 The project is Firebase-first. Authentication, profiles, watch data, admin data, notifications, contact messages, source reports, ratings, reviews, and activity logs are stored in Firebase Authentication and Firestore. The app no longer uses MySQL, NextAuth, or legacy JWT authentication.
 
-## Live Product Goals
-
-- Provide a polished portfolio-grade movie and TV web app.
-- Keep user workflows realistic: login, watchlist, history, profile, contact, reports, and admin review.
-- Keep deploy flow simple on Vercel with Firebase, TMDB, and SMTP environment variables.
-- Keep future upgrades easy through documented architecture and route boundaries.
-
 ## Highlights
 
 | Area | Current Support |
@@ -63,7 +56,10 @@ The project is Firebase-first. Authentication, profiles, watch data, admin data,
 - Home recommendations with watchlist/history signals and trending fallbacks.
 - Explore page with movie/TV tabs, responsive filters, genres, year, runtime, date range, and Vietnamese genre support.
 - Search page with movie, TV, and people discovery.
-- Detail tabs for overview, cast, reviews, photos/videos, seasons, and similar content.
+- Movie and TV detail pages with a full Overview, Cast & Crew, Reviews, Trailers & Clips, and similar titles. TV detail also includes Seasons.
+- The responsive Overview adds production facts, directors or series creators, and TV air dates when available.
+- Reviews combine CineHub and TMDB entries. **Write a review** and **Edit your review** open the **Your rating** editor on the same detail page.
+- The Vietnamese film banner rotates daily in Vietnam time. Admin can set a daily or weekly override and manage the automatic pool.
 
 ### Watch Experience
 
@@ -137,18 +133,12 @@ cinehub/
 
 ## Quick Start
 
-```bash
-npm install
-npm run dev
-```
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env.local` and fill in your Firebase and TMDB configuration. Configure SMTP to test contact email.
+3. Run `npm run dev` in PowerShell or Command Prompt. On macOS or Linux, run `npx next dev`.
+4. Open [localhost:3000](http://localhost:3000).
 
-Open:
-
-```text
-http://localhost:3000
-```
-
-For full local setup, read [doc/setup.md](./doc/setup.md).
+For the complete configuration and verification steps, see the [setup guide](./doc/setup.md).
 
 ## Required Environment Variables
 
@@ -174,7 +164,6 @@ NEXT_PUBLIC_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p
 # App
 NEXT_PUBLIC_APP_URL=
 NEXT_PUBLIC_APP_NAME=CineHub
-ADMIN_EMAIL=
 
 # Contact email
 SMTP_HOST=smtp.gmail.com
@@ -218,7 +207,13 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 3.1.0
 ```
 
-Version 3.1.0 refreshes movie and TV detail pages with a responsive Overview and a dedicated Reviews list. The Reviews tab opens the existing rating editor for writing or editing your own review.
+Version 3.1.0 refreshes movie and TV detail pages. Overview retains the full synopsis and displays four quick facts in a two-column mobile grid. Reviews uses one list with CineHub and TMDB labels, and review actions open the shared editor.
+
+Version 3.0.3 redesigned Cast & Crew and Trailers & Clips, including responsive trailer playback and links from Key Crew to person profiles.
+
+Version 3.0.2 restored the Vietnamese Films admin tools and added a daily automatic rotation, manual overrides, and a banner preview.
+
+Version 3.0.1 aligned Watchlist cards with the shared catalog cards and switched the Vietnamese Films admin interface to English.
 
 Version 3.0.0 updates account navigation, Watchlist, History, and Reviews. It adds redesigned Search, persistent Explore filters, episode notifications for followed series, and additional streaming sources.
 

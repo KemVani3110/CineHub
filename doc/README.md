@@ -38,7 +38,7 @@ This folder contains the main technical documentation for CineHub v3.1.0.
 | Firebase client | `NEXT_PUBLIC_FIREBASE_API_KEY` | Browser auth and Firebase client SDK. |
 | Firebase Admin | `FIREBASE_PRIVATE_KEY` | Server auth checks and Firestore admin reads/writes. |
 | TMDB | `NEXT_PUBLIC_TMDB_API_KEY` | Media discovery, detail, images, trailers, and search. |
-| App | `NEXT_PUBLIC_APP_URL`, `ADMIN_EMAIL` | Metadata, deploy URL, admin authorization. |
+| App | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_APP_NAME` | Public base URL and display configuration. |
 | SMTP | `SMTP_HOST`, `SMTP_PASS` | Contact form and admin replies. |
 
 ## Maintenance Rules
@@ -46,5 +46,6 @@ This folder contains the main technical documentation for CineHub v3.1.0.
 - Keep `README.md` useful for GitHub visitors.
 - Keep `doc/` focused on setup, deploy, architecture, and API.
 - Keep `docs/FEATURE_GUIDE.md` focused on feature behavior.
-- Bump `package.json`, `package-lock.json`, and `src/lib/app-info.ts` for major user-facing app updates.
+- Keep `package.json`, `package-lock.json`, `src/lib/app-info.ts`, and the documented version in sync for releases.
+- Check the current branch, local changes, and upstream before editing on either development machine. If the branch is behind, pull with `git pull --ff-only` when the working tree allows it. Fetch again before pushing.
 - Do not put real secrets in documentation.

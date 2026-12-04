@@ -1,6 +1,6 @@
 # CineHub Deployment Guide
 
-CineHub is designed for Vercel. Production requires Firebase Authentication, Firestore, Firebase Admin, TMDB, and SMTP contact email.
+CineHub v3.1.0 is designed for Vercel. Use Firebase Authentication and Firestore for account and app data, TMDB for catalog data, and SMTP for contact email delivery.
 
 ## Production Checklist
 
@@ -43,7 +43,6 @@ NEXT_PUBLIC_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p
 # App
 NEXT_PUBLIC_APP_URL=https://your-vercel-domain.vercel.app
 NEXT_PUBLIC_APP_NAME=CineHub
-ADMIN_EMAIL=
 
 # Contact email
 SMTP_HOST=smtp.gmail.com
@@ -62,7 +61,6 @@ Mark these as Sensitive in Vercel:
 - `FIREBASE_ADMIN_PROJECT_ID`
 - `FIREBASE_CLIENT_EMAIL`
 - `FIREBASE_PRIVATE_KEY`
-- `ADMIN_EMAIL`
 - `SMTP_USER`
 - `SMTP_PASS`
 - `CONTACT_FROM_EMAIL`
@@ -153,14 +151,9 @@ Contact behavior in production:
 
 ## Deploy Steps
 
-```bash
-git status
-git add .
-git commit -m "Update project documentation"
-git push
-```
+Confirm the intended commit is on the GitHub branch configured for production. For this repository, the working branch is `master`. Verify the production branch in Vercel before relying on a push to deploy.
 
-Then in Vercel:
+In Vercel:
 
 1. Import the GitHub repository.
 2. Select the Next.js preset.
@@ -177,10 +170,10 @@ Then in Vercel:
 | Firebase Data | Profile, avatar, watchlist, history, ratings, reviews, favorite actors. |
 | Home | Hero loads quickly, recommendations render, notifications open. |
 | Explore/Search | Filters, tabs, search results, actor results. |
-| Detail Pages | Movie/TV availability labels, trailer section, cast cards, similar content. |
+| Detail Pages | Overview on mobile, Cast & Crew links, Reviews linking to Your rating, Trailers & Clips on portrait and landscape screens, and TV Seasons. |
 | Watch Pages | Movie player, TV episode player, source menu, theater mode, report source. |
 | Contact | Submit contact form and receive email. |
-| Admin | Dashboard, analytics, users, source reports, contact inbox, activity logs, avatars, settings. |
+| Admin | Dashboard, Operations, analytics, users, source reports, contact inbox, activity logs, avatars, settings, and Vietnamese Films. |
 | SEO | Metadata, sitemap, robots, social preview text. |
 
 ## Troubleshooting

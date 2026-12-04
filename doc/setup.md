@@ -6,7 +6,7 @@ This guide explains how to run CineHub v3.1.0 locally. CineHub uses Firebase Aut
 
 | Requirement | Recommended |
 | --- | --- |
-| Node.js | 18 or newer |
+| Node.js | 22 recommended |
 | Package manager | npm |
 | Auth and database | Firebase project with Authentication and Firestore |
 | Server admin access | Firebase Admin service account |
@@ -16,16 +16,18 @@ This guide explains how to run CineHub v3.1.0 locally. CineHub uses Firebase Aut
 ## 1. Install
 
 ```bash
-git clone <repository-url>
-cd cinehub
-npm install
+git clone https://github.com/KemVani3110/CineHub.git
+cd CineHub
+npm ci
 ```
 
 If the project is already on your machine:
 
 ```powershell
-cd C:\InternFE\FinalProject\cinehub
-npm install
+git status --short --branch
+git fetch
+git pull --ff-only
+npm ci
 ```
 
 ## 2. Create `.env.local`
@@ -68,7 +70,6 @@ NEXT_PUBLIC_TMDB_IMAGE_BASE_URL=https://image.tmdb.org/t/p
 # App
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_APP_NAME=CineHub
-ADMIN_EMAIL=
 
 # Contact email
 SMTP_HOST=smtp.gmail.com
@@ -90,7 +91,6 @@ Variable notes:
 | `FIREBASE_PRIVATE_KEY` | Firebase Admin private key. | No |
 | `NEXT_PUBLIC_TMDB_*` | TMDB metadata and image config. | Yes |
 | `NEXT_PUBLIC_APP_URL` | Base URL for metadata, sitemap, redirects, and deploy checks. | Yes |
-| `ADMIN_EMAIL` | Primary admin account email. | No |
 | `SMTP_*` | SMTP transport for contact and admin replies. | No |
 | `CONTACT_FROM_EMAIL` | Sender address for contact emails. | No |
 | `CONTACT_TO_EMAIL` | Inbox that receives contact messages. | No |
@@ -107,6 +107,8 @@ In Firebase Console:
 6. Create a Firestore database.
 7. Publish `firestore.rules`.
 8. Generate a Firebase Admin service account key.
+
+Admin access uses the app user's Firestore role. For the project owner, check that the user's `users/{firebaseUid}` record has `role: "admin"` and is active.
 
 Firebase Admin values:
 
@@ -160,6 +162,8 @@ The contact workflow:
 npm run dev
 ```
 
+The npm development script uses Windows shell syntax. On macOS or Linux, run `npx next dev`.
+
 Open:
 
 ```text
@@ -173,8 +177,8 @@ After the app starts, test:
 - `/home`: hero, recommended section, navigation, notification bell.
 - `/explore`: filters, movie/TV tabs, responsive grid.
 - `/search`: movie, TV, and people search.
-- `/movie/[id]`: overview, trailer, cast, reviews, media, similar movies.
-- `/tv/[id]`: overview, seasons, trailer, cast, reviews, media, similar shows.
+- `/movie/1726`: Overview, Cast & Crew, Reviews, Trailers & Clips, and Similar Movies.
+- `/tv/1399`: TV detail tabs, including Seasons. On both detail pages, check the mobile Overview grid and the Reviews link back to the **Your rating** editor.
 - `/watch-movie/[id]`: player, source menu, report button.
 - `/watch-tv/[id]/season/[seasonNumber]/episode/[episodeNumber]`: player and episode history.
 - `/watchlist`: add/remove saved titles.
@@ -182,7 +186,7 @@ After the app starts, test:
 - `/profile`: profile stats, avatar picker, security panel.
 - `/api/recommendations/signals`: authenticated rating and favorite actor signals for recommendations.
 - `/contact`: contact form, Firestore save, email send.
-- `/admin`: dashboard, analytics, users, reports, contact inbox, logs, avatars, settings.
+- `/admin`: dashboard, analytics, users, reports, contact inbox, logs, avatars, settings, and the Vietnamese Films schedule.
 
 ## Scripts
 
@@ -200,6 +204,6 @@ After the app starts, test:
 | Firebase private key error | Keep escaped `\n` newlines in `FIREBASE_PRIVATE_KEY`. |
 | Google login blocked | Add the local or deployed domain in Firebase authorized domains. |
 | Contact email fails | Check `SMTP_*`, use a Gmail App Password, and verify `CONTACT_FROM_EMAIL`. |
-| Admin redirects to login | Confirm the logged-in account matches `ADMIN_EMAIL` or admin role logic. |
+| Admin redirects to login | Sign in and check that the matching active Firebase-linked user document has the `admin` role. |
 | Movie data missing | Confirm TMDB key and base URLs. |
 | Watch source opens wrong title | Use the report source flow so admin can review and source ranking can adjust. |

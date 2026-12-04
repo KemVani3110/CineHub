@@ -85,6 +85,8 @@ Firestore stores these app domains:
 | Contact messages | Public contact form submissions and admin replies. |
 | Admin logs | Operational activity logs and audit context. |
 | Avatars | Built-in and uploaded avatar metadata. |
+| Vietnamese film schedule | Date-specific and weekly overrides, automatic daily picks, and the enabled film pool. |
+| Series follows | Followed shows and separate episode-release and source alert preferences. |
 
 ## TMDB Data Flow
 
@@ -95,13 +97,20 @@ TMDB provides public media metadata:
 - actor/person detail and combined credits
 - seasons and episodes
 - credits and cast
-- trailers and videos
+- trailers and clips
 - images
 - reviews
 - similar content
 - search results
 
 The service layer should fail softly where possible so the app can keep rendering useful UI even if a TMDB request fails.
+
+## Detail Pages And Reviews
+
+- Movie and TV pages share the Overview layout, cast presentation, review list, and trailer dialog. Series detail also has a separate Seasons tab.
+- The Reviews tab merges public CineHub entries from `GET /api/reviews` with TMDB reviews attached to the detail response. It sorts by date and paginates the combined list on the client.
+- The personal editor under the playback actions loads the signed-in user's rating from `/api/ratings`. Both rating and review updates go through this route. A successful mutation updates the personal rating cache and invalidates the public review list.
+- The admin Vietnamese Films screen and the public banner use the same scheduler. It resolves date overrides, then weekly overrides, then daily automatic picks using Vietnam time.
 
 ## Watch Source Flow
 
@@ -234,7 +243,6 @@ Keep `NEXT_PUBLIC_APP_URL` accurate in production so metadata, sitemap, and robo
 | Public TMDB | `NEXT_PUBLIC_TMDB_API_KEY` | Yes |
 | Firebase Admin | `FIREBASE_PRIVATE_KEY` | No |
 | Contact SMTP | `SMTP_PASS` | No |
-| Admin config | `ADMIN_EMAIL` | No |
 
 ## Security Notes
 
@@ -244,20 +252,3 @@ Keep `NEXT_PUBLIC_APP_URL` accurate in production so metadata, sitemap, and robo
 - Keep Firestore rules aligned with frontend behavior.
 - Protect admin pages and admin APIs with Firebase Admin checks.
 - Never expose SMTP passwords or Firebase Admin keys in client components.
-
-## Current Version Focus
-
-Version 2.13.0 adds a Firestore-backed Vietnamese film schedule, a Continue Watching row, and streamlined admin work queues.
-
-Version 2.12.0 focuses on:
-
-- smarter notification bell
-- upgraded history
-- profile stats and activity timeline
-- movie/TV detail availability labels
-- trailer-first media sections
-- compact actor cards
-- documented deployment and maintenance flows
-- source health monitoring
-- recommendation signals from ratings and favorite actors
-- lightweight TMDB request caching

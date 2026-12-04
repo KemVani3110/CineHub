@@ -6,7 +6,7 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 
 - Continue Watching links signed-in users to recently opened films and episodes.
 - Movie and TV shelves use distinct full-width parallax backdrops. Recent viewing takes priority, with daily picks from each shelf filling the remaining slots.
-- The Vietnamese film banner changes at midnight in Vietnam. Admins can override the rotating selection for any date.
+- The Vietnamese film banner rotates at midnight in Vietnam. Automatic picks use the full enabled pool before repeating. A manual date takes precedence over a manual week, then the automatic pick applies.
 - Hero section renders with a stable fallback-backed item so the first screen does not wait for every below-fold request.
 - Recommended section uses user watchlist/history signals when available and trending fallbacks when needed.
 - Recommendations also use high ratings, favorite actors, and genre taste signals when available.
@@ -28,13 +28,14 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 
 ## Movie And TV Detail
 
-- Released titles show `Available to watch`.
-- Future titles show `Coming soon`.
+- Released titles show `Available to watch` on the detail page. The player resolves sources when opened, so the label does not confirm a working stream.
+- Future titles with a known release or premiere date show `Coming soon`.
 - Upcoming titles use trailer mode when a TMDB trailer exists.
-- Detail pages include Overview, Cast & Crew, Reviews, Trailers & Clips, and similar content. The Reviews tab shows CineHub and TMDB reviews and links to Your rating to write or edit a review.
+- **Overview** keeps the full synopsis, four quick facts, and production information. On mobile, the four cards use two rows of two. Movie details can show directors, collections, budget and revenue. TV details can show creators, first and last air dates, and episode runtime.
+- **Cast & Crew** shows cast in a responsive portrait grid. On movie pages, Key Crew cards also link to person profiles.
+- **Reviews** shows CineHub and TMDB entries in a single list with three reviews per page. **Write a review** and **Edit your review** focus the **Your rating** editor under the playback actions. The editor saves CineHub ratings on a five-star scale. TMDB review scores are displayed on the same scale in this list.
+- **Trailers & Clips** highlights the best available video and filters other videos by type. The shared 16:9 trailer dialog fits portrait, landscape, and desktop viewports.
 - TV detail includes season and episode navigation.
-- Trailer sections highlight the best available trailer before the smaller media grid.
-- Actor cards are compact and consistent across movie and TV detail pages.
 
 ## Actor Detail
 
@@ -57,7 +58,7 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 ## Watchlist
 
 - Users can save movies and TV shows.
-- Watchlist cards stay practical and compact.
+- Watchlist uses the shared Movie and TV Show cards. Signed-in users can also update watch status or remove several saved items together.
 - Saved items use real metadata where possible.
 - Removing an item updates the list without requiring a full app restart.
 
@@ -130,6 +131,7 @@ Admin starts at Dashboard for the most practical operational view.
 | Area | Purpose |
 | --- | --- |
 | Dashboard | Fast overview of users, activity, reports, messages, and system state. |
+| Operations | Work queues and a summary of activity and source reports. |
 | Analytics | Product and usage signals with paginated data sections. |
 | User Management | User list, detail dialog, status/role actions, and pagination. |
 | Vietnamese Films | Preview the daily rotation, set daily or weekly overrides, and manage the automatic film pool. |

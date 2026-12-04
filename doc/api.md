@@ -6,8 +6,8 @@ This document lists the current Next.js route handlers in CineHub v3.1.0. All ro
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/auth/health` | Check required production environment variables. |
-| `POST` | `/api/auth/register` | Register a Firebase user and initialize app user data. |
+| `GET` | `/api/auth/health` | Report whether expected environment variables are present. |
+| `POST` | `/api/auth/register` | Verify the new Firebase user's ID token and initialize the app profile. |
 | `POST` | `/api/auth/login` | Verify a Firebase login token and sync user data. |
 | `POST` | `/api/auth/logout` | End the app session. |
 | `GET` | `/api/auth/me` | Return current authenticated user data. |
@@ -53,20 +53,24 @@ Source reports help the player and admin workflows identify broken, wrong, slow,
 | --- | --- | --- |
 | `GET` | `/api/watchlist` | Get the current user's watchlist. |
 | `POST` | `/api/watchlist` | Add an item to the watchlist. |
+| `PATCH` | `/api/watchlist` | Apply batch status changes, removals, or restores. |
 | `DELETE` | `/api/watchlist/[mediaType]/[id]` | Remove an item from the watchlist. |
 | `GET` | `/api/history` | Get watch history. |
-| `POST` | `/api/history` | Add a watch history item. |
-| `PUT` | `/api/history` | Update watch history progress. |
+| `POST` | `/api/history` | Create or update a history record. |
+| `PUT` | `/api/history` | Create or update a history record using the same handler as POST. |
+| `PATCH` | `/api/history` | Apply batch watched or Continue Watching visibility changes. |
 | `DELETE` | `/api/history` | Clear watch history. |
 | `PUT` | `/api/history/[id]` | Update one history item. |
 | `DELETE` | `/api/history/[id]` | Delete one history item. |
 | `GET` | `/api/favorites` | Get favorite media or actor items. |
 | `POST` | `/api/favorites` | Add a favorite item. |
 | `DELETE` | `/api/favorites` | Remove a favorite item. |
-| `GET` | `/api/ratings` | Get ratings. |
-| `POST` | `/api/ratings` | Create or update a rating. |
-| `DELETE` | `/api/ratings` | Remove a rating. |
-| `GET` | `/api/reviews` | Get reviews. |
+| `GET` | `/api/ratings` | Retrieve the signed-in user's rating and review for a title or list their ratings. |
+| `POST` | `/api/ratings` | Save a rating from 1 to 5 and optionally create or edit the same user's review. |
+| `DELETE` | `/api/ratings` | Delete the signed-in user's rating and linked review for a title. |
+| `GET` | `/api/reviews` | List public CineHub reviews for a title. |
+
+For title-scoped ratings and reviews, send `mediaType=movie` with `movieId`, or `mediaType=tv` with `tvId`. Use query parameters for GET and DELETE, and JSON for POST. POST accepts `rating` and optionally `review` with up to 10,000 characters. TMDB reviews are loaded separately by the detail page.
 
 ## Recommendation Routes
 
@@ -80,7 +84,7 @@ Source reports help the player and admin workflows identify broken, wrong, slow,
 | --- | --- | --- |
 | `GET` | `/api/notifications` | List current user notifications and unread count. |
 | `PATCH` | `/api/notifications` | Mark one notification or all notifications as read. |
-| `DELETE` | `/api/notifications` | Delete read notifications or clear notification items. |
+| `DELETE` | `/api/notifications` | Delete one notification by ID or clear all read notifications. |
 | `GET` | `/api/series-follows` | List the signed-in user's followed shows and alert preferences. |
 | `PUT` | `/api/series-follows` | Follow or unfollow a show, or update its alert preferences. |
 | `POST` | `/api/series-follows` | Check followed shows for recent episodes and matching sources. |
@@ -123,7 +127,7 @@ Contact behavior:
 | `POST` | `/api/admin/avatars/upload` | Upload an avatar. |
 | `DELETE` | `/api/admin/avatars/[id]` | Delete an avatar. |
 
-Admin routes require server-side authorization.
+Admin routes verify the signed-in user's Firestore role on the server. Some handlers also allow moderators.
 
 ## External Services
 
@@ -186,19 +190,18 @@ Use this after deploy:
 GET /api/auth/health
 ```
 
-Expected result when all required environment variables are present:
-
-```json
-{
-  "ok": true,
-  "missing": []
-}
-```
-
-If `missing` contains values, add them in Vercel and redeploy.
+The JSON response has `ok`, `environment`, `env`, and `missing` fields. The `env` map contains presence flags, and `missing` lists variable names. This check does not test service connectivity. Verify Firebase, TMDB, and SMTP through their app flows after deployment.
 
 ## Vietnamese film schedule
 
-- `GET /api/featured-vietnamese-film` returns the current film for the Vietnam date and falls back to the default rotation.
-- `GET /api/admin/vietnamese-films?date=YYYY-MM-DD` reads the Monday–Sunday schedule and automatic daily picks for that week. Admin access is required.
-- `PUT /api/admin/vietnamese-films` saves up to seven dates in the same week using an array of `{ date, movieId }` objects. Set `movieId` to `null` to restore the weekly override or the automatic daily pick for that date. Admin access is required.
+| Method | Route | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/featured-vietnamese-film` | Return the film for today's date in Vietnam, with a default rotation fallback. |
+| `GET` | `/api/admin/vietnamese-films` | Read the Monday–Sunday schedule containing `?date=YYYY-MM-DD`. Requires admin access. |
+| `PUT` | `/api/admin/vietnamese-films` | Update daily overrides, the weekly override, or the enabled rotation pool. Requires admin access. |
+
+The PUT endpoint accepts these payloads:
+
+- An array of `{ date, movieId }` objects for up to seven distinct dates in the same week. Use `movieId: null` to restore the weekly override or automatic pick on that date.
+- `{ action: "week", date, movieId }` for the week containing `date`. Use `movieId: null` to clear the override.
+- `{ action: "pool", operation: "add" | "remove", movieId }` to update the enabled pool.
