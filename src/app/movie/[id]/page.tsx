@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   Clapperboard,
   Hourglass,
-  Images,
   ScrollText,
   Share2,
   Star,
@@ -34,7 +33,7 @@ import {
   MovieCast,
   MovieReviews,
   SimilarMovies,
-  MovieMedia,
+  TrailersAndClips,
 } from "@/components/lazy";
 import MovieRating from "@/components/movie/MovieRating";
 import DetailParallaxHero from "@/components/common/DetailParallaxHero";
@@ -45,7 +44,7 @@ const movieTabs: DetailTabItem[] = [
   { value: "overview", label: "Overview", icon: ScrollText },
   { value: "cast", label: "Cast & Crew", icon: Users },
   { value: "reviews", label: "Reviews", icon: Star },
-  { value: "media", label: "Photos & Videos", icon: Images },
+  { value: "media", label: "Trailers & Clips", icon: Video },
   { value: "similar", label: "Similar Movies", icon: Clapperboard },
 ];
 
@@ -350,9 +349,9 @@ export default function MovieDetail() {
             </TabsContent>
 
             <TabsContent value="media" className="mt-0">
-              <MovieMedia
-                videos={movie.videos || { results: [] }}
-                movieTitle={movie.title}
+              <TrailersAndClips
+                videos={movie.videos}
+                title={movie.title}
               />
             </TabsContent>
 

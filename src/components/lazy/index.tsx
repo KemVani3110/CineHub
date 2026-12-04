@@ -174,7 +174,6 @@ export const HotTVShows = lazy(
 const BaseTVShowOverview = lazy(() => import("@/components/tv/TVShowOverview"));
 const BaseTVShowCast = lazy(() => import("@/components/tv/TVShowCast"));
 const BaseTVShowSeasons = lazy(() => import("@/components/tv/TVShowSeasons"));
-const BaseTVShowMedia = lazy(() => import("@/components/tv/TVShowMedia"));
 const BaseSimilarTVShows = lazy(() => import("@/components/tv/SimilarTVShows"));
 const BaseTVShowReviews = lazy(() => import("@/components/tv/TVShowReviews"));
 
@@ -183,7 +182,7 @@ const BaseMovieOverview = lazy(
   () => import("@/components/movie/MovieOverview")
 );
 const BaseMovieCast = lazy(() => import("@/components/movie/MovieCast"));
-const BaseMovieMedia = lazy(() => import("@/components/movie/MovieMedia"));
+const BaseTrailersAndClips = lazy(() => import("@/components/common/TrailersAndClips"));
 const BaseSimilarMovies = lazy(
   () => import("@/components/movie/SimilarMovies")
 );
@@ -193,13 +192,12 @@ const BaseMovieReviews = lazy(() => import("@/components/movie/MovieReviews"));
 export const TVShowOverview = withTabLoading(BaseTVShowOverview);
 export const TVShowCast = withTabLoading(BaseTVShowCast);
 export const TVShowSeasons = withTabLoading(BaseTVShowSeasons);
-export const TVShowMedia = withTabLoading(BaseTVShowMedia);
 export const SimilarTVShows = withTabLoading(BaseSimilarTVShows);
 export const TVShowReviews = withTabLoading(BaseTVShowReviews);
 
 export const MovieOverview = withTabLoading(BaseMovieOverview);
 export const MovieCast = withTabLoading(BaseMovieCast);
-export const MovieMedia = withTabLoading(BaseMovieMedia);
+export const TrailersAndClips = withTabLoading(BaseTrailersAndClips);
 export const SimilarMovies = withTabLoading(BaseSimilarMovies);
 export const MovieReviews = withTabLoading(BaseMovieReviews);
 

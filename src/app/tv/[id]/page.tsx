@@ -11,7 +11,6 @@ import {
   CalendarDays,
   CheckCircle2,
   Hourglass,
-  Images,
   ScrollText,
   Share2,
   Star,
@@ -36,7 +35,7 @@ import {
   TVShowCast,
   TVShowReviews,
   TVShowSeasons,
-  TVShowMedia,
+  TrailersAndClips,
   SimilarTVShows,
 } from "@/components/lazy";
 import TVShowRating from "@/components/tv/TVShowRating";
@@ -49,7 +48,7 @@ const tvTabs: DetailTabItem[] = [
   { value: "cast", label: "Cast & Crew", icon: Users },
   { value: "seasons", label: "Seasons", icon: CalendarDays },
   { value: "reviews", label: "Reviews", icon: Star },
-  { value: "media", label: "Photos & Videos", icon: Images },
+  { value: "media", label: "Trailers & Clips", icon: Video },
   { value: "similar", label: "Similar Shows", icon: Tv },
 ];
 
@@ -359,9 +358,9 @@ export default function TVShowDetail() {
             </TabsContent>
 
             <TabsContent value="media" className="mt-0">
-              <TVShowMedia
-                videos={tvShow.videos || { results: [] }}
-                tvShowTitle={tvShow.name}
+              <TrailersAndClips
+                videos={tvShow.videos}
+                title={tvShow.name}
               />
             </TabsContent>
 
