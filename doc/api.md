@@ -1,6 +1,6 @@
 # CineHub API Documentation
 
-This document lists the current Next.js route handlers in CineHub v3.0.3. All routes live under `src/app/api`.
+This document lists the current Next.js route handlers in CineHub v3.1.0. All routes live under `src/app/api`.
 
 ## Auth Routes
 

@@ -1,14 +1,14 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, MessageSquare, Star } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, MessageSquare, PencilLine, Star } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { mediaReviewsKey } from "@/hooks/useRating";
 import { useAuth } from "@/hooks/useAuth";
-import RatingEditor from "@/components/common/RatingEditor";
+import { ratingEditorId } from "@/components/common/RatingEditor";
 import { cn } from "@/lib/utils";
 import { getImageUrl } from "@/services/tmdb";
 import type { Review } from "@/types/review";
@@ -52,7 +52,7 @@ function ReviewScore({ rating }: { rating: number }) {
   const score = scoreFormatter.format(rating);
 
   return (
-    <div role="img" aria-label={`${score} out of 5 stars`} className="flex shrink-0 items-center gap-2">
+    <div role="img" aria-label={`${score} out of 5 stars`} className="inline-flex w-fit shrink-0 items-center gap-2 rounded-lg border border-teal-300/15 bg-teal-300/7 px-2.5 py-1.5">
       <span aria-hidden="true" className="flex gap-0.5">
         {starValues.map((star) => {
           const fill = Math.min(1, Math.max(0, rating - (star - 1))) * 100;
@@ -60,7 +60,7 @@ function ReviewScore({ rating }: { rating: number }) {
           return (
             <Star
               key={star}
-              className={cn("size-4", fill ? "text-teal-300" : "text-slate-500")}
+              className={cn("size-3.5 sm:size-4", fill ? "text-teal-300" : "text-slate-500")}
               fill={`url(#${fillId})`}
             >
               <defs>
@@ -91,9 +91,9 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
     : review.content;
 
   return (
-    <article className={cn(cardClass, "p-4 sm:p-5", review.isOwn && "border-teal-300/30")}>
-      <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <div className="flex min-w-0 items-center gap-3">
+    <article className={cn(cardClass, "p-3 sm:p-5", review.isOwn && "border-teal-300/35 bg-teal-950/15")}>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2.5">
+        <div className="flex min-w-0 flex-1 basis-44 items-center gap-2.5">
           <Avatar className="size-10 shrink-0 border border-slate-700 sm:size-11">
             <AvatarImage src={review.avatar} alt="" />
             <AvatarFallback className="bg-teal-950 text-sm font-semibold text-teal-200">
@@ -101,11 +101,17 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <h4 className="break-words font-semibold text-white">{review.author}</h4>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-              <span className={review.source === "CineHub" ? "text-teal-200" : undefined}>
-                {review.isOwn ? "Your review" : review.source}
+            <h4 className="break-words text-sm font-semibold text-white sm:text-base">{review.author}</h4>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+              <span className={cn(
+                "rounded-md border px-1.5 py-0.5 font-medium",
+                review.source === "CineHub"
+                  ? "border-teal-300/20 bg-teal-300/10 text-teal-200"
+                  : "border-slate-700 bg-slate-800 text-slate-200"
+              )}>
+                {review.source}
               </span>
+              {review.isOwn && <span className="font-medium text-teal-200">Your review</span>}
               {hasDate && <time dateTime={date.toISOString()}>{dateFormatter.format(date)}</time>}
               {review.edited && <span>Edited</span>}
             </p>
@@ -113,7 +119,7 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
         </div>
         {review.rating !== null && <ReviewScore rating={review.rating} />}
       </header>
-      <p id={contentId} className="mt-4 max-w-prose whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200 sm:text-base">
+      <p id={contentId} className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200 sm:mt-4 sm:text-base">
         {content}
       </p>
       {long && (
@@ -122,7 +128,7 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
           aria-expanded={expanded}
           aria-controls={contentId}
           onClick={() => setExpanded(!expanded)}
-          className="mt-2 min-h-10 rounded text-sm font-semibold text-teal-200 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
+          className="mt-1 min-h-11 rounded-lg px-1 text-sm font-semibold text-teal-200 underline-offset-4 hover:text-white hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-300"
         >
           {expanded ? "Show less" : "Read full review"}
         </button>
@@ -135,12 +141,10 @@ export default function MediaReviews({
   reviews,
   mediaId,
   mediaType,
-  title,
 }: {
   reviews: TMDBReviews;
   mediaId: number;
   mediaType: MediaType;
-  title?: string;
 }) {
   const [page, setPage] = useState(1);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -183,7 +187,14 @@ export default function MediaReviews({
   const totalPages = Math.max(1, Math.ceil(allReviews.length / reviewsPerPage));
   const visiblePage = Math.min(page, totalPages);
   const visibleReviews = allReviews.slice((visiblePage - 1) * reviewsPerPage, visiblePage * reviewsPerPage);
+  const hasOwnReview = allReviews.some((review) => review.isOwn);
+  const editorId = ratingEditorId(mediaType, mediaId);
 
+  function openReviewEditor() {
+    const editor = document.getElementById(editorId);
+    editor?.scrollIntoView({ block: "start" });
+    editor?.focus({ preventScroll: true });
+  }
   function changePage(nextPage: number) {
     setPage(nextPage);
     headingRef.current?.focus({ preventScroll: true });
@@ -191,19 +202,23 @@ export default function MediaReviews({
   }
 
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)] xl:gap-8">
-      <div className="border-b border-slate-700/70 pb-4 xl:col-span-2">
-        <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-2xl font-semibold tracking-tight text-white outline-none sm:text-3xl">
-          Reviews
-        </h3>
-        <p className="mt-1 text-sm text-slate-400" aria-live="polite">
-          {allReviews.length} {allReviews.length === 1 ? "review" : "reviews"}
-        </p>
-      </div>
-      <div className="min-w-0 xl:col-start-2 xl:row-start-2">
-        <RatingEditor key={`${mediaType}:${mediaId}`} mediaType={mediaType} mediaId={mediaId} title={title} />
-      </div>
-      <div className="min-w-0 space-y-4 xl:col-start-1 xl:row-start-2">
+    <section aria-label="Reviews" className="mx-auto min-w-0 max-w-4xl space-y-4 sm:space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-700/70 pb-3 sm:pb-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-24 text-xl font-bold tracking-tight text-white outline-none sm:text-2xl">
+            Reviews
+          </h3>
+          <span className="rounded-full border border-slate-700/70 bg-slate-900 px-2.5 py-0.5 text-xs font-medium tabular-nums text-slate-300" aria-live="polite">
+            {allReviews.length} {allReviews.length === 1 ? "review" : "reviews"}
+          </span>
+        </div>
+        <Button type="button" onClick={openReviewEditor} aria-controls={editorId} className="min-h-11 gap-2 bg-teal-300 px-3 font-semibold text-slate-950 hover:bg-teal-200 sm:px-4">
+          <PencilLine aria-hidden="true" className="size-4" />
+          {hasOwnReview ? "Edit your review" : "Write a review"}
+          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+        </Button>
+      </header>
+      <div className="min-w-0 space-y-3 sm:space-y-4">
         {community.isError && (
           <div className={cn(cardClass, "flex flex-wrap items-center justify-between gap-2 p-4 text-sm text-slate-300")}>
             <p role="status">Could not load CineHub reviews.</p>
@@ -237,6 +252,6 @@ export default function MediaReviews({
           </nav>
         )}
       </div>
-    </div>
+    </section>
   );
 }

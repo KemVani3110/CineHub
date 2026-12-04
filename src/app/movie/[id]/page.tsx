@@ -334,7 +334,6 @@ export default function MovieDetail() {
             <TabsContent value="reviews" className="mt-0">
               <div id="reviews" className="scroll-mt-24">
                 <MovieReviews
-                  title={movie.title}
                   reviews={
                     movie.reviews || {
                       page: 1,

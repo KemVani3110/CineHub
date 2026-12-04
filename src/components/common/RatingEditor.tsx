@@ -31,6 +31,10 @@ type RatingNotice = { owner: string; text: string; error?: boolean };
 const stars = [1, 2, 3, 4, 5];
 const maxReviewLength = 10000;
 
+export function ratingEditorId(mediaType: Review["mediaType"], mediaId: number) {
+  return `your-rating-${mediaType}-${mediaId}`;
+}
+
 export default function RatingEditor({ mediaId, mediaType, title, compact = false }: RatingEditorProps) {
   const id = useId();
   const rating = useRating(mediaId, mediaType, title);
@@ -116,9 +120,23 @@ export default function RatingEditor({ mediaId, mediaType, title, compact = fals
 
   return (
     <form
+      id={compact ? ratingEditorId(mediaType, mediaId) : undefined}
       onSubmit={save}
+      tabIndex={compact ? -1 : undefined}
+      onFocus={compact ? (event) => {
+        if (event.target !== event.currentTarget) return;
+        setShowReview(true);
+        const form = event.currentTarget;
+        requestAnimationFrame(() => {
+          if (form.ownerDocument.activeElement === form) {
+            form.querySelector("textarea")?.focus({ preventScroll: true });
+          }
+        });
+      } : undefined}
       aria-labelledby={`${id}-title`}
-      className={cn(!compact && "self-start rounded-2xl border border-slate-700/65 bg-gradient-to-br from-teal-950/30 to-slate-900/70 p-4 sm:p-5")}
+      className={cn(compact
+        ? "scroll-mt-24 rounded-lg focus:outline-2 focus:outline-offset-4 focus:outline-teal-300"
+        : "self-start rounded-2xl border border-slate-700/65 bg-gradient-to-br from-teal-950/30 to-slate-900/70 p-4 sm:p-5")}
     >
       <h4 id={`${id}-title`} className={cn("font-semibold", compact ? "text-sm text-teal-200" : "text-lg text-white")}>Your rating</h4>
       <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", !compact && "mt-3")}>

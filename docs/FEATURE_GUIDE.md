@@ -1,6 +1,6 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.0.3.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.1.0.
 
 ## Home
 
@@ -31,7 +31,7 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 - Released titles show `Available to watch`.
 - Future titles show `Coming soon`.
 - Upcoming titles use trailer mode when a TMDB trailer exists.
-- Detail pages include overview, cast, reviews, photos/videos, and similar content.
+- Detail pages include Overview, Cast & Crew, Reviews, Trailers & Clips, and similar content. The Reviews tab shows CineHub and TMDB reviews and links to Your rating to write or edit a review.
 - TV detail includes season and episode navigation.
 - Trailer sections highlight the best available trailer before the smaller media grid.
 - Actor cards are compact and consistent across movie and TV detail pages.

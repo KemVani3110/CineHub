@@ -343,7 +343,6 @@ export default function TVShowDetail() {
             <TabsContent value="reviews" className="mt-0">
               <div id="reviews" className="scroll-mt-24">
                 <TVShowReviews
-                  title={tvShow.name}
                   reviews={
                     tvShow.reviews || {
                       page: 1,
