@@ -7,6 +7,16 @@ import { recordPasswordResetRequest, reservePasswordReset } from "@/lib/password
 
 const APP_NAME = "cinehub-password-reset";
 
+function recordOutcome(outcome: Parameters<typeof recordPasswordResetRequest>[0]) {
+  after(async () => {
+    try {
+      await recordPasswordResetRequest(outcome);
+    } catch {
+      console.error("Could not record password reset activity");
+    }
+  });
+}
+
 export async function POST(request: NextRequest) {
   const data = await request.json().catch(() => null);
   const email = typeof data?.email === "string" ? data.email.trim() : "";
@@ -21,6 +31,7 @@ export async function POST(request: NextRequest) {
 
   try {
     if (!(await reservePasswordReset(source))) {
+      recordOutcome("limited");
       return NextResponse.json({ code: "auth/too-many-requests" }, { status: 429 });
     }
   } catch {
@@ -39,15 +50,11 @@ export async function POST(request: NextRequest) {
     await requestPasswordReset(auth, email, process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin);
   } catch (error) {
     const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    if (code === "auth/too-many-requests") recordOutcome("limited");
+    else if (code !== "auth/invalid-email") recordOutcome("firebaseError");
     return NextResponse.json({ code }, { status: code === "auth/too-many-requests" ? 429 : 502 });
   }
 
-  after(async () => {
-    try {
-      await recordPasswordResetRequest();
-    } catch {
-      console.error("Could not record password reset activity");
-    }
-  });
+  recordOutcome("accepted");
   return NextResponse.json({ ok: true });
 }

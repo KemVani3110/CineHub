@@ -26,14 +26,9 @@ function cleanMetadata(metadata: Record<string, unknown> = {}) {
   );
 }
 
-export async function createNotification(input: CreateNotificationInput) {
-  if (!input.userId || !input.title || !input.message) return null;
-
-  try {
-    const now = serverTimestamp();
-    const ref = adminDb.collection("notifications").doc();
-
-    await ref.set({
+export function notificationDocument(input: CreateNotificationInput) {
+  const now = serverTimestamp();
+  return {
       userId: input.userId,
       title: input.title,
       message: input.message,
@@ -45,8 +40,15 @@ export async function createNotification(input: CreateNotificationInput) {
       read_at: null,
       created_at: now,
       updated_at: now,
-    });
+  };
+}
 
+export async function createNotification(input: CreateNotificationInput) {
+  if (!input.userId || !input.title || !input.message) return null;
+
+  try {
+    const ref = adminDb.collection("notifications").doc();
+    await ref.set(notificationDocument(input));
     return ref.id;
   } catch (error) {
     console.error("Create notification error:", error);

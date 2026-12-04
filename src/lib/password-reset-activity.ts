@@ -2,8 +2,9 @@ import { createHash } from "node:crypto";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase-admin";
 
-const HOUR_MS = 60 * 60 * 1000;
-const RATE_WINDOW_MS = 10 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+export const HOUR_MS = 60 * MINUTE_MS;
+const RATE_WINDOW_MS = 10 * MINUTE_MS;
 const EVENTS = "password_reset_activity";
 
 export async function reservePasswordReset(source: string) {
@@ -20,11 +21,20 @@ export async function reservePasswordReset(source: string) {
   });
 }
 
-export async function recordPasswordResetRequest() {
+export async function recordPasswordResetRequest(outcome: "accepted" | "limited" | "firebaseError") {
   const now = Date.now();
   const hour = Math.floor(now / HOUR_MS) * HOUR_MS;
+  const minute = Math.floor((now - hour) / MINUTE_MS);
   await adminDb.collection(EVENTS).doc(String(hour)).set(
-    { hour, count: FieldValue.increment(1), lastRequestedAt: FieldValue.serverTimestamp() },
+    outcome === "accepted" ? {
+      hour,
+      count: FieldValue.increment(1),
+      lastRequestedAt: FieldValue.serverTimestamp(),
+      requestsByMinute: { [minute]: FieldValue.increment(1) },
+    } : {
+      hour,
+      [outcome]: FieldValue.increment(1),
+    },
     { merge: true },
   );
 }
@@ -37,7 +47,18 @@ export async function listRecentPasswordResetRequests() {
     .limit(24)
     .get();
   return snapshot.docs.map((doc) => {
-    const { hour, count, lastRequestedAt } = doc.data();
-    return { hour: Number(hour), count: Number(count), lastRequestedAt: lastRequestedAt?.toMillis() as number | undefined };
+    const { hour, count = 0, lastRequestedAt, requestsByMinute, limited = 0, firebaseError = 0 } = doc.data();
+    const minuteCounts = Object.entries(requestsByMinute ?? {}).map(([minute, requests]) => ({
+      time: Number(hour) + Number(minute) * MINUTE_MS,
+      count: Number(requests),
+    })).sort((a, b) => b.time - a.time);
+    return {
+      hour: Number(hour),
+      count: Number(count),
+      limited: Number(limited),
+      firebaseError: Number(firebaseError),
+      lastRequestedAt: lastRequestedAt?.toMillis() as number | undefined,
+      minuteCounts,
+    };
   });
 }
