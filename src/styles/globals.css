@@ -177,6 +177,11 @@
     }
   }
 
+  html {
+    /* Framer Motion measures detail heroes against the document scroll container. */
+    position: relative;
+  }
+
   body {
     @apply bg-background text-foreground;
     font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,

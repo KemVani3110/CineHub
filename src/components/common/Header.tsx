@@ -23,6 +23,7 @@ import {
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetTrigger,
   SheetHeader,
   SheetTitle,
@@ -355,6 +356,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                 >
                   <SheetHeader className="sr-only">
                     <SheetTitle>Navigation Menu</SheetTitle>
+                    <SheetDescription>Browse CineHub and access your account.</SheetDescription>
                   </SheetHeader>
                   <div className="flex flex-col h-full">
                     {/* Header - Replaced with User Info */}

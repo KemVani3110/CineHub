@@ -14,16 +14,19 @@ interface TVShowCardProps {
   };
   showRating?: boolean;
   showCharacter?: boolean;
+  priority?: boolean;
 }
 
 const ImageWithFallback = ({
   src,
   alt,
   hasImage,
+  priority,
 }: {
   src: string;
   alt: string;
   hasImage: boolean;
+  priority: boolean;
 }) => {
   const [isMounted, setIsMounted] = React.useState(false);
   const [error, setError] = React.useState(false);
@@ -47,6 +50,7 @@ const ImageWithFallback = ({
         src={src}
         alt={alt}
         fill
+        priority={priority}
         sizes="(max-width: 768px) 60vw, (max-width: 1200px) 40vw, 30vw"
         className="object-cover transition-transform duration-300 group-hover:scale-110"
         onError={() => setError(true)}
@@ -59,6 +63,7 @@ export function TVShowCard({
   show,
   showRating = true,
   showCharacter = false,
+  priority = false,
 }: TVShowCardProps) {
   const title = show.name;
   const releaseDate = show.first_air_date;
@@ -73,6 +78,7 @@ export function TVShowCard({
           src={show.poster_path ? getImageUrl(show.poster_path, "w500") : ""}
           alt={title || "TV Show poster"}
           hasImage={!!show.poster_path}
+          priority={priority}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
         <div className="absolute bottom-0 left-0 right-0 hidden translate-y-full p-3 transition-transform duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0 sm:block">

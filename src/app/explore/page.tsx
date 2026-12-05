@@ -11,6 +11,7 @@ import { Film, SlidersHorizontal, Tv, X } from "lucide-react";
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -125,7 +126,7 @@ export default function ExplorePage() {
       <>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
           {data.map(
-            (item) =>
+            (item, index) =>
               item && (
                 <div
                   key={`${activeTab}-${item.id}`}
@@ -136,6 +137,7 @@ export default function ExplorePage() {
                 >
                   {activeTab === "movie" ? (
                     <MovieCard
+                      priority={index < 2}
                       movie={{
                         id: item.id,
                         title: (item as TMDBMovie).title,
@@ -148,6 +150,7 @@ export default function ExplorePage() {
                     />
                   ) : (
                     <TVShowCard
+                      priority={index < 2}
                       show={{
                         id: item.id,
                         name: (item as TMDBTVShow).name,
@@ -259,9 +262,9 @@ export default function ExplorePage() {
                       </SheetHeader>
                       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2">
-                          <p className="text-sm text-slate-400">
+                          <SheetDescription className="text-slate-400">
                             Refine movies and TV shows
-                          </p>
+                          </SheetDescription>
                           <div className="flex items-center gap-2">
                             {getActiveFiltersCount() > 0 && (
                               <Button
