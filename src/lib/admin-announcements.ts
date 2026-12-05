@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { FieldPath } from "firebase-admin/firestore";
+import { FieldPath, Timestamp } from "firebase-admin/firestore";
 import { adminDb, serverTimestamp, toIsoString } from "@/lib/firebase-admin";
 import { notificationDocument } from "@/lib/notifications";
 
@@ -14,6 +14,11 @@ export interface Announcement extends AnnouncementContent {
   status: "draft" | "publishing" | "published";
   recipients: number;
   publishedAt: string | null;
+}
+
+export interface AnnouncementPage {
+  items: Announcement[];
+  nextCursor: string | null;
 }
 
 type AnnouncementRecord = AnnouncementContent & {
@@ -38,9 +43,33 @@ function serialize(id: string, data: AnnouncementRecord): Announcement {
   };
 }
 
-export async function listAnnouncements() {
-  const snapshot = await announcements().orderBy("updatedAt", "desc").limit(40).get();
-  return snapshot.docs.map((doc) => serialize(doc.id, doc.data() as AnnouncementRecord));
+export async function listAnnouncements({ search = "", status = "", cursor = "" } = {}): Promise<AnnouncementPage> {
+  const pageSize = 20;
+  const titleSearch = search.trim().toLowerCase();
+  const matchingStatus = ["draft", "publishing", "published"].includes(status) ? status : "";
+  const scanLimit = titleSearch || matchingStatus ? 160 : pageSize + 1;
+  let query = announcements().orderBy("updatedAt", "desc").orderBy(FieldPath.documentId(), "desc");
+  const match = /^(\d{1,12})\.(\d{1,9})\.([a-z0-9-]{1,64})$/i.exec(cursor);
+  if (match) query = query.startAfter(new Timestamp(Number(match[1]), Number(match[2])), match[3]);
+
+  const items: Announcement[] = [];
+  let last: FirebaseFirestore.QueryDocumentSnapshot;
+  while (true) {
+    const snapshot = await query.limit(scanLimit).get();
+    for (const doc of snapshot.docs) {
+      const record = doc.data() as AnnouncementRecord;
+      if ((!matchingStatus || record.status === matchingStatus) && record.title.toLowerCase().includes(titleSearch)) {
+        if (items.length === pageSize) {
+          const timestamp = last!.get("updatedAt") as Timestamp;
+          return { items, nextCursor: `${timestamp.seconds}.${timestamp.nanoseconds}.${last!.id}` };
+        }
+        items.push(serialize(doc.id, record));
+      }
+      last = doc;
+    }
+    if (snapshot.size < scanLimit) return { items, nextCursor: null };
+    query = query.startAfter(last!);
+  }
 }
 
 export async function saveAnnouncement(id: string, content: AnnouncementContent) {

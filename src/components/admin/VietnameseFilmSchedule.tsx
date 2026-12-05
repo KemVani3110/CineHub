@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PreviewSizeControl, type PreviewSize } from "@/components/admin/PreviewSizeControl";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import {
   dayToDate,
@@ -58,27 +59,29 @@ function FilmPoster({ film }: { film: VietnameseFilm | null }) {
   );
 }
 
-function BannerPreview({ film }: { film: VietnameseFilm }) {
+function BannerPreview({ film, size }: { film: VietnameseFilm; size: PreviewSize }) {
   const description = film.englishDescription ||
     defaultVietnameseFilms.find((preset) => preset.id === film.id)?.englishDescription;
+  const desktop = size === "desktop";
 
   return (
-    <article className="relative isolate flex min-h-56 items-end overflow-hidden rounded-2xl border border-amber-200/15 bg-[#171d18] text-white sm:min-h-72">
+    <article className={cn("relative isolate mx-auto flex min-h-72 w-full items-end overflow-hidden rounded-2xl border border-amber-200/15 bg-[#171d18] text-white",
+      desktop ? "sm:min-h-80" : "max-w-[390px]")}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20">
         <Image
           key={film.backdrop}
           src={`https://image.tmdb.org/t/p/w1280${film.backdrop}`}
           alt=""
           fill
-          sizes="(max-width: 640px) 100vw, 896px"
-          className="object-cover object-[62%_45%] sm:object-[center_32%]"
+          sizes={desktop ? "(max-width: 640px) 100vw, 896px" : "(max-width: 390px) 100vw, 390px"}
+          className={cn("object-cover object-[62%_45%]", desktop && "sm:object-[center_32%]")}
           onError={(event) => { event.currentTarget.hidden = true; }}
         />
       </div>
-      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-t from-[#111712]/95 via-[#111712]/65 to-[#111712]/5 sm:bg-gradient-to-r" />
-      <div className="max-w-xl space-y-3 p-4 sm:p-9">
+      <div aria-hidden="true" className={cn("absolute inset-0 -z-10 bg-gradient-to-t from-[#111712]/95 via-[#111712]/65 to-[#111712]/5", desktop && "sm:bg-gradient-to-r")} />
+      <div className={cn("max-w-xl space-y-3 p-6", desktop && "sm:p-9")}>
         <p className="text-sm font-semibold text-amber-200">Featured Vietnamese Film</p>
-        <h3 className="break-words text-2xl font-semibold sm:text-3xl">{film.title}</h3>
+        <h3 lang="vi" className={cn("break-words text-2xl font-semibold", desktop && "sm:text-3xl")}>{film.title}</h3>
         {description && <p className="text-sm leading-relaxed text-stone-200">{description}</p>}
         <Link
           href={`/movie/${film.id}`}
@@ -179,6 +182,7 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
   selectedDate: string;
   onSelectDate: (date: string) => void;
 }) {
+  const [previewSize, setPreviewSize] = useState<PreviewSize>("desktop");
   const queryClient = useQueryClient();
   const scheduleQuery = useQuery<VietnameseFilmWeek>({
     queryKey: [...scheduleQueryKey, monday],
@@ -386,13 +390,16 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
         </Button>
       </section>
       <section aria-labelledby="preview-film-title" className="space-y-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id="preview-film-title" className="text-lg font-semibold">Banner preview</h2>
-          <span className="text-sm text-slate-400">{dateLabel.format(dateAtMidnight(selectedDate))}</span>
-          <ModeLabel mode={preview.mode} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 id="preview-film-title" className="text-lg font-semibold">Banner preview</h2>
+            <span className="text-sm text-slate-400">{dateLabel.format(dateAtMidnight(selectedDate))}</span>
+            <ModeLabel mode={preview.mode} />
+          </div>
+          {preview.film && <PreviewSizeControl value={previewSize} onChange={setPreviewSize} />}
         </div>
         {preview.film
-          ? <BannerPreview film={preview.film} />
+          ? <BannerPreview film={preview.film} size={previewSize} />
           : <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">No film is scheduled for this date.</p>}
       </section>
       <section aria-labelledby="automatic-pool-title" className="space-y-4 rounded-2xl border border-slate-700/75 bg-slate-900 p-4 sm:p-5">

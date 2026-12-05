@@ -1,6 +1,6 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import {
-  AlertTriangle,
   BarChart3,
   BookmarkPlus,
   CheckCircle2,
@@ -10,9 +10,7 @@ import {
   Heart,
   MessageSquare,
   Shield,
-  Sparkles,
   Star,
-  TrendingUp,
   Users,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import { listAdminLogs, listAdminUsers } from "@/lib/admin-firestore";
+import { countRecentlySignedIn, formatAdminTime } from "@/lib/admin-time";
+import { dayToDate, vietnamDay } from "@/lib/vietnamese-film-schedule";
 
 export const metadata: Metadata = {
   title: "Admin Analytics | CineHub",
@@ -47,13 +47,6 @@ type RatingMediaItem = {
   average: number;
 };
 
-type ActionItem = {
-  title: string;
-  value: number;
-  detail: string;
-  tone: "danger" | "warning" | "success" | "neutral";
-};
-
 const sourceStatusLabels: Record<string, string> = {
   open: "Open",
   reviewing: "Reviewing",
@@ -72,10 +65,6 @@ const sourceReasonLabels: Record<string, string> = {
 function percentage(value: number, total: number) {
   if (!total) return 0;
   return Math.min(100, Math.round((value / total) * 100));
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
 }
 
 function countBy<T>(items: T[], getKey: (item: T) => string) {
@@ -99,13 +88,18 @@ function timestampToDate(value: any) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function lastDaysLabels(days: number) {
-  return Array.from({ length: days }, (_, index) => {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - (days - 1 - index));
-    return date.toISOString().slice(0, 10);
-  });
+const periods = [7, 30, 90] as const;
+type ActivityDay = { date: string; users: number; admins: number };
+
+function activityCounts(timestamps: unknown[], firstDay: number, lastDay: number) {
+  const counts = new Map<number, number>();
+  for (const value of timestamps) {
+    const timestamp = timestampToDate(value)?.getTime();
+    if (timestamp === undefined || !Number.isFinite(timestamp)) continue;
+    const day = vietnamDay(timestamp);
+    if (day >= firstDay && day <= lastDay) counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function mediaTitle(data: FirebaseFirestore.DocumentData, fallback: string) {
@@ -181,7 +175,7 @@ function ratingMediaFromDocs(docs: FirebaseFirestore.QueryDocumentSnapshot[]) {
     .slice(0, 5);
 }
 
-async function getAnalyticsData() {
+async function getAnalyticsData(period: number) {
   const [
     users,
     adminLogs,
@@ -217,22 +211,13 @@ async function getAnalyticsData() {
     count: ratingValues.filter((value) => Math.round(value) === rating).length,
   }));
 
-  const dayLabels = lastDaysLabels(7);
-  const activityDocs: Array<{ data: () => any }> = [
-    ...userActivitySnapshot.docs,
-    ...adminLogs.map((log) => ({ data: () => ({ created_at: log.created_at }) })),
-  ];
-  const activityByDay = dayLabels.map((day) => {
-    const count = activityDocs.filter((doc) => {
-      const data = doc.data();
-      const date = timestampToDate(data.timestamp || data.created_at);
-      return date?.toISOString().slice(0, 10) === day;
-    }).length;
-
-    return {
-      label: day.slice(5),
-      count,
-    };
+  const today = vietnamDay();
+  const firstDay = today - period + 1;
+  const userCounts = activityCounts(userActivitySnapshot.docs.map((doc) => doc.get("timestamp") || doc.get("created_at")), firstDay, today);
+  const adminCounts = activityCounts(adminLogs.map((log) => log.created_at), firstDay, today);
+  const activityByDay = Array.from({ length: period }, (_, index): ActivityDay => {
+    const day = firstDay + index;
+    return { date: dayToDate(day), users: userCounts.get(day) ?? 0, admins: adminCounts.get(day) ?? 0 };
   });
 
   const openSourceReports = sourceReports.filter(
@@ -244,55 +229,11 @@ async function getAnalyticsData() {
   const unresolvedSourceReports = openSourceReports + reviewingSourceReports;
   const activeUsers = users.filter((user) => user.isActive).length;
   const verifiedUsers = users.filter((user) => user.emailVerified).length;
-  const totalActivities = userActivitySnapshot.size + adminLogs.length;
   const totalSavedContent =
     watchlistsSnapshot.size + historySnapshot.size + favoriteActorsSnapshot.size;
   const engagementPerUser = users.length
-    ? Number((totalActivities / users.length).toFixed(1))
+    ? Number((userActivitySnapshot.size / users.length).toFixed(1))
     : 0;
-  const sourceHealthScore = clamp(
-    100 - percentage(unresolvedSourceReports, Math.max(sourceReportsSnapshot.size, 1)) * 0.6,
-    0,
-    100
-  );
-  const productHealthScore = Math.round(
-    clamp(
-      sourceHealthScore * 0.45 +
-        percentage(activeUsers, users.length) * 0.25 +
-        percentage(verifiedUsers, users.length) * 0.2 +
-        (averageRating ? averageRating * 20 * 0.1 : 0),
-      0,
-      100
-    )
-  );
-
-  const actionQueue: ActionItem[] = [
-    {
-      title: "Open source reports",
-      value: openSourceReports,
-      detail: "Prioritize sources users cannot trust yet.",
-      tone: openSourceReports ? "danger" : "success",
-    },
-    {
-      title: "Reports in review",
-      value: reviewingSourceReports,
-      detail: "Keep these moving toward resolved or dismissed.",
-      tone: reviewingSourceReports ? "warning" : "neutral",
-    },
-    {
-      title: "Inactive users",
-      value: users.length - activeUsers,
-      detail: "Accounts that may need cleanup or follow-up.",
-      tone: users.length - activeUsers ? "warning" : "success",
-    },
-    {
-      title: "Unverified users",
-      value: users.length - verifiedUsers,
-      detail: "Auth quality signal for production readiness.",
-      tone: users.length - verifiedUsers ? "warning" : "success",
-    },
-  ];
-
   return {
     totals: {
       users: users.length,
@@ -312,11 +253,9 @@ async function getAnalyticsData() {
       unresolvedSourceReports,
       averageRating,
       engagementPerUser,
-      totalActivities,
+      recentlySignedIn: countRecentlySignedIn(users),
       totalSavedContent,
-      productHealthScore,
     },
-    actionQueue,
     usersByRole: toCountItems(countBy(users, (user) => user.role || "user")),
     usersByProvider: toCountItems(countBy(users, (user) => user.provider || "local")),
     sourceReportsByStatus: toCountItems(
@@ -334,13 +273,6 @@ async function getAnalyticsData() {
     topRatedMedia: ratingMediaFromDocs(ratingsSnapshot.docs),
     recentAdminLogs: adminLogs.slice(0, 5),
   };
-}
-
-function toneClasses(tone: ActionItem["tone"]) {
-  if (tone === "danger") return "border-red-500/35 bg-red-500/10 text-red-200";
-  if (tone === "warning") return "border-amber-500/35 bg-amber-500/10 text-amber-200";
-  if (tone === "success") return "border-emerald-500/35 bg-emerald-500/10 text-emerald-200";
-  return "border-slate-700 bg-slate-900/70 text-slate-300";
 }
 
 function MetricCard({
@@ -417,42 +349,51 @@ function DistributionCard({
   );
 }
 
-function ActivityChart({ items }: { items: CountItem[] }) {
-  const highestDailyActivity = Math.max(...items.map((item) => item.count), 1);
+function ActivityChart({ items, period }: { items: ActivityDay[]; period: number }) {
+  const peak = Math.max(1, ...items.flatMap(({ users, admins }) => [users, admins]));
 
   return (
-    <Card className="border-slate-800 bg-slate-950/75 shadow-none">
+    <Card className="min-w-0 border-slate-800 bg-slate-950/75 shadow-none">
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <CardTitle className="text-base text-white">7-day activity</CardTitle>
+            <CardTitle className="text-base text-white">Activity over time</CardTitle>
             <p className="mt-1 text-sm text-slate-400">
-              User and admin events grouped by day.
+              Daily events in Vietnam time (UTC+7).
             </p>
           </div>
-          <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">
-            Live Firestore
-          </Badge>
+          <nav aria-label="Activity date range" className="flex flex-wrap gap-2">
+            {periods.map((days) => (
+              <Link key={days} href={`/admin/analytics?days=${days}`} scroll={false} aria-current={days === period ? "page" : undefined}
+                className={`inline-flex min-h-10 items-center rounded-lg border px-3 text-sm ${days === period ? "border-primary/45 bg-primary/10 text-primary" : "border-slate-700 text-slate-300 hover:bg-slate-800"}`}>
+                {days} days
+              </Link>
+            ))}
+          </nav>
         </div>
       </CardHeader>
-      <CardContent>
-        <div className="grid h-56 grid-cols-7 items-end gap-2 sm:gap-4">
-          {items.map((item) => {
-            const height = Math.max(7, percentage(item.count, highestDailyActivity));
-            return (
-              <div key={item.label} className="flex h-full flex-col justify-end gap-2">
-                <div className="text-center text-xs font-medium text-slate-300">{item.count}</div>
-                <div className="flex flex-1 items-end rounded-t-lg bg-slate-900">
-                  <div
-                    className="w-full rounded-t-lg bg-gradient-to-t from-primary to-cyan-300"
-                    style={{ height: `${height}%` }}
-                    title={`${item.label}: ${item.count} activities`}
-                  />
-                </div>
-                <div className="text-center text-[11px] text-slate-500 sm:text-xs">{item.label}</div>
-              </div>
-            );
-          })}
+      <CardContent className="min-w-0 space-y-3">
+        <div className="flex flex-wrap gap-4 text-xs text-slate-300">
+          <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-teal-300" />User events</span>
+          <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-indigo-300" />Admin actions</span>
+        </div>
+        <div tabIndex={0} role="region" aria-label="Scrollable daily activity chart" className="relative min-w-0 overflow-x-auto pb-2 focus-visible:outline-2 focus-visible:outline-primary">
+          <ol className="grid h-42 gap-2" style={{ gridTemplateColumns: `repeat(${items.length},minmax(34px,1fr))`, minWidth: items.length * 42 }}>
+            {items.map(({ date, users, admins }) => {
+              const label = date.slice(5).replace("-", "/");
+              const tooltip = `${label} · User events: ${users} · Admin actions: ${admins}`;
+              return (
+                <li key={date} className="flex min-w-0 flex-col gap-2" title={tooltip}>
+                  <span className="sr-only">{tooltip}</span>
+                  <div aria-hidden="true" className="flex min-h-0 flex-1 items-end gap-1 border-b border-slate-700">
+                    <span className="flex-1 rounded-t bg-teal-300" style={{ height: `${(users / peak) * 100}%` }} />
+                    <span className="flex-1 rounded-t bg-indigo-300" style={{ height: `${(admins / peak) * 100}%` }} />
+                  </div>
+                  <span aria-hidden="true" className="text-center text-[11px] tabular-nums text-slate-400">{label}</span>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       </CardContent>
     </Card>
@@ -557,8 +498,16 @@ function RatedMediaTable({ items }: { items: RatingMediaItem[] }) {
   );
 }
 
-export default async function AnalyticsPage() {
-  const data = await getAnalyticsData();
+export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ days?: string }> }) {
+  const requested = Number((await searchParams).days);
+  const period = periods.find((days) => days === requested) ?? 7;
+  const data = await getAnalyticsData(period).catch(() => null);
+  if (!data) return (
+    <div className="container mx-auto space-y-4 px-4 py-6">
+      <h1 className="text-3xl font-bold">Analytics</h1>
+      <p role="alert" className="text-sm text-amber-300">Analytics data is unavailable. Refresh to try again.</p>
+    </div>
+  );
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-6">
@@ -587,13 +536,13 @@ export default async function AnalyticsPage() {
                   {data.totals.users.toLocaleString()}
                 </p>
                 <p className="mt-1 text-sm text-slate-400">
-                  {percentage(data.totals.activeUsers, data.totals.users)}% active
+                  {data.totals.activeUsers} enabled accounts
                 </p>
               </div>
               <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-4">
                 <p className="text-xs uppercase tracking-wider text-slate-500">Engagement</p>
                 <p className="mt-2 text-2xl font-bold text-white">
-                  {data.totals.totalActivities.toLocaleString()}
+                  {data.totals.userActivities.toLocaleString()}
                 </p>
                 <p className="mt-1 text-sm text-slate-400">
                   {data.totals.engagementPerUser} events per user
@@ -614,20 +563,17 @@ export default async function AnalyticsPage() {
           <div className="rounded-2xl border border-primary/25 bg-primary/10 p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-primary">Product health</p>
+                <p className="text-sm font-medium text-primary">Signed in over the last 7 days</p>
                 <p className="mt-1 text-sm text-slate-300">
-                  Based on auth quality, activity, ratings, and unresolved source reports.
+                  Distinct accounts with a recorded sign-in.
                 </p>
               </div>
-              <Sparkles className="h-7 w-7 text-primary" />
             </div>
             <div className="mt-6 flex items-end gap-3">
               <span className="text-5xl font-bold tracking-tight text-white">
-                {data.totals.productHealthScore}
+                {data.totals.recentlySignedIn.toLocaleString()}
               </span>
-              <span className="pb-2 text-sm font-medium text-slate-400">/100</span>
             </div>
-            <Progress value={data.totals.productHealthScore} className="mt-4 h-3 bg-slate-800" />
           </div>
         </div>
       </section>
@@ -662,37 +608,7 @@ export default async function AnalyticsPage() {
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[420px_1fr]">
-        <Card className="border-slate-800 bg-slate-950/75 shadow-none">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base text-white">
-              <AlertTriangle className="h-5 w-5 text-amber-300" />
-              Action queue
-            </CardTitle>
-            <p className="text-sm text-slate-400">
-              The work list an admin should check first.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {data.actionQueue.map((item) => (
-              <div
-                key={item.title}
-                className={`rounded-xl border p-4 ${toneClasses(item.tone)}`}
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="font-semibold text-white">{item.title}</p>
-                    <p className="mt-1 text-sm leading-5 opacity-80">{item.detail}</p>
-                  </div>
-                  <span className="text-2xl font-bold text-white">{item.value}</span>
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <ActivityChart items={data.activityByDay} />
-      </section>
+      <ActivityChart items={data.activityByDay} period={period} />
 
       <section className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
         <DistributionCard
@@ -769,7 +685,7 @@ export default async function AnalyticsPage() {
                     </div>
                     <Badge variant="outline" className="border-slate-700 text-slate-300">
                       <Clock className="h-3 w-3" />
-                      Log
+                      {formatAdminTime(log.created_at)} (UTC+7)
                     </Badge>
                   </div>
                 </div>
@@ -806,22 +722,6 @@ export default async function AnalyticsPage() {
         />
       </section>
 
-      <section className="rounded-2xl border border-slate-800 bg-slate-950/75 p-5 md:p-6">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Analytics reading guide</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-400">
-              Treat this page as an operations dashboard: fix open source reports first,
-              watch the provider/verification split, and use top content lists to decide
-              what to polish next.
-            </p>
-          </div>
-          <Badge variant="outline" className="w-fit border-primary/40 bg-primary/10 text-primary">
-            <TrendingUp className="h-3 w-3" />
-            Production focused
-          </Badge>
-        </div>
-      </section>
     </div>
   );
 }

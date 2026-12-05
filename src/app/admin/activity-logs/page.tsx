@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
+import { formatAdminTime } from "@/lib/admin-time";
 import { 
   Activity, 
   User, 
@@ -384,10 +384,10 @@ export default async function ActivityLogs({
                       <Clock className="h-4 w-4 flex-shrink-0 text-slate-400" />
                       <div>
                         <div className="font-medium text-white">
-                          {format(new Date(log.created_at), "MMM d, yyyy")}
+                          {formatAdminTime(log.created_at, "date")}
                         </div>
                         <div className="text-xs text-slate-400">
-                          {format(new Date(log.created_at), "HH:mm")}
+                          {formatAdminTime(log.created_at, "time")} (UTC+7)
                         </div>
                       </div>
                     </div>

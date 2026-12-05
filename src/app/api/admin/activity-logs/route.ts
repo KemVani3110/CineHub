@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { listAdminLogs, requireAdmin } from "@/lib/admin-firestore";
+import { vietnamDateStart } from "@/lib/admin-time";
+import { DAY_MS } from "@/lib/vietnamese-film-schedule";
 
 export async function GET(request: NextRequest) {
   try {
@@ -30,14 +32,14 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    if (startDate) {
-      const start = new Date(startDate).getTime();
+    const start = vietnamDateStart(startDate);
+    if (start !== null) {
       logs = logs.filter((log) => new Date(log.created_at).getTime() >= start);
     }
 
-    if (endDate) {
-      const end = new Date(endDate).getTime();
-      logs = logs.filter((log) => new Date(log.created_at).getTime() <= end);
+    const end = vietnamDateStart(endDate);
+    if (end !== null) {
+      logs = logs.filter((log) => new Date(log.created_at).getTime() < end + DAY_MS);
     }
 
     if (action) {

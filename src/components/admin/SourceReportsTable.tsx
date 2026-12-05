@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAdminTime } from "@/lib/admin-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -132,15 +133,8 @@ function issueKey(report: SourceReport) {
   ]);
 }
 
-const reportDateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
 function reportTime(date: string) {
-  const timestamp = Date.parse(date);
-  return Number.isFinite(timestamp) ? reportDateFormat.format(timestamp) + " UTC" : "Date unavailable";
+  return Number.isFinite(Date.parse(date)) ? `${formatAdminTime(date)} (UTC+7)` : "Date unavailable";
 }
 
 export function SourceReportsTable({

@@ -28,6 +28,7 @@ export default function AvatarManagementPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const [currentPage, setCurrentPage] = useState(1);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const {
     avatars,
     loading,
@@ -42,6 +43,16 @@ export default function AvatarManagementPage() {
   useEffect(() => {
     fetchAvatars();
   }, [fetchAvatars]);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   const totalPages = Math.max(1, Math.ceil(avatars.length / AVATARS_PER_PAGE));
   const pageStart = (currentPage - 1) * AVATARS_PER_PAGE;
@@ -175,19 +186,29 @@ export default function AvatarManagementPage() {
           </div>
           
           {selectedFile && (
-            <div className="mt-4 p-4 bg-[var(--bg-main)]/40 rounded-lg border border-[var(--border)]">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-lg bg-[var(--cinehub-accent)]/10 flex items-center justify-center">
-                  <ImageIcon className="h-6 w-6 text-[var(--cinehub-accent)]" />
-                </div>
-                <div className="flex-1">
-                  <p className="text-[var(--text-main)] font-medium">{selectedFile.name}</p>
-                  <p className="text-[var(--text-sub)] text-sm">
-                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB
-                  </p>
-                </div>
+            <section aria-labelledby="avatar-preview-heading" className="mt-4 grid gap-4 rounded-xl border border-border bg-background/40 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
+              <div className="min-w-0">
+                <h2 id="avatar-preview-heading" className="text-sm font-semibold">Avatar preview</h2>
+                <p className="mt-1 break-all text-sm text-muted-foreground">{selectedFile.name}</p>
+                <p className="text-xs text-muted-foreground">{(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</p>
               </div>
-            </div>
+              <div className="flex flex-wrap items-end gap-5">
+                <figure className="grid justify-items-center gap-2">
+                  <Avatar className="size-20 border border-primary/35">
+                    <AvatarImage src={previewUrl ?? undefined} alt="Profile avatar crop" className="object-cover" />
+                    <AvatarFallback><ImageIcon aria-hidden="true" className="size-6 text-primary" /></AvatarFallback>
+                  </Avatar>
+                  <figcaption className="text-xs text-muted-foreground">Profile</figcaption>
+                </figure>
+                <figure className="grid justify-items-center gap-2">
+                  <Avatar className="size-9 border border-primary/35">
+                    <AvatarImage src={previewUrl ?? undefined} alt="Navigation avatar crop" className="object-cover" />
+                    <AvatarFallback><ImageIcon aria-hidden="true" className="size-4 text-primary" /></AvatarFallback>
+                  </Avatar>
+                  <figcaption className="text-xs text-muted-foreground">Navigation</figcaption>
+                </figure>
+              </div>
+            </section>
           )}
         </CardContent>
       </Card>

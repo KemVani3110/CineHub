@@ -39,7 +39,7 @@ export default async function AdminNotificationsPage({
       </nav>
 
       {tab === "password" ? <PasswordResetPanel /> : announcements ? (
-        <AnnouncementsPanel initialItems={announcements} />
+        <AnnouncementsPanel initialPage={announcements} />
       ) : (
         <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Could not load announcements. Refresh the page to try again.</p>
       )}

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAdminTime } from "@/lib/admin-time";
 import { useEffect, useMemo, useState } from "react";
 import { User, UserRole } from "@/types/auth";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -78,8 +79,8 @@ const roleOptions = [
 
 const statusOptions = [
   { value: "all", label: "All status" },
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
+  { value: "active", label: "Enabled" },
+  { value: "inactive", label: "Disabled" },
 ];
 
 function escapeCsvValue(value: unknown) {
@@ -218,9 +219,9 @@ export function UserManagement({
       color: "text-primary",
     },
     {
-      label: "Active",
+      label: "Enabled accounts",
       value: users.filter((user) => user.isActive).length,
-      detail: `${users.filter((user) => !user.isActive).length} inactive`,
+      detail: `${users.filter((user) => !user.isActive).length} disabled`,
       icon: UserCheck,
       color: "text-emerald-300",
     },
@@ -441,16 +442,7 @@ export function UserManagement({
   const formatProvider = (provider?: string) =>
     provider ? provider.charAt(0).toUpperCase() + provider.slice(1) : "Local";
 
-  const formatDate = (value?: Date | string | null) => {
-    if (!value) return "Not recorded";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "Not recorded";
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  };
+  const formatDate = (value?: Date | string | null) => formatAdminTime(value, "date");
 
   const copyEmail = async (email: string) => {
     try {
@@ -708,7 +700,7 @@ export function UserManagement({
                     ) : (
                       <XCircle className="mr-2 h-4 w-4" />
                     )}
-                    {user.isActive ? "Active" : "Inactive"}
+                    {user.isActive ? "Enabled" : "Disabled"}
                   </Button>
 
                   <DropdownMenu>
@@ -867,7 +859,7 @@ export function UserManagement({
                   {[
                     ["User ID", selectedUser.id],
                     ["Role", formatRoleDisplay(selectedUser.role)],
-                    ["Status", selectedUser.isActive ? "Active" : "Inactive"],
+                    ["Status", selectedUser.isActive ? "Enabled" : "Disabled"],
                     ["Email", selectedUser.emailVerified ? "Verified" : "Unverified"],
                     ["Provider", formatProvider(selectedUser.provider)],
                     ["Provider ID", selectedUser.providerId || "Not recorded"],

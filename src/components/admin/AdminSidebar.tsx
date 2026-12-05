@@ -194,12 +194,16 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
           onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           className="fixed left-3 top-3 z-50 h-11 w-11 rounded-full border border-border/60 bg-card/90 shadow-lg backdrop-blur md:hidden"
           aria-label="Open admin navigation"
+          aria-controls="admin-sidebar"
+          aria-expanded={isMobileMenuOpen}
         >
           <Menu size={24} />
         </Button>
       )}
       <TooltipProvider>
         <div
+          id="admin-sidebar"
+          inert={isMobile && !isMobileMenuOpen}
           className={cn(
             "flex h-dvh flex-col border-r border-border/50 bg-gradient-to-b from-card to-card/50 backdrop-blur-sm transition-all duration-300 ease-in-out",
             sidebarWidth,
@@ -214,6 +218,7 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
               {!isCollapsed ? (
                 <Link
                   href="/admin"
+                  onClick={() => setIsMobileMenuOpen(false)}
                   className="flex items-center space-x-2 hover:opacity-90 transition-opacity flex-1 min-w-0"
                 >
                   <div className="relative w-8 h-8 flex-shrink-0">
@@ -254,6 +259,7 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsCollapsed(!isCollapsed)}
+                aria-label={isCollapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}
                 className="h-10 w-10 flex-shrink-0 rounded-full hover:!bg-transparent hover:text-primary"
               >
                 {isCollapsed ? (
@@ -314,11 +320,12 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
 
           {/* Navigation Section */}
           <nav
+            aria-label="Admin navigation"
             className={cn(
-              "flex-1 min-h-0",
+              "scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain",
               isCollapsed
-                ? "space-y-2 overflow-hidden px-2 py-3"
-                : "scrollbar-thin space-y-3 overflow-y-auto overscroll-contain px-3 py-3"
+                ? "space-y-2 px-2 py-3"
+                : "space-y-3 px-3 py-3"
             )}
           >
             {navSections.map((section) => {
@@ -345,6 +352,9 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
                       <Link
                         key={item.href}
                         href={item.href}
+                        aria-label={isCollapsed ? item.title : undefined}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => setIsMobileMenuOpen(false)}
                         className={cn(
                           "group relative flex items-center rounded-xl text-sm font-medium transition-all duration-200",
                           isCollapsed
@@ -362,7 +372,7 @@ export default function AdminSidebar({ className }: AdminSidebarProps) {
                             isActive ? "bg-primary-foreground/15" : "bg-background/40"
                           )}
                         >
-                          <Icon size={isCollapsed ? 17 : 18} />
+                          <Icon size={isCollapsed ? 17 : 18} aria-hidden="true" />
                         </div>
 
                         {!isCollapsed && (

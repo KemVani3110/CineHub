@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { format } from "date-fns";
+import { countRecentlySignedIn, formatAdminTime } from "@/lib/admin-time";
 import { Metadata } from "next";
 import { DashboardPaginationComponent } from "@/components/admin/DashboardPagination";
 import { cookies } from "next/headers";
@@ -74,15 +74,7 @@ async function getStats() {
     };
   } catch (error) {
     console.error("Error in getStats:", error);
-    return {
-      totalRatings: 0,
-      totalWatchlist: 0,
-      totalSourceReports: 0,
-      openSourceReports: 0,
-      reviewingSourceReports: 0,
-      openContactMessages: 0,
-      averageRating: 0,
-    };
+    return null;
   }
 }
 
@@ -91,18 +83,14 @@ async function getUserStats() {
     const users = await listAdminUsers();
     return {
       total_users: users.length,
-      active_users: users.filter((user) => user.isActive).length,
+      enabled_users: users.filter((user) => user.isActive).length,
+      signed_in_users: countRecentlySignedIn(users),
       admin_users: users.filter((user) => user.role === "admin").length,
       moderator_users: users.filter((user) => user.role === "moderator").length,
     };
   } catch (error) {
     console.error("Error in getUserStats:", error);
-    return {
-      total_users: 0,
-      active_users: 0,
-      admin_users: 0,
-      moderator_users: 0,
-    };
+    return null;
   }
 }
 
@@ -114,6 +102,7 @@ async function getRecentActivityLogs(page: number = 1) {
     const totalPages = Math.ceil(total / DASHBOARD_ITEMS_PER_PAGE);
 
     return {
+      available: true,
       logs: logs.slice(offset, offset + DASHBOARD_ITEMS_PER_PAGE),
       pagination: {
         currentPage: page,
@@ -125,6 +114,7 @@ async function getRecentActivityLogs(page: number = 1) {
   } catch (error) {
     console.error("Error in getRecentActivityLogs:", error);
     return {
+      available: false,
       logs: [],
       pagination: {
         currentPage: 1,
@@ -172,35 +162,30 @@ export default async function AdminDashboardPage({
     getCurrentAdminName(),
   ]);
 
-  const activePercentage =
-    userStats?.total_users > 0
-      ? Math.round(
-          ((userStats?.active_users || 0) / userStats.total_users) * 100
-        )
-      : 0;
   const queue = [
     {
       title: "Playback reports",
-      count: stats.openSourceReports + stats.reviewingSourceReports,
-      detail: stats.openSourceReports + " open · " + stats.reviewingSourceReports + " reviewing",
+      count: stats ? stats.openSourceReports + stats.reviewingSourceReports : null,
+      detail: stats ? stats.openSourceReports + " open · " + stats.reviewingSourceReports + " reviewing" : "Data unavailable",
       href: "/admin/source-reports?status=active",
       icon: Flag,
     },
     {
       title: "Contact inbox",
-      count: stats.openContactMessages,
-      detail: stats.openContactMessages ? "Waiting for a reply" : "No messages waiting",
+      count: stats?.openContactMessages,
+      detail: stats ? (stats.openContactMessages ? "Waiting for a reply" : "No messages waiting") : "Data unavailable",
       href: "/admin/contact-messages?status=pending",
       icon: Mail,
     },
   ];
 
   const overview = [
-    { label: "Registered users", value: userStats.total_users, icon: Users },
-    { label: "Active accounts", value: userStats.active_users, detail: activePercentage + "% of registered users", icon: Activity },
-    { label: "Watchlist saves", value: stats.totalWatchlist, icon: Bookmark },
-    { label: "Ratings", value: stats.totalRatings, detail: stats.totalRatings ? stats.averageRating + "/5 average" : undefined, icon: Star },
-    { label: "Playback reports", value: stats.totalSourceReports, icon: Flag },
+    { label: "Registered users", value: userStats?.total_users, icon: Users },
+    { label: "Enabled accounts", value: userStats?.enabled_users, icon: Shield },
+    { label: "Signed in over the last 7 days", value: userStats?.signed_in_users, icon: Activity },
+    { label: "Watchlist saves", value: stats?.totalWatchlist, icon: Bookmark },
+    { label: "Ratings", value: stats?.totalRatings, detail: stats?.totalRatings ? stats.averageRating + "/5 average" : undefined, icon: Star },
+    { label: "Playback reports", value: stats?.totalSourceReports, icon: Flag },
   ];
 
   return (
@@ -231,7 +216,7 @@ export default async function AdminDashboardPage({
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="font-medium text-white">{title}</h3>
-                <p className="mt-1 text-3xl font-semibold tabular-nums text-white">{count.toLocaleString()}</p>
+                <p className="mt-1 text-3xl font-semibold tabular-nums text-white">{count?.toLocaleString() ?? "—"}</p>
                 <p className="mt-1 text-sm text-slate-400">{detail}</p>
               </div>
               <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400 group-hover:text-primary" />
@@ -242,13 +227,14 @@ export default async function AdminDashboardPage({
 
       <section aria-labelledby="overview-title" className="space-y-3">
         <h2 id="overview-title" className="text-lg font-semibold text-white">Overview</h2>
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+        {(!stats || !userStats) && <p role="alert" className="text-sm text-amber-300">Some overview data is unavailable. Refresh to try again.</p>}
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {overview.map(({ label, value, detail, icon: Icon }) => (
             <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/65 p-4">
               <dt className="flex items-center gap-2 text-sm text-slate-300">
                 <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" /> {label}
               </dt>
-              <dd className="mt-2 text-2xl font-semibold tabular-nums text-white">{value.toLocaleString()}</dd>
+              <dd className="mt-2 text-2xl font-semibold tabular-nums text-white">{value?.toLocaleString() ?? "—"}</dd>
               {detail && <dd className="mt-1 text-xs text-slate-400">{detail}</dd>}
             </div>
           ))}
@@ -265,11 +251,7 @@ export default async function AdminDashboardPage({
                   Regular Users
                 </p>
                 <p className="text-3xl font-bold">
-                  {(
-                    (userStats?.total_users || 0) -
-                    (userStats?.admin_users || 0) -
-                    (userStats?.moderator_users || 0)
-                  ).toLocaleString()}
+                  {userStats ? (userStats.total_users - userStats.admin_users - userStats.moderator_users).toLocaleString() : "—"}
                 </p>
                 <p className="text-primary-foreground/70 text-xs">
                   Standard access level
@@ -290,7 +272,7 @@ export default async function AdminDashboardPage({
                   Administrators
                 </p>
                 <p className="text-3xl font-bold">
-                  {(userStats?.admin_users || 0).toLocaleString()}
+                  {userStats?.admin_users.toLocaleString() ?? "—"}
                 </p>
                 <p className="text-slate-400 text-xs">Full system access</p>
               </div>
@@ -309,7 +291,7 @@ export default async function AdminDashboardPage({
                   Moderators
                 </p>
                 <p className="text-3xl font-bold">
-                  {(userStats?.moderator_users || 0).toLocaleString()}
+                  {userStats?.moderator_users.toLocaleString() ?? "—"}
                 </p>
                 <p className="text-slate-400 text-xs">Content moderation</p>
               </div>
@@ -356,7 +338,9 @@ export default async function AdminDashboardPage({
         </CardHeader>
 
         <CardContent className="p-4 sm:p-6">
-          {(recentLogsData.logs as any).length === 0 ? (
+          {!recentLogsData.available ? (
+            <p role="alert" className="text-sm text-amber-300">Activity data is unavailable. Refresh to try again.</p>
+          ) : recentLogsData.logs.length === 0 ? (
             <div className="flex flex-col items-center space-y-4 py-12 text-center">
               <div className="p-4 rounded-full bg-slate-700">
                 <Activity className="h-8 w-8 text-slate-400" />
@@ -456,10 +440,10 @@ export default async function AdminDashboardPage({
                       <Clock className="h-4 w-4 text-slate-400" />
                       <div className="leading-tight">
                         <div className="font-medium text-white">
-                          {format(new Date(log.created_at), "MMM d, yyyy")}
+                          {formatAdminTime(log.created_at, "date")}
                         </div>
                         <div className="text-xs text-slate-400">
-                          {format(new Date(log.created_at), "HH:mm:ss")}
+                          {formatAdminTime(log.created_at, "time")} (UTC+7)
                         </div>
                       </div>
                     </div>

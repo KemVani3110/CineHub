@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import Link from "next/link";
 import { isPendingContactMessage } from "@/lib/admin-work-queue";
+import { getContactEmail } from "@/lib/email";
 import { Mail, MessageSquare, User } from "lucide-react";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import {
@@ -27,21 +28,21 @@ function serializeMessage(id: string, data: any): ContactMessage {
     email_status: data.email_status || "pending",
     reply_message: data.reply_message || "",
     replied_at: data.replied_at ? toIsoString(data.replied_at) : null,
-    target_email: data.target_email || "minhkhoi3110953@gmail.com",
+    target_email: data.target_email || getContactEmail(),
     created_at: toIsoString(data.created_at),
   };
 }
 
 async function getContactMessages(pendingOnly: boolean) {
   const collection = adminDb.collection("contact_messages");
-  const snapshot = pendingOnly
-    ? await collection.get()
-    : await collection.orderBy("created_at", "desc").limit(100).get();
-
-  const messages = snapshot.docs.map((doc) => serializeMessage(doc.id, doc.data()));
-  return pendingOnly
-    ? messages.sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
-    : messages;
+  const [allStatuses, recent] = await Promise.all([
+    pendingOnly ? collection.get() : collection.select("status").get(),
+    pendingOnly ? null : collection.orderBy("created_at", "desc").limit(100).get(),
+  ]);
+  const pending = allStatuses.docs.filter((doc) => isPendingContactMessage(doc.get("status")));
+  const messages = (recent?.docs ?? pending).map((doc) => serializeMessage(doc.id, doc.data()));
+  if (pendingOnly) messages.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  return { messages, total: allStatuses.size, pendingCount: pending.length };
 }
 
 export default async function ContactMessagesPage({
@@ -51,8 +52,7 @@ export default async function ContactMessagesPage({
 }) {
   const { status } = await searchParams;
   const pendingOnly = status === "pending";
-  const messages = await getContactMessages(pendingOnly);
-  const pendingMessages = messages.filter((message) => isPendingContactMessage(message.status));
+  const { messages, total, pendingCount } = await getContactMessages(pendingOnly);
 
   return (
     <div className="container mx-auto space-y-8 px-4 py-6">
@@ -80,10 +80,10 @@ export default async function ContactMessagesPage({
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">
-              {messages.length.toLocaleString()}
+              {total.toLocaleString()}
             </div>
             <p className="mt-2 text-xs text-slate-400">
-              {pendingOnly ? "All contact messages" : "Latest 100 messages"}
+              All contact messages
             </p>
           </CardContent>
         </Card>
@@ -97,7 +97,7 @@ export default async function ContactMessagesPage({
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold text-white">
-              {pendingMessages.length.toLocaleString()}
+              {pendingCount.toLocaleString()}
             </div>
             <p className="mt-2 text-xs text-slate-400">
               Waiting for your review
@@ -114,7 +114,7 @@ export default async function ContactMessagesPage({
           </CardHeader>
           <CardContent>
             <div className="break-all text-lg font-bold text-white">
-              minhkhoi3110953@gmail.com
+              {getContactEmail()}
             </div>
             <p className="mt-2 text-xs text-slate-400">
               Contact form sends email notifications here
@@ -136,7 +136,7 @@ export default async function ContactMessagesPage({
         <CardContent className="p-0">
           <ContactMessagesTable
             key={String(pendingOnly)}
-            messages={pendingOnly ? pendingMessages : messages}
+            messages={messages}
             pendingOnly={pendingOnly}
           />
         </CardContent>

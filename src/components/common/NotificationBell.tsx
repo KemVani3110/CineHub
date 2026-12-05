@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, Bookmark, CalendarDays, CheckCheck, ChevronRight, Flag, Inbox, Info, Loader2, MessageSquare, Play, RefreshCw, Trash2, Tv, X } from "lucide-react";
+import { Bell, CheckCheck, Inbox, Loader2, RefreshCw, Trash2, Tv, X } from "lucide-react";
+import { NotificationItemContent } from "@/components/common/NotificationItemContent";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,15 +12,6 @@ import { type Notification, useNotificationStore } from "@/store/notificationSto
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { toast } from "@/components/ui/use-toast";
 import { useExploreStore } from "@/store/exploreStore";
-
-const sourceLabels = {
-  series_release: { label: "Episode released", icon: CalendarDays },
-  series_source: { label: "Source available", icon: Play },
-  watchlist: { label: "Watchlist", icon: Bookmark },
-  source_report: { label: "Source report", icon: Flag },
-  contact: { label: "Contact", icon: MessageSquare },
-  admin: { label: "Admin", icon: Info },
-};
 
 function formatTime(date: Date, timeZone?: string) {
   const options = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } as const;
@@ -110,21 +102,16 @@ export default function NotificationBell() {
               {error && <div className="px-4 py-5 text-sm"><p>Could not load notifications.</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void fetchNotifications()}>Try again</Button></div>}
               {isLoading && !notifications.length && <div className="flex items-center gap-2 p-5 text-sm text-slate-400" role="status"><Loader2 size={16} className="animate-spin" /> Loading notifications</div>}
               {!error && !isLoading && !notifications.length && <div className="grid place-items-center gap-2 p-7 text-center"><Inbox size={24} className="text-teal-300" /><p className="font-medium">No notifications yet</p><p className="text-sm text-slate-400">Follow a TV show to get episode updates here.</p></div>}
-              {notifications.map((item) => {
-                const { icon: Icon, label } = sourceLabels[item.source as keyof typeof sourceLabels] || { icon: Info, label: "System" };
-                return <div key={item.id} className={`group flex items-center rounded-xl border-b border-slate-800/80 ${item.read ? "" : "bg-teal-300/5"}`}>
+              {notifications.map((item) => (
+                <div key={item.id} className={`group flex items-center rounded-xl border-b border-slate-800/80 ${item.read ? "" : "bg-teal-300/5"}`}>
                   <button type="button" onClick={() => void openItem(item)} className="flex min-w-0 flex-1 items-start gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-800/70">
-                    <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg bg-slate-800 text-teal-200"><Icon size={17} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2"><span className="font-semibold leading-snug">{item.title}</span>{!item.read && <span className="size-2 shrink-0 rounded-full bg-teal-300" aria-label="Unread" />}</span>
-                      <span className="mt-1 block break-words text-sm text-slate-300">{item.message}</span>
-                      <span className="mt-1.5 flex flex-wrap gap-x-2 text-xs text-slate-400"><span>{label}</span><time dateTime={item.createdAt.toISOString()}>{formatTime(item.createdAt, timeZone)}</time></span>
-                    </span>
-                    {item.href && <ChevronRight size={16} className="mt-1 shrink-0 text-slate-400" />}
+                    <NotificationItemContent title={item.title} message={item.message} source={item.source}
+                      unread={!item.read} hasLink={Boolean(item.href)}
+                      timestamp={<time dateTime={item.createdAt.toISOString()}>{formatTime(item.createdAt, timeZone)}</time>} />
                   </button>
                   {item.read && <Button variant="ghost" size="icon" className="mr-1 shrink-0 text-slate-400" aria-label={`Remove notification for ${item.title}`} onClick={() => void removeNotification(item.id)}><Trash2 size={15} /></Button>}
-                </div>;
-              })}
+                </div>
+              ))}
             </div>
           </TabsContent>
           <TabsContent value="following" className="max-h-[min(53vh,440px)] overflow-y-auto overscroll-contain px-3 pb-3">

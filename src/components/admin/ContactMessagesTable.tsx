@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
-import { Download, Mail, Reply, Send } from "lucide-react";
+import { formatAdminTime } from "@/lib/admin-time";
+import { Download, Eye, Mail, Reply, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { isPendingContactMessage } from "@/lib/admin-work-queue";
+import { buildReplyEmail, CONTACT_REPLY_MAX_LENGTH, contactReplySubject } from "@/lib/contact-reply-email";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const PAGE_SIZE = 5;
 
@@ -87,6 +89,7 @@ export function ContactMessagesTable({
   const [messages, setMessages] = useState(initialMessages);
   const [selectedMessage, setSelectedMessage] = useState<ContactMessage | null>(null);
   const [replyMessage, setReplyMessage] = useState("");
+  const [replyView, setReplyView] = useState("compose");
   const [isSending, setIsSending] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const { toast } = useToast();
@@ -108,6 +111,7 @@ export function ContactMessagesTable({
   }, [currentPage, totalPages]);
 
   const openReplyDialog = (message: ContactMessage) => {
+    setReplyView("compose");
     setSelectedMessage(message);
     setReplyMessage(
       message.reply_message ||
@@ -208,7 +212,7 @@ export function ContactMessagesTable({
                     </a>
                   </div>
                   <Badge variant="outline" className={statusClass(message.status)}>
-                    {message.status}
+                    {isPendingContactMessage(message.status) ? "Awaiting reply" : message.status === "replied" ? "Replied" : message.status}
                   </Badge>
                 </div>
 
@@ -228,12 +232,12 @@ export function ContactMessagesTable({
 
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <Badge variant="outline" className="border-slate-600 text-slate-300">
-                    email {message.email_status}
+                    Forwarding: {message.email_status === "sent" ? "Sent" : message.email_status === "failed" ? "Failed" : "Pending"}
                   </Badge>
-                  <span>{format(new Date(message.created_at), "MMM d, yyyy HH:mm")}</span>
+                  <span>{formatAdminTime(message.created_at)} (UTC+7)</span>
                   {message.replied_at && (
                     <span className="text-green-300">
-                      Replied {format(new Date(message.replied_at), "MMM d, HH:mm")}
+                      Replied {formatAdminTime(message.replied_at)} (UTC+7)
                     </span>
                   )}
                 </div>
@@ -291,7 +295,7 @@ export function ContactMessagesTable({
       )}
 
       <Dialog open={Boolean(selectedMessage)} onOpenChange={(open) => !open && setSelectedMessage(null)}>
-        <DialogContent className="border-slate-700 bg-slate-900 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto border-slate-700 bg-slate-900 text-white sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Mail className="h-5 w-5 text-primary" />
@@ -303,18 +307,43 @@ export function ContactMessagesTable({
           </DialogHeader>
 
           {selectedMessage && (
-            <div className="rounded-lg border border-slate-700 bg-slate-800/60 p-4 text-sm text-slate-300">
-              <div className="font-semibold text-white">{selectedMessage.subject}</div>
-              <div className="mt-2 whitespace-pre-wrap">{selectedMessage.message}</div>
-            </div>
+            <Tabs value={replyView} onValueChange={setReplyView}>
+              <TabsList aria-label="Reply editor" className="w-fit">
+                <TabsTrigger value="compose">Write reply</TabsTrigger>
+                <TabsTrigger value="preview"><Eye aria-hidden="true" /> Email preview</TabsTrigger>
+              </TabsList>
+              <TabsContent value="compose" className="min-w-0 space-y-3">
+                <div className="max-h-32 overflow-y-auto break-words rounded-lg border border-slate-700 bg-slate-800/60 p-4 text-sm text-slate-300">
+                  <div className="font-semibold text-white">{selectedMessage.subject}</div>
+                  <div className="mt-2 whitespace-pre-wrap">{selectedMessage.message}</div>
+                </div>
+                <Textarea
+                  aria-label="Reply message"
+                  value={replyMessage}
+                  onChange={(event) => setReplyMessage(event.target.value)}
+                  maxLength={CONTACT_REPLY_MAX_LENGTH}
+                  readOnly={isSending}
+                  className="min-h-[150px] border-slate-700 bg-slate-950 text-white"
+                  placeholder="Write your reply..."
+                />
+              </TabsContent>
+              <TabsContent value="preview" className="min-w-0 overflow-hidden rounded-xl border border-slate-700">
+                <dl className="space-y-1 break-words bg-slate-950 px-4 py-3 text-sm">
+                  <div><dt className="inline text-slate-400">To </dt><dd className="inline">{selectedMessage.email}</dd></div>
+                  <div><dt className="inline text-slate-400">Subject </dt><dd className="inline font-medium">{contactReplySubject(selectedMessage.subject)}</dd></div>
+                </dl>
+                <iframe
+                  title="CineHub reply email"
+                  sandbox=""
+                  className="block h-[min(48dvh,430px)] w-full bg-[#eef3f8]"
+                  srcDoc={`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>body { margin: 0; overflow-wrap: anywhere; }</style></head><body>${buildReplyEmail({
+                    replyMessage: replyMessage.trim() || "Your reply will appear here.",
+                    originalMessage: selectedMessage.message,
+                  })}</body></html>`}
+                />
+              </TabsContent>
+            </Tabs>
           )}
-
-          <Textarea
-            value={replyMessage}
-            onChange={(event) => setReplyMessage(event.target.value)}
-            className="min-h-[180px] border-slate-700 bg-slate-950 text-white"
-            placeholder="Write your reply..."
-          />
 
           <DialogFooter>
             <Button

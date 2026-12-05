@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Settings,
   Shield,
-  Sparkles,
   Star,
   Users,
 } from "lucide-react";
@@ -22,6 +21,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { adminDb } from "@/lib/firebase-admin";
 import { listAdminLogs, listAdminUsers } from "@/lib/admin-firestore";
 import { APP_VERSION } from "@/lib/app-info";
+import { isEmailConfigured } from "@/lib/email";
+import { listRecentPasswordResetRequests } from "@/lib/password-reset-activity";
 
 export const metadata: Metadata = {
   title: "Admin Operations | CineHub",
@@ -37,11 +38,6 @@ type QuickAction = {
   icon: typeof Users;
   tone: "primary" | "warning" | "success" | "neutral";
 };
-
-function percentage(value: number, total: number) {
-  if (!total) return 0;
-  return Math.min(100, Math.round((value / total) * 100));
-}
 
 async function getAdminHomeData() {
   try {
@@ -167,18 +163,23 @@ function MetricCard({
 }
 
 export default async function AdminOperationsPage() {
-  const data = await getAdminHomeData();
+  const [data, resets] = await Promise.all([
+    getAdminHomeData(),
+    listRecentPasswordResetRequests().catch(() => null),
+  ]);
+  if (!data.ok) {
+    return (
+      <div className="container mx-auto space-y-4 px-4 py-6">
+        <h1 className="text-3xl font-bold">Admin Operations</h1>
+        <p role="alert" className="rounded-xl border border-amber-400/25 bg-amber-400/10 p-4 text-sm text-amber-200">
+          Operations data is unavailable. Refresh to try again.
+        </p>
+      </div>
+    );
+  }
   const unresolvedReports = data.openSourceReports + data.reviewingSourceReports;
   const engagementTotal = data.watchlist + data.history + data.ratings + data.reviews;
-  const adminHealth = Math.round(
-    Math.min(
-      100,
-      percentage(data.activeUsers, data.users) * 0.3 +
-        percentage(data.verifiedUsers, data.users) * 0.25 +
-        (data.averageRating ? data.averageRating * 20 * 0.2 : 0) +
-        (unresolvedReports ? 15 : 25)
-    )
-  );
+  const resetErrors = resets?.reduce((sum, hour) => sum + hour.firebaseError, 0);
 
   const quickActions: QuickAction[] = [
     {
@@ -197,7 +198,7 @@ export default async function AdminOperationsPage() {
     },
     {
       title: "Open analytics",
-      detail: "View product health and engagement trends",
+      detail: "View account and engagement trends",
       href: "/admin/analytics",
       icon: BarChart3,
       tone: "primary",
@@ -252,17 +253,15 @@ export default async function AdminOperationsPage() {
           <Card className="border-primary/25 bg-primary/10 shadow-none">
             <CardContent className="p-5">
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-sm font-semibold text-primary">Admin health</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-300">
-                    Blends user status, verification, ratings, and unresolved
-                    source reports.
-                  </p>
+                <div className="w-full">
+                  <p className="text-sm font-semibold text-primary">Operational checks</p>
+                  <dl className="mt-3 grid gap-3 text-sm">
+                    <div className="flex justify-between gap-4"><dt className="text-slate-300">Unresolved playback reports</dt><dd className="font-semibold">{unresolvedReports}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-300">Firebase reset errors · 24 hourly windows</dt><dd className="font-semibold">{resetErrors ?? "Unavailable"}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-300">Contact SMTP</dt><dd className="font-semibold">{isEmailConfigured() ? "Configured" : "Missing settings"}</dd></div>
+                  </dl>
                 </div>
-                <Sparkles className="h-7 w-7 text-primary" />
               </div>
-              <div className="mt-5 text-5xl font-bold text-white">{adminHealth}</div>
-              <p className="mt-2 text-sm text-slate-400">out of 100</p>
             </CardContent>
           </Card>
         </div>
@@ -272,7 +271,7 @@ export default async function AdminOperationsPage() {
         <MetricCard
           title="Users"
           value={data.users.toLocaleString()}
-          detail={`${data.activeUsers} active, ${data.verifiedUsers} verified`}
+          detail={`${data.activeUsers} enabled, ${data.verifiedUsers} verified`}
           icon={Users}
         />
         <MetricCard

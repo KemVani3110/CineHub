@@ -1,10 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser, isAdmin } from "@/lib/auth-helpers";
-import { publishAnnouncementBatch, saveAnnouncement } from "@/lib/admin-announcements";
+import { listAnnouncements, publishAnnouncementBatch, saveAnnouncement } from "@/lib/admin-announcements";
 import { createNotification } from "@/lib/notifications";
 
 function reply(message: string, status: number) {
   return NextResponse.json({ message }, { status });
+}
+
+export async function GET(request: NextRequest) {
+  const { user } = await getAuthenticatedUser(request);
+  if (!user) return reply("Sign in to continue.", 401);
+  if (!isAdmin(user)) return reply("Admin access is required.", 403);
+  const params = request.nextUrl.searchParams;
+  try {
+    const history = await listAnnouncements({
+      search: (params.get("search") ?? "").slice(0, 100),
+      status: params.get("status") ?? "",
+      cursor: params.get("cursor") ?? "",
+    });
+    return NextResponse.json(history, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return reply("Could not load announcement history.", 500);
+  }
 }
 
 export async function POST(request: NextRequest) {
