@@ -1,4 +1,8 @@
 import type { MetadataRoute } from "next";
+import { newsPath } from "@/lib/news";
+import { listNewsSitemap } from "@/lib/news-store";
+
+export const dynamic = "force-dynamic";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_APP_URL?.trim() ||
@@ -11,17 +15,20 @@ const publicRoutes = [
   "/search",
   "/about",
   "/contact",
+  "/blog",
   "/login",
   "/register",
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
-  return publicRoutes.map((route) => ({
+  const articles = await listNewsSitemap().catch(() => []);
+  const pages: MetadataRoute.Sitemap = publicRoutes.map((route) => ({
     url: `${baseUrl}${route}`,
     lastModified: now,
     changeFrequency: route === "" || route === "/home" ? "daily" : "weekly",
     priority: route === "" ? 1 : route === "/home" ? 0.9 : 0.7,
   }));
+  return [...pages, ...articles.map((article) => ({ url: `${baseUrl}${newsPath(article.slug)}`, lastModified: article.updatedAt }))];
 }

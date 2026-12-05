@@ -13,6 +13,7 @@ import {
   Linkedin,
   Mail,
   MapPin,
+  Newspaper,
   Search,
   Star,
   User,
@@ -33,6 +34,7 @@ const productLinks = [
 ];
 
 const projectLinks = [
+  { name: "News & Reviews", href: "/blog", icon: Newspaper },
   { name: "About This Project", href: "/about", icon: User },
   { name: "Contact", href: "/contact", icon: Mail },
 ];

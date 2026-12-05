@@ -350,7 +350,7 @@ function DistributionCard({
 }
 
 function ActivityChart({ items, period }: { items: ActivityDay[]; period: number }) {
-  const peak = Math.max(1, ...items.flatMap(({ users, admins }) => [users, admins]));
+  const peak = Math.max(0, ...items.flatMap(({ users, admins }) => [users, admins]));
 
   return (
     <Card className="min-w-0 border-slate-800 bg-slate-950/75 shadow-none">
@@ -372,7 +372,13 @@ function ActivityChart({ items, period }: { items: ActivityDay[]; period: number
           </nav>
         </div>
       </CardHeader>
-      <CardContent className="min-w-0 space-y-3">
+      {peak === 0 ? (
+        <CardContent>
+          <p className="rounded-xl border border-dashed border-slate-700 px-4 py-8 text-center text-sm text-slate-400">
+            No user events or admin actions in the last {period} days.
+          </p>
+        </CardContent>
+      ) : <CardContent className="min-w-0 space-y-3">
         <div className="flex flex-wrap gap-4 text-xs text-slate-300">
           <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-teal-300" />User events</span>
           <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-indigo-300" />Admin actions</span>
@@ -395,7 +401,7 @@ function ActivityChart({ items, period }: { items: ActivityDay[]; period: number
             })}
           </ol>
         </div>
-      </CardContent>
+      </CardContent>}
     </Card>
   );
 }
@@ -659,7 +665,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,420px)]">
         <RatedMediaTable items={data.topRatedMedia} />
 
         <Card className="border-slate-800 bg-slate-950/75 shadow-none">
@@ -676,18 +682,16 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                   key={log.id || `${log.action}-${log.created_at}`}
                   className="rounded-xl border border-slate-800 bg-slate-900/50 p-4"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-medium text-white">{log.action || "Admin action"}</p>
-                      <p className="mt-1 line-clamp-2 text-sm text-slate-400">
-                        {log.details || log.description || "No extra detail recorded."}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="border-slate-700 text-slate-300">
-                      <Clock className="h-3 w-3" />
-                      {formatAdminTime(log.created_at)} (UTC+7)
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <p className="min-w-0 font-medium text-white [overflow-wrap:anywhere]">{log.action || "Admin action"}</p>
+                    <Badge variant="outline" className="max-w-full items-start justify-start whitespace-normal border-slate-700 text-slate-300">
+                      <Clock aria-hidden="true" className="mt-0.5 shrink-0" />
+                      <span>{formatAdminTime(log.created_at)} (UTC+7)</span>
                     </Badge>
                   </div>
+                  <p className="mt-2 line-clamp-2 text-sm text-slate-400 [overflow-wrap:anywhere]">
+                    {log.details || log.description || "No extra detail recorded."}
+                  </p>
                 </div>
               ))
             ) : (

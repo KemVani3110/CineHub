@@ -43,12 +43,12 @@ service cloud.firestore {
     // Users collection
     match /users/{userId} {
       allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrModerator());
-      // Allow user to create their own profile during registration
-      allow create: if isAuthenticated() && 
-        (isOwner(userId) || isAdminOrModerator()) &&
-        isValidUserData(request.resource.data);
-      allow update: if isAuthenticated() && (isOwner(userId) || isAdminOrModerator()) &&
-        isValidUserData(request.resource.data);
+      allow create: if isAuthenticated() && isValidUserData(request.resource.data) &&
+        (((isOwner(userId) || isModerator()) && request.resource.data.role == 'user') || isAdmin());
+      allow update: if isAuthenticated() && isValidUserData(request.resource.data) &&
+        (isAdmin() || ((isOwner(userId) || isModerator()) &&
+          request.resource.data.role == resource.data.role &&
+          (!isOwner(userId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['is_active']))));
       allow delete: if isAuthenticated() && isAdmin();
     }
 
@@ -215,4 +215,4 @@ service cloud.firestore {
       allow read, write: if false;
     }
   }
-}  
+}

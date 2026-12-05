@@ -1,23 +1,26 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { Bell } from "lucide-react";
 import { requireAdminPageSession } from "@/lib/admin-page-session";
 import { listAnnouncements } from "@/lib/admin-announcements";
 import AnnouncementsPanel from "./AnnouncementsPanel";
 import PasswordResetPanel from "./PasswordResetPanel";
+import NotificationTabs from "./NotificationTabs";
 
-const tabs = [
-  { name: "Announcements", href: "/admin/notifications", key: "announcements" },
-  { name: "Forgot Password", href: "/admin/notifications?tab=password", key: "password" },
-] as const;
+async function Announcements() {
+  const announcements = await listAnnouncements().catch(() => null);
+  return announcements ? (
+    <AnnouncementsPanel initialPage={announcements} />
+  ) : (
+    <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Could not load announcements. Refresh the page to try again.</p>
+  );
+}
 
-export default async function AdminNotificationsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tab?: string }>;
-}) {
+function PanelLoading({ name }: { name: string }) {
+  return <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:p-6">Loading {name}…</p>;
+}
+
+export default async function AdminNotificationsPage() {
   await requireAdminPageSession();
-  const tab = (await searchParams).tab === "password" ? "password" : "announcements";
-  const announcements = tab === "announcements" ? await listAnnouncements().catch(() => null) : null;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -27,22 +30,18 @@ export default async function AdminNotificationsPage({
         </div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Notifications</h1>
       </header>
-      <nav aria-label="Admin notification sections" className="flex flex-wrap gap-2 border-b border-border">
-        {tabs.map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            aria-current={tab === item.key ? "page" : undefined}
-            className={`border-b-2 px-3 py-2.5 text-sm font-semibold ${tab === item.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}
-          >{item.name}</Link>
-        ))}
-      </nav>
-
-      {tab === "password" ? <PasswordResetPanel /> : announcements ? (
-        <AnnouncementsPanel initialPage={announcements} />
-      ) : (
-        <p role="alert" className="rounded-xl border border-border bg-card p-4 text-sm">Could not load announcements. Refresh the page to try again.</p>
-      )}
+      <NotificationTabs
+        announcements={(
+          <Suspense fallback={<PanelLoading name="announcements" />}>
+            <Announcements />
+          </Suspense>
+        )}
+        password={(
+          <Suspense fallback={<PanelLoading name="password reset activity" />}>
+            <PasswordResetPanel />
+          </Suspense>
+        )}
+      />
     </div>
   );
 }

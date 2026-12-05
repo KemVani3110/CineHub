@@ -25,6 +25,10 @@ const tmdbApi = axios.create({
 const TMDB_CACHE_TTL_MS = 5 * 60 * 1000;
 const tmdbCache = new Map<string, { expiresAt: number; data: unknown }>();
 
+export async function verifyTmdbConnection(signal: AbortSignal) {
+  await tmdbApi.get("/configuration", { signal });
+}
+
 // Add request interceptor for logging
 tmdbApi.interceptors.request.use(
   (config) => {

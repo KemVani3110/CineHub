@@ -243,22 +243,22 @@ export default async function AdminDashboardPage({
 
       {/*  User Role Stats */}
       <div className="grid gap-6 md:grid-cols-3">
-        <Card className="group hover:shadow-xl transition-all duration-300 cursor-pointer border-0 shadow-lg bg-gradient-to-br from-primary via-primary/90 to-primary/80 text-white">
+        <Card className="border border-primary/25 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 text-white shadow-lg">
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <div className="space-y-2">
-                <p className="text-primary-foreground/80 text-sm font-medium">
+                <p className="text-sm font-medium text-primary">
                   Regular Users
                 </p>
                 <p className="text-3xl font-bold">
                   {userStats ? (userStats.total_users - userStats.admin_users - userStats.moderator_users).toLocaleString() : "—"}
                 </p>
-                <p className="text-primary-foreground/70 text-xs">
+                <p className="text-xs text-slate-400">
                   Standard access level
                 </p>
               </div>
-              <div className="p-4 rounded-2xl bg-white/20 backdrop-blur-sm group-hover:bg-white/30 transition-colors">
-                <Users className="h-8 w-8 text-white" />
+              <div className="shrink-0 rounded-2xl bg-primary/12 p-4">
+                <Users aria-hidden="true" className="h-8 w-8 text-primary" />
               </div>
             </div>
           </CardContent>

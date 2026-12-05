@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { isPendingContactMessage } from "@/lib/admin-work-queue";
 import { buildReplyEmail, CONTACT_REPLY_MAX_LENGTH, contactReplySubject } from "@/lib/contact-reply-email";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -193,12 +194,12 @@ export function ContactMessagesTable({
           Export CSV
         </Button>
       </div>
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         {visibleMessages.length ? (
           paginatedMessages.map((message) => (
             <article
               key={message.id}
-              className="rounded-xl border border-slate-800 bg-slate-950/70 p-4"
+              className="min-w-0 rounded-xl border border-slate-800 bg-slate-950/70 p-4 [overflow-wrap:anywhere]"
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
@@ -211,7 +212,7 @@ export function ContactMessagesTable({
                       {message.email}
                     </a>
                   </div>
-                  <Badge variant="outline" className={statusClass(message.status)}>
+                  <Badge variant="outline" className={cn("max-w-full whitespace-normal", statusClass(message.status))}>
                     {isPendingContactMessage(message.status) ? "Awaiting reply" : message.status === "replied" ? "Replied" : message.status}
                   </Badge>
                 </div>

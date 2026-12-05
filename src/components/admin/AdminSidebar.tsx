@@ -3,561 +3,281 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
 import {
-  LayoutDashboard,
-  Users,
-  Activity,
-  Bell,
-  BarChart3,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Shield,
-  CircleUser,
-  Menu,
-  Flag,
-  MessageSquare,
-  Settings,
-  Gauge,
-  Clapperboard,
+  Activity, ArrowLeft, BarChart3, Bell, CalendarDays, CircleUser, Clapperboard, Flag, Gauge,
+  LayoutDashboard, LogOut, Menu, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Star,
+  Settings, ShieldCheck, Stethoscope, Users, X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { useAuth } from "@/hooks/useAuth";
 
-const navItems = [
+const navigation = [
   {
-    title: "Dashboard",
-    href: "/admin",
-    icon: LayoutDashboard,
-    badge: null,
-    section: "Core",
+    label: "Core",
+    links: [
+      { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+      { label: "Operations", href: "/admin/operations", icon: Gauge },
+      { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+    ],
   },
   {
-    title: "Operations",
-    href: "/admin/operations",
-    icon: Gauge,
-    badge: null,
-    section: "Core",
+    label: "Content",
+    links: [
+      { label: "News Studio", href: "/admin/news", icon: Newspaper },
+      { label: "Release Calendar", href: "/admin/releases", icon: CalendarDays },
+      { label: "Vietnamese Films", href: "/admin/vietnamese-films", icon: Clapperboard },
+    ],
   },
   {
-    title: "Analytics",
-    href: "/admin/analytics",
-    icon: BarChart3,
-    badge: null,
-    section: "Core",
+    label: "Management",
+    links: [
+      { label: "User Management", href: "/admin/users", icon: Users },
+      { label: "Community Reviews", href: "/admin/community-reviews", icon: Star },
+      { label: "Source Reports", href: "/admin/source-reports", icon: Flag },
+      { label: "Contact Messages", href: "/admin/contact-messages", icon: MessageSquare },
+    ],
   },
   {
-    title: "User Management",
-    href: "/admin/users",
-    icon: Users,
-    badge: null,
-    section: "Management",
+    label: "System",
+    links: [
+      { label: "User Avatar", href: "/admin/avatar", icon: CircleUser },
+      { label: "Notifications", href: "/admin/notifications", icon: Bell },
+      { label: "Activity Logs", href: "/admin/activity-logs", icon: Activity },
+      { label: "Service Health", href: "/admin/service-health", icon: Stethoscope },
+      { label: "Settings", href: "/admin/settings", icon: Settings },
+    ],
   },
-  {
-    title: "Vietnamese Films",
-    href: "/admin/vietnamese-films",
-    icon: Clapperboard,
-    badge: null,
-    section: "Management",
-  },
-  {
-    title: "Source Reports",
-    href: "/admin/source-reports",
-    icon: Flag,
-    badge: null,
-    section: "Management",
-  },
-  {
-    title: "Contact Messages",
-    href: "/admin/contact-messages",
-    icon: MessageSquare,
-    badge: null,
-    section: "Management",
-  },
-  {
-    title: "User Avatar",
-    href: "/admin/avatar",
-    icon: CircleUser,
-    badge: null,
-    section: "System",
-  },
-  {
-    title: "Notifications",
-    href: "/admin/notifications",
-    icon: Bell,
-    badge: null,
-    section: "System",
-  },
-  {
-    title: "Activity Logs",
-    href: "/admin/activity-logs",
-    icon: Activity,
-    badge: null,
-    section: "System",
-  },
-  {
-    title: "Settings",
-    href: "/admin/settings",
-    icon: Settings,
-    badge: null,
-    section: "System",
-  },
-];
+] as const;
 
-const navSections = ["Core", "Management", "System"];
+const focusStyle = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const controlStyle = "size-9 shrink-0 rounded-lg text-slate-400 hover:bg-white/8 hover:text-slate-50";
 
-interface AdminSidebarProps {
-  className?: string;
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "A";
 }
 
-export default function AdminSidebar({ className }: AdminSidebarProps) {
+export default function AdminSidebar({ className }: { className?: string }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [desktopCollapsed, setDesktopCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const drawerWasOpen = useRef(false);
+  const collapsed = !isMobile && desktopCollapsed;
+  const name = user?.name || user?.email || "Admin";
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-      if (window.innerWidth < 768) {
-        setIsCollapsed(true);
-      }
+    const desktop = window.matchMedia("(min-width: 48rem)");
+    const update = () => {
+      setIsMobile(!desktop.matches);
+      if (desktop.matches) setMobileOpen(false);
     };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
+    update();
+    desktop.addEventListener("change", update);
+    return () => desktop.removeEventListener("change", update);
   }, []);
 
-  const getUserInitials = (name: string) => {
-    if (!name) return "A";
-    return name
-      .split(" ")
-      .map((word) => word.charAt(0).toUpperCase())
-      .join("")
-      .slice(0, 2);
-  };
+  useEffect(() => {
+    if (mobileOpen) closeButton.current?.focus();
+    else if (drawerWasOpen.current && isMobile) openButton.current?.focus();
+    drawerWasOpen.current = mobileOpen;
+  }, [isMobile, mobileOpen]);
 
-  const getUserAvatar = () => {
-    if (!user) return null;
+  const homeLink = (
+    <Link
+      href="/home"
+      aria-label="Back to CineHub"
+      onClick={() => setMobileOpen(false)}
+      className={cn("flex min-h-10 min-w-0 items-center gap-2 rounded-lg text-sm font-medium text-slate-300 transition-colors hover:bg-white/8 hover:text-white", focusStyle, collapsed ? "justify-center" : "px-2")}
+    >
+      <ArrowLeft size={16} aria-hidden="true" className="shrink-0" />
+      {!collapsed && <span className="truncate">Back to CineHub</span>}
+    </Link>
+  );
 
-    const avatarUrl =
-      user.avatar ||
-      (user as any).picture ||
-      (user as any).photoURL ||
-      (user as any).image ||
-      (user as any).profilePicture;
-
-    return avatarUrl || null;
-  };
-
-  const handleLogout = async () => {
-    await logout();
-  };
-
-  const sidebarWidth = isCollapsed ? "w-20" : "w-72";
-  const mobileClasses = isMobile
-    ? "fixed top-0 left-0 z-50 transform transition-transform duration-300"
-    : "";
-  const mobileTransform =
-    isMobile && !isMobileMenuOpen ? "-translate-x-full" : "translate-x-0";
+  const logoutButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label="Log out"
+      className={cn("min-h-10 gap-2 rounded-lg text-slate-300 hover:bg-rose-500/10 hover:text-rose-300", collapsed ? "w-full px-0" : "px-2 text-sm")}
+    >
+      <LogOut size={16} aria-hidden="true" />
+      {!collapsed && "Log out"}
+    </Button>
+  );
 
   return (
     <>
-      {isMobile && (
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-          className="fixed left-3 top-3 z-50 h-11 w-11 rounded-full border border-border/60 bg-card/90 shadow-lg backdrop-blur md:hidden"
-          aria-label="Open admin navigation"
-          aria-controls="admin-sidebar"
-          aria-expanded={isMobileMenuOpen}
-        >
-          <Menu size={24} />
-        </Button>
-      )}
-      <TooltipProvider>
-        <div
-          id="admin-sidebar"
-          inert={isMobile && !isMobileMenuOpen}
+      <Button
+        ref={openButton}
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={() => setMobileOpen(true)}
+        className={cn("fixed left-3 top-3 z-50 size-11 rounded-xl border border-slate-700 bg-slate-950 text-slate-200 shadow-lg md:hidden", mobileOpen && "hidden")}
+        aria-label="Open admin navigation"
+        aria-controls="admin-sidebar"
+        aria-expanded={mobileOpen}
+      >
+        <Menu size={21} aria-hidden="true" />
+      </Button>
+
+      <aside
+        id="admin-sidebar"
+        aria-label="CineHub Admin"
+        inert={isMobile && !mobileOpen}
+        onKeyDown={(event) => {
+          if (mobileOpen && event.key === "Escape" && !event.defaultPrevented) setMobileOpen(false);
+        }}
+        className={cn(
+          "fixed top-0 left-0 z-50 flex h-dvh w-72 max-w-[calc(100vw-2rem)] shrink-0 flex-col border-r border-slate-800 bg-[#0b1220] text-slate-100 shadow-2xl motion-safe:transition-[translate,width] motion-safe:duration-200 md:sticky md:z-20 md:max-w-none md:self-start md:visible md:translate-x-0 md:shadow-none",
+          collapsed ? "md:w-[4.5rem]" : "md:w-64 xl:w-[17.5rem]",
+          mobileOpen ? "translate-x-0" : "invisible -translate-x-full",
+          className,
+        )}
+      >
+        <header className={cn(
+          "flex shrink-0 items-center gap-2 border-b border-primary/15 bg-gradient-to-br from-primary/16 via-slate-900 to-transparent",
+          collapsed ? "flex-col px-2 py-3" : "h-[4.5rem] px-3.5",
+        )}>
+          <Link
+            href="/admin"
+            aria-label="CineHub admin dashboard"
+            onClick={() => setMobileOpen(false)}
+            className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", focusStyle, !collapsed && "flex-1")}
+          >
+            <span className="relative size-9 shrink-0 overflow-hidden rounded-xl border border-primary/25 bg-slate-950">
+              <Image src="/logo.png" alt="" fill sizes="36px" className="object-contain" />
+            </span>
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block truncate text-xl font-bold leading-tight tracking-tight text-slate-50">CineHub</span>
+                <span className="block truncate text-xs leading-4 text-teal-100/75">Admin workspace</span>
+              </span>
+            )}
+          </Link>
+          <Button
+            ref={closeButton}
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => mobileOpen ? setMobileOpen(false) : setDesktopCollapsed(!desktopCollapsed)}
+            aria-label={mobileOpen ? "Close admin navigation" : collapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}
+            className={controlStyle}
+          >
+            {mobileOpen ? <X aria-hidden="true" /> : collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          </Button>
+        </header>
+
+        <nav
+          aria-label="Admin navigation"
           className={cn(
-            "flex h-dvh flex-col border-r border-border/50 bg-gradient-to-b from-card to-card/50 backdrop-blur-sm transition-all duration-300 ease-in-out",
-            sidebarWidth,
-            mobileClasses,
-            mobileTransform,
-            className
+            "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-color:#334155_transparent] [scrollbar-width:thin]",
+            collapsed ? "space-y-2 px-2 py-3" : "space-y-3 px-3 py-3",
           )}
         >
-          {/* Header Section */}
-          <div className="p-3 border-b border-border/50 flex-shrink-0">
-            <div className="flex items-center justify-between min-h-[48px]">
-              {!isCollapsed ? (
-                <Link
-                  href="/admin"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center space-x-2 hover:opacity-90 transition-opacity flex-1 min-w-0"
-                >
-                  <div className="relative w-8 h-8 flex-shrink-0">
-                    <Image
-                      src="/logo.png"
-                      alt="CineHub Logo"
-                      fill
-                      sizes="32px"
-                      className="object-contain rounded-full ring-2 ring-primary/20"
-                      priority
-                    />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <span className="text-lg font-bold gradient-text truncate">
-                      Admin Panel
-                    </span>
-                    <span className="text-xs text-muted-foreground truncate">
-                      CineHub Management
-                    </span>
-                  </div>
-                </Link>
-              ) : (
-                <div className="flex justify-center w-full">
-                  <div className="relative w-8 h-8">
-                    <Image
-                      src="/logo.png"
-                      alt="CineHub Logo"
-                      fill
-                      sizes="32px"
-                      className="object-contain rounded-full ring-2 ring-primary/20"
-                      priority
-                    />
-                  </div>
+          {navigation.map(({ label, links }) => (
+            <div key={label} role="group" aria-label={label} className={cn(collapsed && "border-b border-white/8 pb-2 last:border-b-0")}>
+              {!collapsed && <p aria-hidden="true" className="mb-1 px-2 text-xs font-semibold uppercase tracking-[0.11em] text-slate-400">{label}</p>}
+              <ul className="space-y-0.5">
+                {links.map(({ label, href, icon: Icon }) => {
+                  const active = pathname === href || (href === "/admin" && pathname === "/admin/dashboard");
+                  const link = (
+                    <Link
+                      href={href}
+                      aria-label={collapsed ? label : undefined}
+                      aria-current={active ? "page" : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "relative flex min-h-11 items-center gap-2.5 rounded-lg border text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:min-h-9",
+                        collapsed ? "justify-center md:min-h-8" : "px-2.5",
+                        active
+                          ? "border-primary/35 bg-gradient-to-r from-primary/22 to-primary/7 text-teal-50 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-primary"
+                          : "border-transparent text-slate-300 hover:bg-white/7 hover:text-slate-50",
+                      )}
+                    >
+                      <Icon size={18} aria-hidden="true" className={cn("shrink-0", active ? "text-primary" : "text-slate-400")} />
+                      {!collapsed && <span className="truncate">{label}</span>}
+                    </Link>
+                  );
+
+                  return (
+                    <li key={href}>
+                      {collapsed ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>{link}</TooltipTrigger>
+                          <TooltipContent side="right" sideOffset={8}>{label}</TooltipContent>
+                        </Tooltip>
+                      ) : link}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <footer className={cn("shrink-0 space-y-2 border-t border-white/10 bg-slate-950/35 pb-[max(0.625rem,env(safe-area-inset-bottom))] pt-2.5", collapsed ? "px-2" : "px-3")}>
+          {user && (
+            <div className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed ? "justify-center p-1.5" : "border border-white/8 bg-white/4 p-2")}>
+              <Avatar className="size-8 shrink-0 rounded-lg ring-1 ring-primary/25">
+                <AvatarImage src={user.avatar || undefined} alt={collapsed ? name : ""} className="object-cover" referrerPolicy="no-referrer" />
+                <AvatarFallback className="rounded-lg bg-primary/12 text-xs font-semibold text-primary">{initials(name)}</AvatarFallback>
+              </Avatar>
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-100" title={name}>{name}</p>
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
+                    <ShieldCheck size={12} aria-hidden="true" className="text-primary" /> Administrator
+                  </p>
                 </div>
               )}
-
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setIsCollapsed(!isCollapsed)}
-                aria-label={isCollapsed ? "Expand admin sidebar" : "Collapse admin sidebar"}
-                className="h-10 w-10 flex-shrink-0 rounded-full hover:!bg-transparent hover:text-primary"
-              >
-                {isCollapsed ? (
-                  <ChevronRight size={16} />
-                ) : (
-                  <ChevronLeft size={16} />
-                )}
-              </Button>
-            </div>
-          </div>
-
-          {/* User Info Section */}
-          {user && (
-            <div className="p-3 border-b border-border/50 flex-shrink-0">
-              <div className="flex items-center space-x-3">
-                <div className="relative flex-shrink-0">
-                  <Avatar className="h-10 w-10 border-2 border-primary/20 ring-2 ring-background">
-                    <AvatarImage
-                      src={getUserAvatar()}
-                      alt={user.name || user.email || "Admin"}
-                      className="object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                    <AvatarFallback className="bg-primary/10 text-primary font-semibold text-sm">
-                      {getUserInitials(user.name || user.email || "Admin")}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 border-2 border-background rounded-full"></div>
-                </div>
-
-                {!isCollapsed && (
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <div className="flex items-center space-x-2">
-                      <span className="font-semibold text-foreground truncate text-sm">
-                        {user.name || user.email}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className="text-xs px-1.5 py-0 h-5"
-                      >
-                        <Shield size={8} className="mr-1" />
-                        Admin
-                      </Badge>
-                    </div>
-                    {user.email && user.name && (
-                      <span className="text-xs text-muted-foreground truncate">
-                        {user.email}
-                      </span>
-                    )}
-                    <span className="text-xs text-green-500 font-medium">
-                      Online
-                    </span>
-                  </div>
-                )}
-              </div>
             </div>
           )}
-
-          {/* Navigation Section */}
-          <nav
-            aria-label="Admin navigation"
-            className={cn(
-              "scrollbar-thin min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain",
-              isCollapsed
-                ? "space-y-2 px-2 py-3"
-                : "space-y-3 px-3 py-3"
-            )}
-          >
-            {navSections.map((section) => {
-              const items = navItems.filter((item) => item.section === section);
-
-              return (
-                <div
-                  key={section}
-                  className={cn(isCollapsed ? "space-y-1" : "space-y-1.5")}
-                >
-                  {!isCollapsed && (
-                    <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                      {section}
-                    </div>
-                  )}
-
-                  {items.map((item) => {
-                    const Icon = item.icon;
-                    const isActive =
-                      pathname === item.href ||
-                      (item.href === "/admin" && pathname === "/admin/dashboard");
-
-                    const navButton = (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        aria-label={isCollapsed ? item.title : undefined}
-                        aria-current={isActive ? "page" : undefined}
-                        onClick={() => setIsMobileMenuOpen(false)}
-                        className={cn(
-                          "group relative flex items-center rounded-xl text-sm font-medium transition-all duration-200",
-                          isCollapsed
-                            ? "min-h-10 justify-center px-2 py-2"
-                            : "min-h-10 gap-3 px-4 py-2.5",
-                          isActive
-                            ? "bg-primary text-primary-foreground shadow-lg shadow-primary/25"
-                            : "text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "relative flex flex-shrink-0 items-center justify-center rounded-lg transition-colors",
-                            isCollapsed ? "h-7 w-7" : "h-8 w-8",
-                            isActive ? "bg-primary-foreground/15" : "bg-background/40"
-                          )}
-                        >
-                          <Icon size={isCollapsed ? 17 : 18} aria-hidden="true" />
-                        </div>
-
-                        {!isCollapsed && (
-                          <>
-                            <span className="flex-1 truncate">{item.title}</span>
-                            {item.badge && (
-                              <Badge
-                                variant={isActive ? "secondary" : "outline"}
-                                className="ml-auto h-5 px-2 text-xs"
-                              >
-                                {item.badge}
-                              </Badge>
-                            )}
-                          </>
-                        )}
-
-                        {isActive && (
-                          <div
-                            className={cn(
-                              "absolute left-0 top-1/2 w-1 -translate-y-1/2 rounded-r-full bg-primary-foreground",
-                              isCollapsed ? "h-6" : "h-7"
-                            )}
-                          />
-                        )}
-                      </Link>
-                    );
-
-                    return isCollapsed ? (
-                      <Tooltip key={item.href}>
-                        <TooltipTrigger asChild>{navButton}</TooltipTrigger>
-                        <TooltipContent side="right" className="ml-2">
-                          <div className="flex items-center space-x-2">
-                            <span>{item.title}</span>
-                            {item.badge && (
-                              <Badge variant="outline" className="text-xs">
-                                {item.badge}
-                              </Badge>
-                            )}
-                          </div>
-                        </TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      navButton
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </nav>
-
-          <Separator className="mt-2" />
-
-          {/* Back to Main */}
-          <div className="px-3 py-2 flex-shrink-0">
-            {isCollapsed ? (
+          <div className={cn("grid items-center gap-1", !collapsed && "grid-cols-[minmax(0,1fr)_auto]")}>
+            {collapsed ? (
               <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="w-full h-10 text-primary hover:text-primary hover:bg-primary/10 rounded-xl cursor-pointer"
-                    asChild
-                  >
-                    <Link href="/home">
-                      <ChevronLeft size={20} />
-                    </Link>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right" className="ml-2">
-                  Back to Main
-                </TooltipContent>
+                <TooltipTrigger asChild>{homeLink}</TooltipTrigger>
+                <TooltipContent side="right" sideOffset={8}>Back to CineHub</TooltipContent>
               </Tooltip>
-            ) : (
-              <Button
-                variant="ghost"
-                className="w-full justify-start text-primary hover:text-primary hover:bg-primary/10 rounded-xl h-10 px-4 cursor-pointer"
-                asChild
-              >
-                <Link href="/home">
-                  <ChevronLeft size={20} className="mr-3" />
-                  Back to Main
-                </Link>
-              </Button>
-            )}
-          </div>
-
-          <Separator />
-
-          {/* Quick Actions */}
-          {/* {!isCollapsed && (
-            <div className="px-3 py-3 flex-shrink-0">
-              <div className="space-y-1">
-                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider px-2">
-                  Quick Actions
-                </h4>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-start h-8 px-3 text-xs rounded-lg hover:bg-accent/50"
-                >
-                  <Bell size={14} className="mr-2" />
-                  Notifications
-                  <Badge
-                    variant="destructive"
-                    className="ml-auto h-4 w-4 p-0 text-xs"
-                  >
-                    5
-                  </Badge>
-                </Button>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full justify-start h-8 px-3 text-xs rounded-lg hover:bg-accent/50"
-                >
-                  <HelpCircle size={14} className="mr-2" />
-                  Help & Support
-                </Button>
-              </div>
-            </div>
-          )} */}
-
-          {/* Logout Section */}
-          <div className="p-3 border-t border-border/50 flex-shrink-0">
+            ) : homeLink}
             <AlertDialog>
-              {isCollapsed ? (
+              {collapsed ? (
                 <Tooltip>
                   <AlertDialogTrigger asChild>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="w-full h-10 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl cursor-pointer"
-                      >
-                        <LogOut size={20} />
-                      </Button>
-                    </TooltipTrigger>
+                    <TooltipTrigger asChild>{logoutButton}</TooltipTrigger>
                   </AlertDialogTrigger>
-                  <TooltipContent side="right" className="ml-2">
-                    Logout
-                  </TooltipContent>
+                  <TooltipContent side="right" sideOffset={8}>Log out</TooltipContent>
                 </Tooltip>
-              ) : (
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 rounded-xl h-10 px-4 cursor-pointer"
-                  >
-                    <LogOut size={20} className="mr-3" />
-                    Logout
-                  </Button>
-                </AlertDialogTrigger>
-              )}
+              ) : <AlertDialogTrigger asChild>{logoutButton}</AlertDialogTrigger>}
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>
-                    Are you sure you want to logout?
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    You will be signed out of your admin account and redirected
-                    to the login page.
-                  </AlertDialogDescription>
+                  <AlertDialogTitle>Log out of CineHub?</AlertDialogTitle>
+                  <AlertDialogDescription>You will be signed out of your admin account and returned to the login page.</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel className="cursor-pointer">
-                    Cancel
-                  </AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={handleLogout}
-                    className="bg-destructive hover:bg-destructive/90 cursor-pointer"
-                  >
-                    Logout
-                  </AlertDialogAction>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={logout} className="bg-destructive hover:bg-destructive/90">Log out</AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
           </div>
-        </div>
-      </TooltipProvider>
-      {isMobile && isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm md:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
+        </footer>
+      </aside>
+      {mobileOpen && (
+        <div aria-hidden="true" className="fixed inset-0 z-40 touch-none bg-slate-950/65 backdrop-blur-sm md:hidden" onClick={() => setMobileOpen(false)} />
       )}
     </>
   );

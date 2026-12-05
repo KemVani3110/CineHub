@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Film, Plus, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Film, Plus, Search, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PreviewSizeControl, type PreviewSize } from "@/components/admin/PreviewSizeControl";
@@ -30,6 +31,8 @@ const scheduleQueryKey = ["vietnamese-film-schedule"];
 const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en-US", { dateStyle: "short", timeZone: "UTC" });
 const selectClass = "min-h-11 min-w-0 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-base text-white sm:text-sm";
+const scheduleCardClass = "min-w-0 gap-4 border-slate-800 bg-slate-950/75 py-5 shadow-none";
+const scheduleCardPadding = "px-4 sm:px-6";
 
 type ScheduleMutation =
   | { date: string; movieId: number | null }[]
@@ -110,7 +113,7 @@ function Highlight({ title, entry, onOpen }: { title: string; entry: ScheduledVi
     <button
       type="button"
       onClick={() => onOpen(entry.date)}
-      className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-700/75 bg-slate-900 p-3 text-left transition-colors hover:border-teal-300/60 focus-visible:outline-2 focus-visible:outline-teal-300"
+      className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/75 p-4 text-left transition-colors hover:border-primary/45 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-ring"
     >
       <FilmPoster film={entry.film} />
       <div className="grid min-w-0 flex-1 gap-1">
@@ -150,28 +153,38 @@ export default function VietnameseFilmSchedule({ initialDate }: { initialDate: s
   const monday = dayToDate(start);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-1 py-6 text-white sm:px-4">
-      <header>
-        <h1 className="text-3xl font-bold tracking-tight">Vietnamese Film Schedule</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
-          The schedule uses Vietnam time. Daily overrides take priority, followed by the weekly override and the automatic pick.
-        </p>
+    <div className="container mx-auto space-y-6 px-4 py-6 text-white">
+      <header className="flex items-start gap-3">
+        <div className="shrink-0 rounded-xl bg-primary/10 p-3 text-primary">
+          <Clapperboard aria-hidden="true" className="size-6 sm:size-7" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Vietnamese Film Schedule</h1>
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-400">
+            The schedule uses Vietnam time. Daily overrides take priority, followed by the weekly override and the automatic pick.
+          </p>
+        </div>
       </header>
-      <div className="flex flex-wrap items-end gap-2 max-sm:[&_button]:min-h-11">
-        <label className="space-y-1 text-sm font-medium" htmlFor="film-week">
-          <span className="block">Choose a date</span>
-          <Input id="film-week" type="date" value={selectedDate} onChange={(event) => {
-            if (parseScheduleDate(event.target.value) !== null) setSelectedDate(event.target.value);
-          }} />
-        </label>
-        <Button type="button" variant="outline" onClick={() => setSelectedDate(dayToDate(start - 7))}>
-          <ChevronLeft aria-hidden="true" /> Previous week
-        </Button>
-        <Button type="button" variant="outline" onClick={() => setSelectedDate(dayToDate(start + 7))}>
-          Next week <ChevronRight aria-hidden="true" />
-        </Button>
-        <Button type="button" variant="ghost" onClick={() => setSelectedDate(dayToDate(vietnamDay()))}>This week</Button>
-      </div>
+      <Card className={scheduleCardClass}>
+        <CardHeader className={scheduleCardPadding}>
+          <h2 className="flex items-center gap-2 text-base font-semibold"><CalendarDays aria-hidden="true" className="size-4 text-primary" /> Browse schedule</h2>
+        </CardHeader>
+        <CardContent className={cn(scheduleCardPadding, "flex flex-wrap items-end gap-2 max-sm:[&_button]:min-h-11")}>
+          <label className="space-y-1 text-sm font-medium" htmlFor="film-week">
+            <span className="block">Choose a date</span>
+            <Input id="film-week" type="date" className="h-11 [color-scheme:dark]" value={selectedDate} onChange={(event) => {
+              if (parseScheduleDate(event.target.value) !== null) setSelectedDate(event.target.value);
+            }} />
+          </label>
+          <Button className="h-11" type="button" variant="outline" onClick={() => setSelectedDate(dayToDate(start - 7))}>
+            <ChevronLeft aria-hidden="true" /> Previous week
+          </Button>
+          <Button className="h-11" type="button" variant="outline" onClick={() => setSelectedDate(dayToDate(start + 7))}>
+            Next week <ChevronRight aria-hidden="true" />
+          </Button>
+          <Button className="h-11" type="button" variant="ghost" onClick={() => setSelectedDate(dayToDate(vietnamDay()))}>This week</Button>
+        </CardContent>
+      </Card>
       <WeekSchedule key={monday} monday={monday} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
     </div>
   );
@@ -319,22 +332,26 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
           <Button variant="outline" onClick={() => void scheduleQuery.refetch()}>Try again</Button>
         </div>
       )}
-      <form onSubmit={search} className="flex flex-wrap items-end gap-2 max-sm:[&_button]:min-h-11" role="search">
-        <label className="min-w-0 flex-1 basis-48 space-y-1 text-sm font-medium" htmlFor="film-search">
-          <span className="block">Search TMDB for Vietnamese films</span>
-          <Input id="film-search" type="search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Enter a film title" />
-        </label>
-        <Button type="submit" variant="outline" disabled={searching || term.trim().length < 2}>{searching ? "Searching…" : "Find films"}</Button>
-        {searchMessage && <p role="status" className="w-full text-sm text-slate-300">{searchMessage}</p>}
-      </form>
-      <section aria-labelledby="weekly-film-title" className="space-y-4 rounded-2xl border border-slate-700/75 bg-slate-900 p-4 sm:p-5">
+      <Card className={scheduleCardClass}>
+        <CardContent className={scheduleCardPadding}>
+          <form onSubmit={search} className="flex flex-wrap items-end gap-2" role="search" aria-labelledby="film-search-label">
+            <label className="min-w-0 flex-1 basis-48 space-y-2 text-sm font-semibold" htmlFor="film-search">
+              <span id="film-search-label" className="flex items-center gap-2"><Search aria-hidden="true" className="size-4 text-primary" /> Search TMDB for Vietnamese films</span>
+              <Input id="film-search" type="search" className="h-11" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Enter a film title" />
+            </label>
+            <Button className="h-11" type="submit" variant="outline" disabled={searching || term.trim().length < 2}>{searching ? "Searching…" : "Find films"}</Button>
+            {searchMessage && <p role="status" className="w-full text-sm text-slate-300">{searchMessage}</p>}
+          </form>
+        </CardContent>
+      </Card>
+      <section aria-labelledby="weekly-film-title" className={cn("flex flex-col rounded-xl border", scheduleCardClass, scheduleCardPadding)}>
         <div className="flex flex-wrap items-center gap-3">
           <h2 id="weekly-film-title" className="text-lg font-semibold">Weekly film</h2>
           <ModeLabel mode={weeklySelection ? "week" : "auto"} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 max-sm:[&_button]:min-h-11">
+        <div className="flex flex-wrap items-center gap-3 [&_button]:min-h-11">
           <FilmPoster film={weeklySelection ?? null} />
-          <select aria-label="Weekly film" value={weeklyValue} disabled={saving} className={cn(selectClass, "w-full sm:w-auto sm:flex-1")}
+          <select aria-label="Weekly film" value={weeklyValue} disabled={saving} className={cn(selectClass, "w-auto flex-1")}
             onChange={(event) => setWeekDraft(event.target.value === weeklySaved ? undefined : event.target.value)}>
             <option value="">Automatic daily picks</option>
             {selectOptions.map((film) => <option key={film.id} value={film.id}>{film.title}</option>)}
@@ -343,9 +360,9 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
           {week.weekly && <Button variant="outline" disabled={saving} onClick={() => void saveWeek(null)}>Use automatic pick</Button>}
         </div>
       </section>
-      <section aria-labelledby="daily-film-title" className="space-y-3">
+      <section aria-labelledby="daily-film-title" className={cn("flex flex-col rounded-xl border", scheduleCardClass, scheduleCardPadding)}>
         <h2 id="daily-film-title" className="text-lg font-semibold">Daily schedule</h2>
-        <ul className="space-y-2">
+        <ul className="divide-y divide-slate-800 overflow-hidden rounded-lg border border-slate-800">
           {week.dates.map((date) => {
             const saved = week.schedule[date];
             const value = dayDrafts[date] ?? (saved ? String(saved.id) : "");
@@ -353,8 +370,8 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
             const entry = entryForDate(date);
             const fallback = weeklySelection ?? automatic[date];
             return (
-              <li key={date} className={cn("grid gap-3 rounded-xl border bg-slate-900/70 p-3 lg:grid-cols-[minmax(12rem,1fr)_minmax(12rem,1.2fr)_auto] lg:items-center",
-                date === selectedDate ? "border-teal-400/55" : "border-slate-800")}>
+              <li key={date} className={cn("grid min-w-0 gap-3 border-l-2 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]",
+                date === selectedDate ? "border-l-primary bg-primary/5" : "border-l-transparent bg-slate-900/45")}>
                 <button type="button" onClick={() => onSelectDate(date)} aria-pressed={date === selectedDate}
                   className="flex min-w-0 items-center gap-2.5 rounded-md text-left focus-visible:outline-2 focus-visible:outline-teal-300">
                   <FilmPoster film={entry.film} />
@@ -375,7 +392,7 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
                   <option value="">{`${weeklySelection ? "Use weekly film" : "Automatic"} · ${fallback?.title ?? "Empty film pool"}`}</option>
                   {selectOptions.map((film) => <option key={film.id} value={film.id}>{film.title}</option>)}
                 </select>
-                <div className="flex flex-wrap gap-2 max-sm:[&_button]:min-h-11">
+                <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1 max-sm:[&_button]:min-h-11">
                   <Button variant="outline" disabled={saving || dayDrafts[date] === undefined} aria-label={`Save ${dateText}`} onClick={() => void saveDays([date])}>Save day</Button>
                   {saved && <Button variant="ghost" disabled={saving} aria-label={`Clear daily override for ${dateText}`} onClick={() => void saveDays([date], true)}>
                     {week.weekly ? "Use weekly film" : "Use automatic pick"}
@@ -385,11 +402,11 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
             );
           })}
         </ul>
-        <Button disabled={saving || !changedDates.length} onClick={() => void saveDays(changedDates)}>
+        <Button className="self-start" disabled={saving || !changedDates.length} onClick={() => void saveDays(changedDates)}>
           {saving ? "Saving…" : "Save changed days"}
         </Button>
       </section>
-      <section aria-labelledby="preview-film-title" className="space-y-3">
+      <section aria-labelledby="preview-film-title" className={cn("flex flex-col rounded-xl border", scheduleCardClass, scheduleCardPadding)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <h2 id="preview-film-title" className="text-lg font-semibold">Banner preview</h2>
@@ -402,7 +419,7 @@ function WeekSchedule({ monday, selectedDate, onSelectDate }: {
           ? <BannerPreview film={preview.film} size={previewSize} />
           : <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-300">No film is scheduled for this date.</p>}
       </section>
-      <section aria-labelledby="automatic-pool-title" className="space-y-4 rounded-2xl border border-slate-700/75 bg-slate-900 p-4 sm:p-5">
+      <section aria-labelledby="automatic-pool-title" className={cn("flex flex-col rounded-xl border", scheduleCardClass, scheduleCardPadding)}>
         <h2 id="automatic-pool-title" className="text-lg font-semibold">Automatic film pool</h2>
         <p className="text-sm text-slate-400">A different film is picked each day until the pool has rotated. Pool changes apply to upcoming picks.</p>
         <div className="flex flex-wrap gap-2 max-sm:[&_button]:min-h-11">

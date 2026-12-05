@@ -146,14 +146,14 @@ function MetricCard({
     <Card className="border-slate-800 bg-slate-950/75 shadow-none">
       <CardContent className="p-5">
         <div className="flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <p className="text-sm font-medium text-slate-400">{title}</p>
             <p className="mt-2 text-3xl font-bold tracking-tight text-white">
               {value}
             </p>
             <p className="mt-2 text-sm leading-5 text-slate-400">{detail}</p>
           </div>
-          <div className="rounded-xl bg-primary/10 p-2">
+          <div className="shrink-0 rounded-xl bg-primary/10 p-2">
             <Icon className="h-5 w-5 text-primary" />
           </div>
         </div>
@@ -215,7 +215,7 @@ export default async function AdminOperationsPage() {
   return (
     <div className="space-y-8">
       <section className="overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 shadow-2xl md:p-7">
-        <div className="grid gap-6 xl:grid-cols-[1fr_360px] xl:items-center">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-center">
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-3">
               <div className="rounded-xl bg-primary/10 p-3">
@@ -267,7 +267,7 @@ export default async function AdminOperationsPage() {
         </div>
       </section>
 
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           title="Users"
           value={data.users.toLocaleString()}
@@ -294,8 +294,8 @@ export default async function AdminOperationsPage() {
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr_420px]">
-        <div className="grid gap-4 md:grid-cols-2">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
@@ -350,7 +350,7 @@ export default async function AdminOperationsPage() {
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr_420px]">
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <Card className="border-slate-800 bg-slate-950/75 shadow-none">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-lg text-white">
@@ -366,7 +366,7 @@ export default async function AdminOperationsPage() {
                   className="rounded-xl border border-slate-800 bg-slate-900/45 p-4"
                 >
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <p className="font-medium text-white">{log.action || "Admin action"}</p>
                       <p className="mt-1 line-clamp-2 text-sm leading-6 text-slate-400">
                         {log.description || "No description recorded."}
