@@ -1,7 +1,7 @@
 "use client";
 
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
+import { LayoutGroup, motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,7 +29,6 @@ export default function DetailTabsNav({
   value: string;
 }) {
   const layoutId = useId();
-  const reduceMotion = useReducedMotion();
 
   return (
     <motion.div layoutScroll className={railClass}>
@@ -43,7 +42,7 @@ export default function DetailTabsNav({
                 tabClass,
                 "group cursor-pointer whitespace-nowrap text-sm font-semibold text-slate-300 lg:text-base",
                 "hover:text-white focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal-300",
-                "data-[state=active]:text-teal-100 motion-safe:transition-colors motion-safe:duration-200",
+                "data-[state=active]:text-teal-100 transition-colors duration-200",
               )}
             >
               {value === activeValue && (
@@ -51,14 +50,14 @@ export default function DetailTabsNav({
                   aria-hidden="true"
                   layoutId="active-detail-tab"
                   initial={false}
-                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 35 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 35 }}
                   className="pointer-events-none absolute inset-x-3 bottom-0 h-[3px] rounded-full bg-teal-300 shadow-[0_0_14px_rgba(94,234,212,0.6)] lg:inset-x-5"
                 />
               )}
               <span
                 className={cn(
                   labelClass,
-                  "drop-shadow-md motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-data-[state=active]:-translate-y-0.5",
+                  "drop-shadow-md transition-transform duration-200 group-data-[state=active]:-translate-y-0.5",
                 )}
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0 group-data-[state=active]:text-teal-300 lg:size-[1.375rem]" />

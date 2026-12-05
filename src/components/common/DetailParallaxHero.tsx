@@ -2,8 +2,6 @@
 
 import { useRef, type ReactNode } from "react";
 import { motion, useScroll, useTransform, type MotionStyle } from "framer-motion";
-import { useParallaxPreference } from "@/hooks/useParallaxPreference";
-import { cn } from "@/lib/utils";
 
 export default function DetailParallaxHero({
   backdropUrl,
@@ -15,7 +13,6 @@ export default function DetailParallaxHero({
   children: ReactNode;
 }) {
   const heroRef = useRef<HTMLDivElement>(null);
-  const { enabled } = useParallaxPreference();
   const { scrollYProgress } = useScroll({
     target: heroRef,
     offset: ["start 12%", "end start"],
@@ -31,17 +28,17 @@ export default function DetailParallaxHero({
         {backdropUrl && (
           <>
             <motion.div
-              className={cn("absolute inset-x-0 bottom-0 hidden bg-cover bg-center bg-no-repeat sm:block", enabled ? "-top-[35%]" : "top-0")}
+              className="absolute inset-x-0 -top-[35%] bottom-0 hidden bg-cover bg-center bg-no-repeat sm:block"
               style={{
                 backgroundImage: `url(${backdropUrl})`,
-                y: enabled ? backdropY : 0,
+                y: backdropY,
               }}
             />
             <motion.div
-              className={cn("absolute inset-x-0 bottom-0 sm:hidden", enabled ? "-top-14" : "top-0")}
+              className="absolute inset-x-0 -top-14 bottom-0 sm:hidden"
               style={{
                 "--detail-mobile-artwork": `url(${mobileBackdropUrl || backdropUrl})`,
-                y: enabled ? mobileBackdropY : 0,
+                y: mobileBackdropY,
               } as MotionStyle}
             >
               <div className="absolute inset-0 bg-(image:--detail-mobile-artwork) bg-cover bg-center opacity-70" />

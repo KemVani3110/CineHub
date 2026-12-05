@@ -1,9 +1,9 @@
-.catalog [data-parallax="on"] .stage {
+.stage {
   position: sticky;
   top: 0;
 }
 
-.catalog [data-parallax="on"] .image {
+.image {
   inset-block: -100px;
 }
 
@@ -12,7 +12,7 @@
     view-timeline-name: --home-catalog;
   }
 
-  .catalog [data-parallax="on"] .image {
+  .image {
     animation-name: drift;
     animation-duration: auto;
     animation-timing-function: linear;

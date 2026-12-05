@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import Image from "next/image";
-import { useParallaxPreference } from "@/hooks/useParallaxPreference";
 import styles from "./CatalogBackdrop.module.css";
 
 const travel = 96;
@@ -14,14 +13,13 @@ function supportsViewTimeline() {
 }
 
 export default function CatalogBackdrop({ path }: { path?: string }) {
-  const { enabled } = useParallaxPreference();
   const trackRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const track = trackRef.current;
     const image = imageRef.current;
-    if (!path || !enabled || !track || !image || supportsViewTimeline()) return;
+    if (!path || !track || !image || supportsViewTimeline()) return;
 
     let frame: number | undefined;
     let listening = false;
@@ -66,12 +64,12 @@ export default function CatalogBackdrop({ path }: { path?: string }) {
       stop();
       image.style.removeProperty("transform");
     };
-  }, [enabled, path]);
+  }, [path]);
 
   if (!path) return null;
 
   return (
-    <div ref={trackRef} aria-hidden="true" data-parallax={enabled ? "on" : "off"} className="pointer-events-none absolute inset-0 -z-10">
+    <div ref={trackRef} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
       <div className={styles.stage + " relative h-svh max-h-full overflow-clip"}>
         <div ref={imageRef} className={styles.image + " absolute inset-0"}>
           <Image
