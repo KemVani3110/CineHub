@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useToast } from "@/components/ui/use-toast";
 import { Upload, Trash2, Loader2, ImageIcon, Plus } from "lucide-react";
-import Loading from "@/components/common/Loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,15 +22,17 @@ import {
 import { useAvatarStore } from "@/store/avatarStore";
 
 const AVATARS_PER_PAGE = 5;
+const avatarGrid = "grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5";
+const skeletonVisibility = ["block", "hidden sm:block", "hidden md:block", "hidden lg:block", "hidden lg:block"];
 
 export default function AvatarManagementPage() {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [currentPage, setCurrentPage] = useState(1);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const {
     avatars,
     loading,
+    loadError,
     uploading,
     selectedFile,
     setSelectedFile,
@@ -127,14 +128,6 @@ export default function AvatarManagementPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loading message="Loading avatars..." showBackdrop={false} />
-      </div>
-    );
-  }
-
   return (
     <div className="container mx-auto px-4 py-6 sm:py-8 lg:py-8 max-w-6xl overflow-y-hidden">
       <h1 className="text-2xl font-bold mb-6">Avatar Management</h1>
@@ -218,13 +211,29 @@ export default function AvatarManagementPage() {
         <CardHeader className="pb-4">
           <CardTitle className="text-[var(--text-main)] flex items-center justify-between">
             <span className="text-xl">Your Avatars</span>
-            <span className="text-sm font-normal text-[var(--text-sub)] bg-[var(--bg-main)]/50 px-3 py-1 rounded-full">
-              {avatars.length} avatar{avatars.length !== 1 ? 's' : ''}
-            </span>
+            {(loading || !loadError || avatars.length > 0) && (
+              <span role={loading ? "status" : undefined} className="text-sm font-normal text-[var(--text-sub)] bg-[var(--bg-main)]/50 px-3 py-1 rounded-full">
+                {loading
+                  ? (avatars.length ? "Refreshing avatars…" : "Loading avatars…")
+                  : `${avatars.length} avatar${avatars.length !== 1 ? "s" : ""}`}
+              </span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {avatars.length === 0 ? (
+          {loadError && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+              <p role="alert" className="text-sm text-foreground">Couldn’t load the avatars. Please try again.</p>
+              <Button type="button" variant="outline" size="sm" onClick={fetchAvatars}>Retry</Button>
+            </div>
+          )}
+          {loading && !avatars.length ? (
+            <div aria-hidden="true" className={avatarGrid}>
+              {skeletonVisibility.map((visibility, index) => (
+                <Skeleton key={index} className={`aspect-square rounded-xl motion-reduce:animate-none ${visibility}`} />
+              ))}
+            </div>
+          ) : !avatars.length && !loadError ? (
             <div className="text-center py-12">
               <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-[var(--bg-main)]/50 flex items-center justify-center">
                 <ImageIcon className="h-12 w-12 text-[var(--text-sub)]" />
@@ -243,9 +252,9 @@ export default function AvatarManagementPage() {
                 Upload First Avatar
               </Button>
             </div>
-          ) : (
+          ) : avatars.length > 0 ? (
             <div className="space-y-5">
-              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+              <div className={avatarGrid}>
                 {paginatedAvatars.map((avatar) => (
                   <div
                     key={avatar.id}
@@ -341,7 +350,7 @@ export default function AvatarManagementPage() {
                 </div>
               )}
             </div>
-          )}
+          ) : null}
         </CardContent>
       </Card>
     </div>

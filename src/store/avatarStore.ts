@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { useToast } from '@/components/ui/use-toast';
 import { authenticatedFetch } from '@/lib/firebase-auth-api';
 
 interface UserAvatar {
@@ -18,6 +17,7 @@ interface AvatarState {
   // State
   avatars: UserAvatar[];
   loading: boolean;
+  loadError: boolean;
   uploading: boolean;
   selectedFile: File | null;
 
@@ -33,10 +33,13 @@ interface AvatarState {
   deleteAvatar: (id: number) => Promise<void>;
 }
 
+let latestAvatarRequest = 0;
+
 export const useAvatarStore = create<AvatarState>((set, get) => ({
   // Initial state
   avatars: [],
-  loading: false,
+  loading: true,
+  loadError: false,
   uploading: false,
   selectedFile: null,
 
@@ -48,20 +51,22 @@ export const useAvatarStore = create<AvatarState>((set, get) => ({
 
   // Async actions
   fetchAvatars: async () => {
+    const request = ++latestAvatarRequest;
+    set({ loading: true, loadError: false });
+
     try {
-      set({ loading: true });
       const response = await authenticatedFetch('/api/admin/avatars');
       const data = await response.json();
-      if (response.ok) {
-        set({ avatars: data.avatars });
-      } else {
-        throw new Error(data.message || 'Failed to fetch avatars');
+      if (!response.ok) throw new Error(data.message || 'Failed to fetch avatars');
+
+      if (request === latestAvatarRequest) {
+        set({ avatars: data.avatars, loading: false });
       }
     } catch (error) {
-      console.error('Error fetching avatars:', error);
-      throw error;
-    } finally {
-      set({ loading: false });
+      if (request === latestAvatarRequest) {
+        console.error('Error fetching avatars:', error);
+        set({ loading: false, loadError: true });
+      }
     }
   },
 

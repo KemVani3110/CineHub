@@ -7,7 +7,7 @@
 <h3 align="center">A production-style movie and TV discovery platform built with Next.js, Firebase, Firestore, TMDB, and Vercel.</h3>
 
 <p align="center">
-  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.3.0-14b8a6?style=for-the-badge" /></a>
+  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.3.1-14b8a6?style=for-the-badge" /></a>
   <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.19-black?style=for-the-badge&logo=nextdotjs" /></a>
   <a href="#"><img alt="React" src="https://img.shields.io/badge/React-19.1.8-61dafb?style=for-the-badge&logo=react&logoColor=111827" /></a>
   <a href="#"><img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-f59e0b?style=for-the-badge&logo=firebase&logoColor=111827" /></a>
@@ -204,8 +204,10 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 ## Current Version
 
 ```text
-3.3.0
+3.3.1
 ```
+
+Version 3.3.1 shows loading feedback when switching Admin pages and keeps the avatar upload controls available while the gallery loads.
 
 Version 3.3.0 adds News Studio, a public news section, a release calendar, community review moderation, and service health reporting. It also updates admin navigation and mobile layouts.
 

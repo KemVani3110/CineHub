@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowLeft, BarChart3, Bell, CalendarDays, CircleUser, Clapperboard, Flag, Gauge,
-  LayoutDashboard, LogOut, Menu, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Star,
+  LayoutDashboard, LoaderCircle, LogOut, Menu, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Star,
   Settings, ShieldCheck, Stethoscope, Users, X,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,11 +21,13 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
+const dashboardHref = "/admin/dashboard";
+
 const navigation = [
   {
     label: "Core",
     links: [
-      { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
+      { label: "Dashboard", href: dashboardHref, icon: LayoutDashboard },
       { label: "Operations", href: "/admin/operations", icon: Gauge },
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     ],
@@ -64,6 +67,16 @@ const controlStyle = "size-9 shrink-0 rounded-lg text-slate-400 hover:bg-white/8
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "A";
+}
+
+function NavigationIcon({ icon: Icon, active }: { icon: LucideIcon; active: boolean }) {
+  const { pending } = useLinkStatus();
+
+  if (pending) {
+    return <LoaderCircle size={17} aria-hidden="true" data-navigation-pending className="shrink-0 text-primary motion-safe:animate-spin" />;
+  }
+
+  return <Icon size={17} aria-hidden="true" className={cn("shrink-0", active ? "text-primary" : "text-slate-400")} />;
 }
 
 export default function AdminSidebar({ className }: { className?: string }) {
@@ -154,7 +167,7 @@ export default function AdminSidebar({ className }: { className?: string }) {
           collapsed ? "flex-col px-2 py-3" : "h-[4.5rem] px-3.5 md:h-16",
         )}>
           <Link
-            href="/admin"
+            href={dashboardHref}
             aria-label="CineHub admin dashboard"
             onClick={() => setMobileOpen(false)}
             className={cn("flex min-w-0 items-center gap-2.5 rounded-lg", focusStyle, !collapsed && "flex-1")}
@@ -194,7 +207,7 @@ export default function AdminSidebar({ className }: { className?: string }) {
               {!collapsed && <p aria-hidden="true" className="mb-1 flex items-center gap-2 px-2 text-xs font-bold uppercase tracking-[0.12em] text-teal-100/90 after:h-px after:flex-1 after:bg-teal-300/15 md:mb-0.5 md:leading-[13px]">{label}</p>}
               <ul className="space-y-0.5 md:space-y-px">
                 {links.map(({ label, href, icon: Icon }) => {
-                  const active = pathname === href || (href === "/admin" && pathname === "/admin/dashboard");
+                  const active = pathname === href || (href === dashboardHref && pathname === "/admin");
                   const link = (
                     <Link
                       href={href}
@@ -202,14 +215,14 @@ export default function AdminSidebar({ className }: { className?: string }) {
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "relative flex min-h-11 items-center gap-2 rounded-lg border text-[15.25px] leading-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+                        "relative flex min-h-11 items-center gap-2 rounded-lg border text-[15.25px] leading-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary has-[[data-navigation-pending]]:border-primary/35 has-[[data-navigation-pending]]:bg-primary/10 has-[[data-navigation-pending]]:text-teal-50",
                         collapsed ? "justify-center md:min-h-7" : "px-2.5 md:min-h-[1.875rem] md:[@media(min-height:800px)]:min-h-[1.9375rem]",
                         active
                           ? "border-primary/35 bg-gradient-to-r from-primary/22 to-primary/7 text-teal-50 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-primary"
                           : "border-transparent text-slate-300 hover:bg-white/7 hover:text-slate-50",
                       )}
                     >
-                      <Icon size={17} aria-hidden="true" className={cn("shrink-0", active ? "text-primary" : "text-slate-400")} />
+                      <NavigationIcon icon={Icon} active={active} />
                       {!collapsed && <span className="truncate">{label}</span>}
                     </Link>
                   );
