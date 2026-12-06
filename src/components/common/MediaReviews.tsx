@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { mediaReviewsKey } from "@/hooks/useRating";
 import { useAuth } from "@/hooks/useAuth";
 import { ratingEditorId } from "@/components/common/RatingEditor";
+import ReportReview from "@/components/common/ReportReview";
 import { cn } from "@/lib/utils";
 import { getImageUrl } from "@/services/tmdb";
 import type { Review } from "@/types/review";
@@ -26,6 +27,7 @@ interface ReviewEntry {
   edited: boolean;
   source: "CineHub" | "TMDB";
   isOwn?: boolean;
+  reportKey?: string;
 }
 
 const starValues = [1, 2, 3, 4, 5];
@@ -80,7 +82,7 @@ function ReviewScore({ rating }: { rating: number }) {
   );
 }
 
-function ReviewCard({ review }: { review: ReviewEntry }) {
+function ReviewCard({ review, reportContext }: { review: ReviewEntry; reportContext?: { mediaId: number; mediaType: MediaType; uid?: string } }) {
   const [expanded, setExpanded] = useState(false);
   const contentId = useId();
   const date = new Date(review.date);
@@ -122,6 +124,7 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
       <p id={contentId} className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200 sm:mt-4 sm:text-base">
         {content}
       </p>
+      <div className="flex flex-wrap items-center gap-x-2">
       {long && (
         <button
           type="button"
@@ -133,6 +136,8 @@ function ReviewCard({ review }: { review: ReviewEntry }) {
           {expanded ? "Show less" : "Read full review"}
         </button>
       )}
+      {reportContext && review.reportKey && !review.isOwn && <ReportReview reviewKey={review.reportKey} {...reportContext} />}
+      </div>
     </article>
   );
 }
@@ -148,7 +153,8 @@ export default function MediaReviews({
 }) {
   const [page, setPage] = useState(1);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const userId = useAuth().user?.id.toString();
+  const { user } = useAuth();
+  const userId = user?.id.toString();
   const community = useQuery<Review[]>({
     queryKey: mediaReviewsKey(mediaType, mediaId),
     refetchOnMount: true,
@@ -172,6 +178,7 @@ export default function MediaReviews({
       rating: toFiveStarRating(review.rating, 5),
       source: "CineHub",
       isOwn: review.userId === userId,
+      reportKey: review.reportKey,
     })),
     ...reviews.results.map((review): ReviewEntry => ({
       id: review.id,
@@ -225,7 +232,7 @@ export default function MediaReviews({
             <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>Retry</Button>
           </div>
         )}
-        {visibleReviews.map((review) => <ReviewCard key={`${review.source}:${review.id}`} review={review} />)}
+        {visibleReviews.map((review) => <ReviewCard key={`${review.source}:${review.id}:${userId ?? ""}`} review={review} reportContext={user ? { mediaId, mediaType, uid: user.uid } : undefined} />)}
         {community.isPending && !visibleReviews.length && (
           <div role="status" className={cn(cardClass, "space-y-4 p-5")}>
             <span className="sr-only">Loading reviews</span>

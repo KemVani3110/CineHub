@@ -36,6 +36,8 @@ export type SourceReport = {
   notes: string;
   created_at: string;
   updated_at: string;
+  moderation_escalated?: boolean;
+  moderation_escalation_note?: string;
 };
 
 const statusOptions = [
@@ -48,6 +50,7 @@ const statusOptions = [
 const statusFilterOptions = [
   { value: "all", label: "All statuses" },
   { value: "active", label: "Open or reviewing" },
+  { value: "escalated", label: "Escalated by Moderator" },
   ...statusOptions,
 ];
 
@@ -170,6 +173,7 @@ export function SourceReportsTable({
         report.source_name,
         report.source_url,
         report.notes,
+        report.moderation_escalation_note,
         report.media_id,
         reasonLabel,
       ]
@@ -180,7 +184,8 @@ export function SourceReportsTable({
         !normalizedSearch || searchableText.includes(normalizedSearch);
       const matchesStatus =
         statusFilter === "all" || report.status === statusFilter ||
-        (statusFilter === "active" && isActiveSourceReport(report.status));
+        (statusFilter === "active" && isActiveSourceReport(report.status)) ||
+        (statusFilter === "escalated" && Boolean(report.moderation_escalated) && isActiveSourceReport(report.status));
       const matchesMedia =
         mediaFilter === "all" || report.media_type === mediaFilter;
       const matchesReason =
@@ -237,7 +242,7 @@ export function SourceReportsTable({
     setReports((current) =>
       current.map((report) =>
         report.id === reportId
-          ? { ...report, status, updated_at: new Date().toISOString() }
+          ? { ...report, status, updated_at: new Date().toISOString(), moderation_escalated: isActiveSourceReport(status) && report.moderation_escalated }
           : report
       )
     );
@@ -430,6 +435,7 @@ export function SourceReportsTable({
                           {activeCount} active
                         </Badge>
                       )}
+                      {group.some((report) => report.moderation_escalated) && <Badge variant="outline" className="border-violet-400/35 bg-violet-400/10 text-violet-200">Escalated</Badge>}
                     </div>
                   </div>
                   <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-slate-400 motion-safe:transition-transform group-open:rotate-180" />
@@ -450,6 +456,7 @@ export function SourceReportsTable({
                           </p>
                           <p className="text-xs text-slate-400">{reportTime(report.created_at)}</p>
                           {report.notes && <p className="break-words text-sm text-slate-300">{report.notes}</p>}
+                          {report.moderation_escalation_note && <p className="rounded-md bg-violet-400/10 p-2 text-sm text-violet-100 [overflow-wrap:anywhere]">{report.moderation_escalated ? "Moderator handoff" : "Previous handoff"} · {report.moderation_escalation_note}</p>}
                           {/^https?:[/][/]/i.test(report.source_url) && (
                             <a href={report.source_url} target="_blank" rel="noreferrer" className="block truncate text-xs text-primary hover:underline" title={report.source_url}>
                               {report.source_url}

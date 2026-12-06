@@ -16,6 +16,7 @@ interface RatingResponse {
   review: string | null;
   review_id: number | null;
   review_is_edited: boolean;
+  review_hidden?: boolean;
   review_created_at: string | null;
   review_updated_at: string | null;
 }
@@ -41,6 +42,7 @@ function parseRating(data: RatingResponse | null) {
     id: String(data.review_id),
     content: data.review,
     isEdited: data.review_is_edited,
+    moderationHidden: data.review_hidden,
     createdAt: new Date(data.review_created_at ?? data.created_at),
     updatedAt: new Date(data.review_updated_at ?? data.updated_at),
   } : null;

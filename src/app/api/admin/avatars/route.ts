@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, numericIdFromUid, toIsoString } from "@/lib/firebase-admin";
-import { requireAdminOrModerator } from "@/lib/admin-firestore";
+import { requireAdmin } from "@/lib/admin-firestore";
 
 function serializeAvatar(id: string, data: any) {
   return {
@@ -19,7 +19,7 @@ function serializeAvatar(id: string, data: any) {
 
 export async function GET(request: NextRequest) {
   try {
-    await requireAdminOrModerator(request);
+    await requireAdmin(request);
 
     const snapshot = await adminDb.collection("admin_avatars").get();
     const avatars = snapshot.docs

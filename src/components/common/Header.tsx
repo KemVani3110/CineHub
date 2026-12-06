@@ -18,6 +18,7 @@ import {
   History,
   Heart,
   ChevronRight,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -54,6 +55,7 @@ interface HeaderProps {
 }
 
 const accountMenuItemClass = "group min-h-11 gap-3 rounded-lg px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-800/85 hover:text-white focus:bg-slate-800/85 focus:text-white";
+const moderationMenuItem = { name: "Moderation", path: "/moderation", icon: ShieldCheck };
 
 function AccountMenuLink({ item, pathname }: {
   item: { name: string; path: string; icon: LucideIcon };
@@ -277,6 +279,7 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                       </DropdownMenuLabel>
                       <DropdownMenuGroup aria-label="Account">
                         {accountMenuItems.map((item) => <AccountMenuLink key={item.path} item={item} pathname={pathname} />)}
+                        {authUser.role === "moderator" && <AccountMenuLink item={moderationMenuItem} pathname={pathname} />}
                       </DropdownMenuGroup>
                       {authUser?.role === "admin" && (
                         <>
@@ -475,6 +478,11 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
                         </Button>
                       )}
 
+                      {authUser?.role === "moderator" && (
+                        <Link href={moderationMenuItem.path} onClick={closeMobileMenu} className="flex min-h-12 items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-300 hover:bg-slate-700/50 hover:text-white">
+                          <ShieldCheck aria-hidden="true" size={20} className="shrink-0" />{moderationMenuItem.name}
+                        </Link>
+                      )}
                       {authUser?.role === "admin" && (
                         <div className="space-y-2">
                           {adminMenuItems.map((item) => (

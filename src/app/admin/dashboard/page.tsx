@@ -14,16 +14,19 @@ import {
   Flag,
   Mail,
   User,
+  MessageSquareWarning,
+  Video,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { countRecentlySignedIn, formatAdminTime } from "@/lib/admin-time";
 import { Metadata } from "next";
 import { DashboardPaginationComponent } from "@/components/admin/DashboardPagination";
-import { cookies } from "next/headers";
-import { adminAuth, adminDb } from "@/lib/firebase-admin";
+import { adminDb } from "@/lib/firebase-admin";
 import { listAdminLogs, listAdminUsers } from "@/lib/admin-firestore";
-import { isPendingContactMessage } from "@/lib/admin-work-queue";
+import { isActiveSourceReport, isPendingContactMessage } from "@/lib/admin-work-queue";
+import { requireAdminPageSession } from "@/lib/admin-page-session";
+import { countReviewWork } from "@/lib/review-moderation-store";
 
 export const metadata: Metadata = {
   title: "Admin Dashboard | CineHub",
@@ -59,6 +62,9 @@ async function getStats() {
       ).length,
       reviewingSourceReports: sourceReportsSnapshot.docs.filter(
         (doc) => doc.data().status === "reviewing"
+      ).length,
+      escalatedSourceReports: sourceReportsSnapshot.docs.filter(
+        (doc) => doc.get("moderation_escalated") === true && isActiveSourceReport(doc.get("status"))
       ).length,
       openContactMessages: contactMessagesSnapshot.docs.filter(
         (doc) => isPendingContactMessage(doc.data().status)
@@ -126,20 +132,6 @@ async function getRecentActivityLogs(page: number = 1) {
   }
 }
 
-async function getCurrentAdminName() {
-  const cookieStore = await cookies();
-  const sessionCookie = cookieStore.get("__session")?.value;
-  if (!sessionCookie) return "Admin";
-
-  try {
-    const decoded = await adminAuth.verifySessionCookie(sessionCookie, true);
-    const doc = await adminDb.collection("users").doc(decoded.uid).get();
-    return doc.data()?.name || decoded.name || "Admin";
-  } catch {
-    return "Admin";
-  }
-}
-
 function getActionBadgeVariant(action: string) {
   if (action.includes("delete")) return "destructive";
   if (action.includes("create")) return "default";
@@ -152,14 +144,14 @@ export default async function AdminDashboardPage({
 }: {
   searchParams: Promise<{ activityPage?: string }>;
 }) {
-  const params = await searchParams;
+  const [params, admin] = await Promise.all([searchParams, requireAdminPageSession()]);
   const activityPage = Math.max(1, parseInt(params.activityPage || "1", 10) || 1);
 
-  const [stats, userStats, recentLogsData, adminName] = await Promise.all([
+  const [stats, userStats, recentLogsData, escalatedReviews] = await Promise.all([
     getStats(),
     getUserStats(),
     getRecentActivityLogs(activityPage),
-    getCurrentAdminName(),
+    countReviewWork("escalated", admin.uid).catch(() => null),
   ]);
 
   const queue = [
@@ -177,6 +169,20 @@ export default async function AdminDashboardPage({
       href: "/admin/contact-messages?status=pending",
       icon: Mail,
     },
+    {
+      title: "Review handoffs",
+      count: escalatedReviews,
+      detail: escalatedReviews === null ? "Data unavailable" : escalatedReviews ? "Awaiting your decision" : "No review handoffs waiting",
+      href: "/moderation?queue=escalated",
+      icon: MessageSquareWarning,
+    },
+    {
+      title: "Playback handoffs",
+      count: stats?.escalatedSourceReports,
+      detail: stats ? (stats.escalatedSourceReports ? "Escalated by moderators" : "No playback handoffs waiting") : "Data unavailable",
+      href: "/admin/source-reports?status=escalated",
+      icon: Video,
+    },
   ];
 
   const overview = [
@@ -193,7 +199,7 @@ export default async function AdminDashboardPage({
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-800 pb-5">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Admin Dashboard</h1>
-          <p className="mt-1 text-sm text-slate-400">Welcome back, {adminName}.</p>
+          <p className="mt-1 text-sm text-slate-400">Welcome back, {admin.name || "Admin"}.</p>
         </div>
         <Button asChild variant="outline" className="border-slate-700 text-slate-200">
           <Link href="/admin/analytics">

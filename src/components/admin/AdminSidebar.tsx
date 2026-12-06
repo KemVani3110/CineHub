@@ -42,6 +42,7 @@ const navigation = [
     links: [
       { label: "User Management", href: "/admin/users", icon: Users },
       { label: "Community Reviews", href: "/admin/community-reviews", icon: Star },
+      { label: "Moderation Workspace", href: "/moderation", icon: ShieldCheck },
       { label: "Source Reports", href: "/admin/source-reports", icon: Flag },
       { label: "Contact Messages", href: "/admin/contact-messages", icon: MessageSquare },
     ],
@@ -150,7 +151,7 @@ export default function AdminSidebar({ className }: { className?: string }) {
       >
         <header className={cn(
           "flex shrink-0 items-center gap-2 border-b border-primary/15 bg-gradient-to-br from-primary/16 via-slate-900 to-transparent",
-          collapsed ? "flex-col px-2 py-3" : "h-[4.5rem] px-3.5",
+          collapsed ? "flex-col px-2 py-3" : "h-[4.5rem] px-3.5 md:h-16",
         )}>
           <Link
             href="/admin"
@@ -185,13 +186,13 @@ export default function AdminSidebar({ className }: { className?: string }) {
           aria-label="Admin navigation"
           className={cn(
             "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-color:#334155_transparent] [scrollbar-width:thin]",
-            collapsed ? "space-y-2 px-2 py-3" : "space-y-3 px-3 py-3",
+            collapsed ? "space-y-2 px-2 py-2" : "space-y-3 px-3 py-3 md:space-y-1.5 md:py-1 md:[@media(min-height:800px)]:space-y-2 md:[@media(min-height:800px)]:py-2",
           )}
         >
           {navigation.map(({ label, links }) => (
             <div key={label} role="group" aria-label={label} className={cn(collapsed && "border-b border-white/8 pb-2 last:border-b-0")}>
-              {!collapsed && <p aria-hidden="true" className="mb-1 px-2 text-xs font-semibold uppercase tracking-[0.11em] text-slate-400">{label}</p>}
-              <ul className="space-y-0.5">
+              {!collapsed && <p aria-hidden="true" className="mb-1 flex items-center gap-2 px-2 text-xs font-bold uppercase tracking-[0.12em] text-teal-100/90 after:h-px after:flex-1 after:bg-teal-300/15 md:mb-0.5 md:leading-[13px]">{label}</p>}
+              <ul className="space-y-0.5 md:space-y-px">
                 {links.map(({ label, href, icon: Icon }) => {
                   const active = pathname === href || (href === "/admin" && pathname === "/admin/dashboard");
                   const link = (
@@ -201,14 +202,14 @@ export default function AdminSidebar({ className }: { className?: string }) {
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMobileOpen(false)}
                       className={cn(
-                        "relative flex min-h-11 items-center gap-2.5 rounded-lg border text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary md:min-h-9",
-                        collapsed ? "justify-center md:min-h-8" : "px-2.5",
+                        "relative flex min-h-11 items-center gap-2 rounded-lg border text-[15.25px] leading-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
+                        collapsed ? "justify-center md:min-h-7" : "px-2.5 md:min-h-[1.875rem] md:[@media(min-height:800px)]:min-h-[1.9375rem]",
                         active
                           ? "border-primary/35 bg-gradient-to-r from-primary/22 to-primary/7 text-teal-50 before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:rounded-full before:bg-primary"
                           : "border-transparent text-slate-300 hover:bg-white/7 hover:text-slate-50",
                       )}
                     >
-                      <Icon size={18} aria-hidden="true" className={cn("shrink-0", active ? "text-primary" : "text-slate-400")} />
+                      <Icon size={17} aria-hidden="true" className={cn("shrink-0", active ? "text-primary" : "text-slate-400")} />
                       {!collapsed && <span className="truncate">{label}</span>}
                     </Link>
                   );

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
-import { requireAdminOrModerator, writeAdminActivityLog } from "@/lib/admin-firestore";
+import { requireAdmin, writeAdminActivityLog } from "@/lib/admin-firestore";
 
 async function findAvatarDoc(id: string) {
   const direct = await adminDb.collection("admin_avatars").doc(id).get();
@@ -20,7 +20,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const admin = await requireAdminOrModerator(request);
+    const admin = await requireAdmin(request);
     const { id } = await params;
 
     if (!id) {

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { Star } from "lucide-react";
+import Link from "next/link";
+import { Flag, Star } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import CommunityReviews, { type ReviewEntry } from "@/components/admin/CommunityReviews";
 import { requireAdminPageSession } from "@/lib/admin-page-session";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
@@ -40,11 +42,15 @@ export default async function CommunityReviewsPage() {
 
   return (
     <div className="container mx-auto space-y-6 px-4 py-6">
-      <header className="flex items-start gap-3">
+      <header className="flex flex-wrap items-start gap-3">
         <div className="shrink-0 rounded-xl bg-primary/10 p-3 text-primary"><Star className="size-6 sm:size-7" aria-hidden="true" /></div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Community Reviews</h1>
           <p className="mt-1 text-sm leading-relaxed text-slate-400">Read the latest {reviewLimit} community reviews and filter by title, author, or score.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
+          <Button asChild variant="outline"><Link href="/moderation?queue=reviews"><Flag aria-hidden="true" />Reports</Link></Button>
+          <Button asChild variant="outline"><Link href="/moderation?queue=escalated">Admin handoffs</Link></Button>
         </div>
       </header>
       {reviews ? <CommunityReviews reviews={reviews} /> : (

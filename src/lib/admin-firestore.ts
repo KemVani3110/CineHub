@@ -1,18 +1,10 @@
 import { NextRequest } from "next/server";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp, toIsoString } from "@/lib/firebase-admin";
-import { AuthUser, getAuthenticatedUser, isAdmin, isAdminOrModerator } from "@/lib/auth-helpers";
+import { AuthUser, getAuthenticatedUser, isAdmin } from "@/lib/auth-helpers";
 
 export async function requireAdmin(request: NextRequest): Promise<AuthUser> {
   const { user, error } = await getAuthenticatedUser(request);
   if (!user || !isAdmin(user)) {
-    throw new Error(error || "Unauthorized");
-  }
-  return user;
-}
-
-export async function requireAdminOrModerator(request: NextRequest): Promise<AuthUser> {
-  const { user, error } = await getAuthenticatedUser(request);
-  if (!user || !isAdminOrModerator(user)) {
     throw new Error(error || "Unauthorized");
   }
   return user;

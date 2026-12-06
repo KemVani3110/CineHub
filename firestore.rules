@@ -12,15 +12,6 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
     
-    function isModerator() {
-      return isAuthenticated() && 
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'moderator';
-    }
-    
-    function isAdminOrModerator() {
-      return isAdmin() || isModerator();
-    }
-    
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -42,11 +33,11 @@ service cloud.firestore {
 
     // Users collection
     match /users/{userId} {
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
       allow create: if isAuthenticated() && isValidUserData(request.resource.data) &&
-        (((isOwner(userId) || isModerator()) && request.resource.data.role == 'user') || isAdmin());
+        ((isOwner(userId) && request.resource.data.role == 'user') || isAdmin());
       allow update: if isAuthenticated() && isValidUserData(request.resource.data) &&
-        (isAdmin() || ((isOwner(userId) || isModerator()) &&
+        (isAdmin() || (isOwner(userId) &&
           request.resource.data.role == resource.data.role &&
           (!isOwner(userId) || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['is_active']))));
       allow delete: if isAuthenticated() && isAdmin();
@@ -54,7 +45,7 @@ service cloud.firestore {
 
     // User Preferences collection
     match /user_preferences/{userId} {
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
       allow write: if isAuthenticated() && isOwner(userId);
     }
 
@@ -64,7 +55,7 @@ service cloud.firestore {
       allow read: if isAuthenticated() && (
         resource == null || // Allow read for non-existent documents (for queries)
         isOwner(resource.data.userId) || 
-        isAdminOrModerator()
+        isAdmin()
       );
       
       // Allow create if user is authenticated and the userId matches their auth uid
@@ -99,12 +90,12 @@ service cloud.firestore {
         request.resource.data.userId == request.auth.uid &&
         isValidMediaType(request.resource.data.mediaType);
       allow update: if isAuthenticated() && isOwner(resource.data.userId);
-      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
     }
 
     // Watch History collection
     match /watch_history/{historyId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
       allow create: if isAuthenticated() && 
         request.resource.data.userId == request.auth.uid &&
         isValidMediaType(request.resource.data.mediaType);
@@ -116,56 +107,56 @@ service cloud.firestore {
     match /user_avatars/{avatarId} {
       allow read: if true; // Public read access for avatars
       allow create: if isAuthenticated() && request.resource.data.uploaded_by == request.auth.uid;
-      allow update, delete: if isAuthenticated() && (isOwner(resource.data.uploaded_by) || isAdminOrModerator());
+      allow update, delete: if isAuthenticated() && (isOwner(resource.data.uploaded_by) || isAdmin());
     }
 
     // Password Reset Tokens collection (không cần thiết cho Firebase Auth)
     match /password_reset_tokens/{tokenId} {
-      allow read: if isAuthenticated() && isAdminOrModerator();
-      allow create: if isAuthenticated() && isAdminOrModerator();
-      allow delete: if isAuthenticated() && isAdminOrModerator();
+      allow read: if isAuthenticated() && isAdmin();
+      allow create: if isAuthenticated() && isAdmin();
+      allow delete: if isAuthenticated() && isAdmin();
     }
 
     // Email Verification Tokens collection (không cần thiết cho Firebase Auth)
     match /email_verification_tokens/{tokenId} {
-      allow read: if isAuthenticated() && isAdminOrModerator();
-      allow create: if isAuthenticated() && isAdminOrModerator();
-      allow delete: if isAuthenticated() && isAdminOrModerator();
+      allow read: if isAuthenticated() && isAdmin();
+      allow create: if isAuthenticated() && isAdmin();
+      allow delete: if isAuthenticated() && isAdmin();
     }
 
     // Sessions collection (không cần thiết cho Firebase Auth)
     match /sessions/{sessionId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
     }
 
     // Admin Activity Logs collection
     match /admin_activity_logs/{logId} {
-      allow read: if isAuthenticated() && isAdminOrModerator();
-      allow create: if isAuthenticated() && isAdminOrModerator();
+      allow read: if isAuthenticated() && isAdmin();
+      allow create: if isAuthenticated() && isAdmin();
       allow update, delete: if isAuthenticated() && isAdmin();
     }
 
     // User Activity Logs collection
     match /user_activity_logs/{logId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if isAuthenticated() && isAdminOrModerator();
+      allow update, delete: if isAuthenticated() && isAdmin();
     }
 
     // Search History collection
     match /search_history/{searchId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
       allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
       allow delete: if isAuthenticated() && isOwner(resource.data.userId);
     }
 
     // Comment Reports collection
     match /comment_reports/{reportId} {
-      allow read: if isAuthenticated() && isAdminOrModerator();
+      allow read: if isAuthenticated() && isAdmin();
       allow create: if isAuthenticated() && request.resource.data.reported_by == request.auth.uid;
-      allow update: if isAuthenticated() && isAdminOrModerator();
+      allow update: if isAuthenticated() && isAdmin();
       allow delete: if isAuthenticated() && isAdmin();
     }
 
@@ -181,9 +172,9 @@ service cloud.firestore {
 
     // Recommendations Cache collection
     match /recommendations_cache/{cacheId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
-      allow create, update: if isAuthenticated() && isAdminOrModerator();
-      allow delete: if isAuthenticated() && isAdminOrModerator();
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
+      allow create, update: if isAuthenticated() && isAdmin();
+      allow delete: if isAuthenticated() && isAdmin();
     }
 
     // Migrations collection
@@ -193,21 +184,16 @@ service cloud.firestore {
 
     // Favorites collection (thêm mới)
     match /favorites/{favoriteId} {
-      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read: if isAuthenticated() && (isOwner(resource.data.userId) || isAdmin());
       allow create: if isAuthenticated() && 
         request.resource.data.userId == request.auth.uid &&
         isValidMediaType(request.resource.data.mediaType);
       allow delete: if isAuthenticated() && isOwner(resource.data.userId);
     }
 
-    // Reviews collection (thêm mới)
+    // Review visibility and moderation are enforced by the server APIs.
     match /reviews/{reviewId} {
-      allow read: if true; // Public read access for reviews
-      allow create: if isAuthenticated() && 
-        request.resource.data.userId == request.auth.uid &&
-        isValidMediaType(request.resource.data.mediaType);
-      allow update: if isAuthenticated() && isOwner(resource.data.userId);
-      allow delete: if isAuthenticated() && (isOwner(resource.data.userId) || isAdminOrModerator());
+      allow read, write: if false;
     }
 
     // Default deny

@@ -204,6 +204,7 @@ export default function RatingEditor({ mediaId, mediaType, title, compact = fals
                 <label htmlFor={`${id}-review`} className="mb-1.5 block text-sm font-medium text-slate-200">
                   {savedReview ? "Your review" : "Write a review (optional)"}
                 </label>
+                {savedReview?.moderationHidden && <p className="mb-2 text-sm text-amber-200">Community moderation has hidden this review from the public.</p>}
                 <Textarea
                   id={`${id}-review`}
                   value={content}

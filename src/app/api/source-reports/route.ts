@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { FieldValue } from "firebase-admin/firestore";
 import { adminAuth, adminDb, numericIdFromUid, serverTimestamp, toIsoString } from "@/lib/firebase-admin";
 import { requireAdmin } from "@/lib/admin-firestore";
 import { createNotification } from "@/lib/notifications";
@@ -215,6 +216,8 @@ export async function PATCH(request: NextRequest) {
     await reportRef.update({
       status,
       updated_at: serverTimestamp(),
+      moderation_version: FieldValue.increment(1),
+      ...((status === "resolved" || status === "dismissed") && { moderation_escalated: false }),
     });
 
     const report = existing.data() || {};

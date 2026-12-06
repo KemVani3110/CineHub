@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { adminDb, numericIdFromUid, serverTimestamp, toIsoString } from "@/lib/firebase-admin";
+import { reviewVisibility } from "@/lib/review-moderation-store";
 
 type MediaType = "movie" | "tv";
 const maxReviewLength = 10000;
@@ -38,6 +39,7 @@ function serializeRating(id: string, data: any, reviewData?: any) {
     review_created_at: reviewData ? toIsoString(reviewData.created_at) : null,
     review_updated_at: reviewData ? toIsoString(reviewData.updated_at) : null,
     review_is_edited: Boolean(reviewData?.is_edited),
+    review_hidden: Boolean(reviewData?.moderation_hidden),
   };
 }
 
@@ -146,6 +148,8 @@ export async function POST(request: NextRequest) {
       const [ratingDoc, reviewDoc] = await transaction.getAll(ratingRef, reviewRef);
       const previousRating = ratingDoc.data();
       const previousReview = reviewDoc.data();
+      const hidden = previousReview ? previousReview.moderation_hidden === true
+        : Boolean(content && (await transaction.get(reviewVisibility(id))).exists);
       const ratingData = {
         ...mediaFields,
         ...(title ? { title } : {}),
@@ -163,6 +167,7 @@ export async function POST(request: NextRequest) {
           user_name: user.name || "Anonymous",
           user_image: user.avatar || "",
           created_at: previousReview?.created_at || now,
+          moderation_hidden: hidden,
         };
         transaction.set(reviewRef, savedReview, { merge: true });
       }

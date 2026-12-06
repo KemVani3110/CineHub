@@ -244,6 +244,8 @@ export interface Rating {
 
 export interface Review {
     id: string;
+    reportKey?: string;
+    moderationHidden?: boolean;
     userId: string;
     movieId?: number;
     tvId?: number;

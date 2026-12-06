@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, numericIdFromUid, serverTimestamp } from "@/lib/firebase-admin";
-import { requireAdminOrModerator, writeAdminActivityLog } from "@/lib/admin-firestore";
+import { requireAdmin, writeAdminActivityLog } from "@/lib/admin-firestore";
 import { v4 as uuidv4 } from "uuid";
 
 export async function POST(request: NextRequest) {
   try {
-    const admin = await requireAdminOrModerator(request);
+    const admin = await requireAdmin(request);
     const formData = await request.formData();
     const file = formData.get("avatar") as File;
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
+import { reviewReportKey } from "@/lib/review-moderation-store";
 
 export async function GET(request: NextRequest) {
   try {
@@ -22,10 +23,12 @@ export async function GET(request: NextRequest) {
       .get();
 
     const reviews = snapshot.docs
+      .filter((doc) => doc.get("moderation_hidden") !== true)
       .map((doc) => {
         const data = doc.data();
         return {
           id: String(data.numeric_id || doc.id),
+          reportKey: reviewReportKey(doc.id),
           userId: String(data.numeric_user_id || data.userId || ""),
           movieId: data.movie_id || undefined,
           tvId: data.tv_id || undefined,

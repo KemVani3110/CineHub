@@ -1,9 +1,11 @@
 import { Metadata } from "next";
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Clock, Flag, Gauge, ShieldAlert, type LucideIcon } from "lucide-react";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type SourceReport, SourceReportsTable } from "@/components/admin/SourceReportsTable";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { buildSourceHealthSummary } from "@/lib/source-health";
 
 export const metadata: Metadata = {
@@ -29,6 +31,8 @@ function serializeReport(id: string, data: any): SourceReport {
     notes: data.notes || "",
     created_at: data.created_at ? toIsoString(data.created_at) : "",
     updated_at: toIsoString(data.updated_at),
+    moderation_escalated: Boolean(data.moderation_escalated),
+    moderation_escalation_note: typeof data.moderation_escalation_note === "string" ? data.moderation_escalation_note : "",
   };
 }
 
@@ -107,6 +111,7 @@ export default async function SourceReportsPage({
             </p>
           </div>
         </div>
+        <Button asChild variant="outline" className="self-start"><Link href="/moderation?queue=sources"><ShieldAlert aria-hidden="true" />Moderation triage</Link></Button>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
