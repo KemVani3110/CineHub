@@ -4,6 +4,7 @@ import { newsImageLimit, validNewsSlug, type NewsDraft, type NewsDraftSummary, t
 
 export type NewsImageAsset = { bytes: Buffer; contentType: "image/jpeg" | "image/png" | "image/webp" };
 type PublicRecord = NewsPublic & { draftId: string };
+type StoredDraft = Omit<NewsDraft, "id"> & { ownerId?: string | null };
 
 const drafts = () => adminDb.collection("news_drafts");
 const published = () => adminDb.collection("news_articles");
@@ -11,10 +12,14 @@ const covers = () => adminDb.collection("news_cover_images");
 const inlineImages = (id: string) => drafts().doc(id).collection("inline_images");
 
 export class NewsConflict extends Error {}
+export class NewsAccessDenied extends Error {}
 
-export async function listNewsDrafts(): Promise<NewsDraftSummary[]> {
-  const { docs } = await drafts().select("title", "slug", "category", "updatedAt", "publishedAt", "publishedRevision", "revision").orderBy("updatedAt", "desc").limit(100).get();
-  return docs.map((doc) => ({ ...doc.data(), id: doc.id } as NewsDraftSummary));
+export async function listNewsDrafts(ownerId?: string): Promise<NewsDraftSummary[]> {
+  const summaries = drafts().select("title", "slug", "category", "updatedAt", "publishedAt", "publishedRevision", "revision");
+  const query = ownerId ? summaries.where("ownerId", "==", ownerId) : summaries.orderBy("updatedAt", "desc").limit(100);
+  const { docs } = await query.get();
+  const items = docs.map((doc) => ({ ...doc.data(), id: doc.id } as NewsDraftSummary));
+  return ownerId ? items.filter((item) => !item.publishedAt).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 100) : items;
 }
 
 export async function deleteNewsArticle(id: string, revision: number) {
@@ -40,9 +45,15 @@ export async function deleteNewsArticle(id: string, revision: number) {
   return deleted;
 }
 
-export async function getNewsDraft(id: string): Promise<NewsDraft | null> {
-  const doc = await drafts().doc(id).get();
-  return doc.exists ? { ...doc.data(), id } as NewsDraft : null;
+function isEditableBy(draft: StoredDraft, ownerId: string) {
+  return draft.ownerId === ownerId && !draft.publishedAt;
+}
+
+export async function getNewsDraft(id: string, ownerId?: string): Promise<NewsDraft | null> {
+  const draft = (await drafts().doc(id).get()).data() as StoredDraft | undefined;
+  if (!draft || (ownerId && !isEditableBy(draft, ownerId))) return null;
+  const { ownerId: _ownerId, ...article } = draft;
+  return { ...article, id };
 }
 
 export async function parseNewsImage(file: File): Promise<NewsImageAsset | null> {
@@ -57,11 +68,15 @@ export async function parseNewsImage(file: File): Promise<NewsImageAsset | null>
 export async function saveNewsDraft(
   id: string, revision: number, input: NewsFields, shouldPublish: boolean, newCover: NewsImageAsset | null,
   inline: { ids: string[]; uploads: Map<string, NewsImageAsset> },
+  actor: { id: string; admin: boolean },
 ): Promise<NewsDraft> {
   const draftRef = drafts().doc(id);
   const draftCoverRef = covers().doc(`draft-${id}`);
   return adminDb.runTransaction(async (transaction) => {
-    const previous = (await transaction.get(draftRef)).data() as NewsDraft | undefined;
+    const previous = (await transaction.get(draftRef)).data() as StoredDraft | undefined;
+    if (!actor.admin && (shouldPublish || (previous && !isEditableBy(previous, actor.id)))) {
+      throw new NewsAccessDenied("You can only edit your own unpublished drafts.");
+    }
     if ((previous?.revision ?? 0) !== revision) throw new NewsConflict("This article changed in another tab. Reload it before saving again.");
     if (previous?.publishedSlug && input.slug !== previous.publishedSlug) throw new NewsConflict("The URL of a published article cannot be changed.");
 
@@ -94,7 +109,7 @@ export async function saveNewsDraft(
       publishedSlug: shouldPublish ? input.slug : previous?.publishedSlug ?? null,
     };
 
-    transaction.set(draftRef, draft);
+    transaction.set(draftRef, { ...draft, ownerId: previous ? previous.ownerId ?? null : actor.id });
     // Draft assets are immutable so undo can restore an image after a save.
     for (const [imageId, image] of inline.uploads) transaction.create(inlineImages(id).doc(imageId), image);
     if (newCover) transaction.set(draftCoverRef, newCover);

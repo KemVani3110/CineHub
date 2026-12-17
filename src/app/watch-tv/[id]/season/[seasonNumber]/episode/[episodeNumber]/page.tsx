@@ -1,6 +1,7 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
@@ -26,7 +27,6 @@ import {
 import {
   enterMobileStreamFullscreen,
   VideoPlayer,
-  type StreamingSource,
 } from "@/components/common/VideoPlayer";
 import { EpisodeActions } from "@/components/watch/EpisodeActions";
 import SimilarTVShows from "@/components/tv/SimilarTVShows";
@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
-import { getFallbackStreamingSources } from "@/lib/stream-providers";
+import { withFallbackStreamingSources, type StreamingSource } from "@/lib/stream-providers";
 
 const watchLayoutClass = "mx-auto w-full max-w-[132rem] px-3 sm:px-5 lg:px-6 2xl:px-8";
 const episodeGridClass =
@@ -120,16 +120,18 @@ export default function WatchTVEpisodePage() {
         ).then((response) => response.ok ? response.json() : null).catch(() => null);
         if (controller.signal.aborted) return;
 
-        if (stream?.success && stream.sources) {
-          setStreamingSources(stream.sources);
-          setEpisodeInfo(stream.episodeInfo ?? currentEpisode);
-        } else if (currentEpisode) {
-          setStreamingSources(getFallbackStreamingSources({
+        const resolved = stream?.success ? stream.sources : undefined;
+        const playableEpisode = stream?.success ? stream.episodeInfo ?? currentEpisode : currentEpisode;
+        if (playableEpisode) {
+          setEpisodeInfo(playableEpisode);
+          setStreamingSources(withFallbackStreamingSources({
             mediaType: "tv",
             tmdbId: String(tvShowData.id),
-            seasonNumber: currentEpisode.season_number,
-            episodeNumber: currentEpisode.episode_number,
-          }));
+            seasonNumber: playableEpisode.season_number,
+            episodeNumber: playableEpisode.episode_number,
+          }, resolved));
+        } else if (resolved) {
+          setStreamingSources(resolved);
         }
         setLoadedStreamKey(streamKey);
       } catch (error) {
@@ -214,7 +216,7 @@ export default function WatchTVEpisodePage() {
       {/* Header with Back Button and Episode Title */}
       <div
         className={cn(
-          "fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
+          "cine-watch-header fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
             ? "bg-black/95 border-slate-800/50"
             : "bg-main/95 border-custom",
@@ -302,6 +304,7 @@ export default function WatchTVEpisodePage() {
                   variant="outline"
                   size="sm"
                   aria-pressed={isTheaterMode}
+                  aria-label={isTheaterMode ? "Exit theater mode" : "Theater mode"}
                   onClick={() => setIsTheaterMode((current) => !current)}
                   className="shrink-0 border-foreground/15 bg-foreground/5"
                 >
@@ -369,7 +372,7 @@ export default function WatchTVEpisodePage() {
       </div>
 
       {/* Main Content */}
-      <div className="pt-20 pb-8 sm:pt-24">
+      <div className="cine-watch-content pt-20 pb-8 sm:pt-24">
         {/* Video Player Section */}
         <div className="w-full">
           <div

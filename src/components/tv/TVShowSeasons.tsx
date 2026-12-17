@@ -18,6 +18,7 @@ import { useState, useCallback, useEffect, memo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
+import { useMobileHref } from "@/components/mobile/MobileNavigation";
 
 interface TVShowSeasonsProps {
   tvShow: TMDBTVDetails;
@@ -355,6 +356,7 @@ const SeasonCard = memo(
 SeasonCard.displayName = "SeasonCard";
 
 const TVShowSeasons = ({ tvShow }: TVShowSeasonsProps) => {
+  const resolveHref = useMobileHref();
   const [expandedSeasons, setExpandedSeasons] = useState<Set<number>>(
     new Set()
   );
@@ -388,9 +390,9 @@ const TVShowSeasons = ({ tvShow }: TVShowSeasonsProps) => {
 
   const handleEpisodeClick = useCallback(
     (seasonNumber: number, episodeNumber: number) => {
-      window.location.href = `/watch-tv/${tvShow.id}/season/${seasonNumber}/episode/${episodeNumber}`;
+      window.location.href = resolveHref(`/watch-tv/${tvShow.id}/season/${seasonNumber}/episode/${episodeNumber}`);
     },
-    [tvShow.id]
+    [resolveHref, tvShow.id]
   );
 
   const { data: seasonDetails, isLoading } = useQuery({

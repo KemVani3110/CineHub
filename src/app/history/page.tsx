@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/mobile/MobileNavigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import {
   Calendar,
   Clock,

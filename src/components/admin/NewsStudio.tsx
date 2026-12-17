@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link, { useMobileHref } from "@/components/mobile/MobileNavigation";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowUpRight, Eye, ImagePlus, Pencil, Save, Search, Send } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import NewsArticleContent, { NewsImage } from "@/components/common/NewsArticleContent";
 import { DeleteNewsButton, NewsStatus } from "@/components/admin/NewsOverview";
 import { newsDocument, newsInlineImageIds, type NewsNode } from "@/lib/news-content";
-import { draftCover, draftNewsImagePath, emptyNews, newsCategories, newsLimits, newsPath, newsSlug, newsUploadLimit, type NewsDraft, type NewsFields } from "@/lib/news";
+import { adminNewsPath, draftCover, draftNewsImagePath, emptyNews, newsCategories, newsLimits, newsPath, newsSlug, newsUploadLimit, type NewsDraft, type NewsFields, type NewsWorkspacePath } from "@/lib/news";
 import { analyzeNewsSeo } from "@/lib/news-seo";
 import NewsSeoPanel from "@/components/admin/NewsSeoPanel";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,9 @@ function loadEditorDocument(article: NewsDraft | null) {
   return hydrate(newsDocument(article ?? emptyNews));
 }
 
-export default function NewsStudio({ initialArticle }: { initialArticle: NewsDraft | null }) {
+export default function NewsStudio({ initialArticle, basePath }: { initialArticle: NewsDraft | null; basePath: NewsWorkspacePath }) {
+  const workspaceHref = useMobileHref()(basePath);
+  const canManage = basePath === adminNewsPath;
   const [stored, setStored] = useState(initialArticle);
   const [article, setArticle] = useState<NewsFields>(initialArticle ?? emptyNews);
   const [initialDocument] = useState(() => loadEditorDocument(initialArticle));
@@ -144,7 +146,7 @@ export default function NewsStudio({ initialArticle }: { initialArticle: NewsDra
       setStored(saved);
       setArticle(saved);
       setNewCover(null);
-      if (!stored) window.history.replaceState(null, "", `/admin/news?id=${saved.id}`);
+      if (!stored) window.history.replaceState(null, "", `${workspaceHref}?id=${saved.id}`);
       setFeedback({ error: false, text: action === "publish" ? "Article published on CineHub." : "Draft saved." });
     } catch (error) {
       setFeedback({ error: true, text: error instanceof Error ? error.message : "Could not save the article." });
@@ -164,11 +166,11 @@ export default function NewsStudio({ initialArticle }: { initialArticle: NewsDra
   return (
     <div className="space-y-5">
       <header className="space-y-4 rounded-2xl border border-slate-800 bg-[radial-gradient(ellipse_at_top_right,#14383d,transparent_65%),linear-gradient(140deg,#0c1726,#090f1c)] p-4 sm:p-6">
-        <Link href="/admin/news" prefetch={false} onNavigate={(event) => {
+        <Link href={basePath} prefetch={false} onNavigate={(event) => {
           event.preventDefault();
           if (pending || preparing || (dirty && !window.confirm("Leave this page and discard unsaved changes?"))) return;
           leaving.current = true;
-          window.location.assign("/admin/news");
+          window.location.assign(workspaceHref);
         }} className="inline-flex items-center gap-2 text-sm text-teal-200 hover:underline"><ArrowLeft aria-hidden="true" className="size-4" />Articles</Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div><h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{stored ? "Edit article" : "New article"}</h1><div className="mt-3 flex flex-wrap items-center gap-2"><NewsStatus article={stored} />{dirty && <span className="text-xs text-amber-200">Unsaved changes</span>}</div></div>
@@ -222,15 +224,15 @@ export default function NewsStudio({ initialArticle }: { initialArticle: NewsDra
           {preview && <div className={card}><NewsArticleContent article={article} cover={cover} preview publishedAt={stored?.publishedAt} imageSource={imageSource} /></div>}
           <div className="sticky bottom-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-700 bg-slate-950/95 p-3 shadow-xl shadow-black/25 sm:px-4">
             <Button type="button" variant="outline" onClick={() => void save("draft")} disabled={!article.title.trim() || Boolean(pending) || preparing}><Save aria-hidden="true" />{pending === "draft" ? "Saving…" : "Save draft"}</Button>
-            <AlertDialog>
+            {canManage && <AlertDialog>
               <AlertDialogTrigger asChild><Button type="button" disabled={!article.title.trim() || Boolean(pending) || preparing}><Send aria-hidden="true" />{pending === "publish" ? "Publishing…" : stored?.publishedAt ? "Publish update" : "Publish"}</Button></AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader><AlertDialogTitle>{stored?.publishedAt ? "Publish these changes?" : "Publish this article on CineHub?"}</AlertDialogTitle><AlertDialogDescription>The article will be visible on the public news page. Publishing requires a title, URL slug, author, summary, and at least one paragraph.</AlertDialogDescription></AlertDialogHeader>
                 <AlertDialogFooter><AlertDialogCancel>Keep editing</AlertDialogCancel><AlertDialogAction onClick={() => void save("publish")}>Confirm publish</AlertDialogAction></AlertDialogFooter>
               </AlertDialogContent>
-            </AlertDialog>
+            </AlertDialog>}
             {stored?.publishedSlug && <Button asChild variant="ghost" size="sm"><Link href={newsPath(stored.publishedSlug)} target="_blank" rel="noopener noreferrer"><ArrowUpRight aria-hidden="true" />View published article</Link></Button>}
-            {stored && <div className="sm:ml-auto"><DeleteNewsButton article={stored} disabled={Boolean(pending) || preparing} onDeleted={() => { leaving.current = true; window.location.replace("/admin/news"); }} /></div>}
+            {canManage && stored && <div className="sm:ml-auto"><DeleteNewsButton article={stored} disabled={Boolean(pending) || preparing} onDeleted={() => { leaving.current = true; window.location.replace(workspaceHref); }} /></div>}
             {feedback && <p role={feedback.error ? "alert" : "status"} className={cn("w-full px-1 text-sm", feedback.error ? "text-rose-200" : "text-teal-100")}>{feedback.text}</p>}
           </div>
         </div>

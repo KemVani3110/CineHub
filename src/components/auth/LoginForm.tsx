@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,12 +9,13 @@ import { useToast } from "@/components/ui/use-toast";
 import { LogIn, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import SocialLoginButtons from "./SocialLoginButtons";
 import { Separator } from "@/components/ui/separator";
-import Link from "next/link";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { useAuth } from "@/hooks/useAuth";
 import { loginDestination, registerHref } from "@/lib/login-return";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export default function LoginForm() {
+  const mobile = useMobileLayout();
   const router = useRouter();
   const { toast } = useToast();
   const { login } = useAuth();
@@ -71,9 +72,9 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-y-auto overflow-x-hidden">
+    <div className={mobile ? "cine-mobile-auth" : "relative flex min-h-dvh flex-col overflow-y-auto overflow-x-hidden"}>
       {/* Return to Main Page Button */}
-      <div className="absolute top-4 left-4 z-10">
+      {!mobile && <div className="absolute top-4 left-4 z-10">
         <Link href="/home">
           <Button
             variant="ghost"
@@ -84,13 +85,13 @@ export default function LoginForm() {
             <span className="text-xs sm:hidden">Back</span>
           </Button>
         </Link>
-      </div>
+      </div>}
 
       {/* Main Content */}
-      <div className="flex flex-1 items-center justify-center px-3 py-20 sm:px-4 sm:py-10">
+      <div className={mobile ? "w-full" : "flex flex-1 items-center justify-center px-3 py-20 sm:px-4 sm:py-10"}>
         <div className="relative w-full max-w-md mx-auto">
           {/* Header */}
-          <div className="text-center mb-6 sm:mb-8 animate-fade-in-down">
+          {mobile ? <h1 className="cine-mobile-heading mb-6">Sign in</h1> : <div className="text-center mb-6 sm:mb-8 animate-fade-in-down">
             <div className="mb-2">
               <span className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
                 WELCOME BACK TO
@@ -102,7 +103,7 @@ export default function LoginForm() {
             <p className="text-muted-foreground mt-2 text-sm sm:text-base">
               Sign in to continue your movie journey
             </p>
-          </div>
+          </div>}
 
           <div className="space-y-4 sm:space-y-6 animate-fade-in-up">
             {/* Social Login */}

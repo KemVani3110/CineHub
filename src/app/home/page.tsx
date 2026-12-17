@@ -10,6 +10,8 @@ import {
   Flame,
   Trophy,
   Clock3,
+  Search,
+  ChevronRight,
 } from "lucide-react";
 import {
   Header,
@@ -33,7 +35,8 @@ import VietnameseFilmBanner from "@/components/sections/VietnameseFilmBanner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BackToTop from "@/components/common/BackToTop";
 import Loading from "@/components/common/Loading";
-import Link from "next/link";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import MobileContinueWatching from "@/components/mobile/MobileContinueWatching";
 import { Recommendations } from "@/components/common/Recommendations";
 
 // Wrap components with lazy loading
@@ -94,7 +97,7 @@ const PageBackdrop = () => (
 );
 
 const SectionDivider = ({ className = "my-12 sm:my-16" }: { className?: string }) => (
-  <div aria-hidden="true" className={"mx-auto flex w-full max-w-3xl items-center " + className}>
+  <div aria-hidden="true" className={"home-section-divider mx-auto flex w-full max-w-3xl items-center " + className}>
     <span className="h-px flex-1 bg-gradient-to-r from-transparent to-teal-300/25" />
     <span className="flex items-center gap-2 rounded-full border border-teal-300/15 bg-[#0D1B2A] px-6 py-2">
       <span className="size-2 rounded-full bg-teal-300/65" />
@@ -116,7 +119,7 @@ const SectionTitle = ({
   subtitle?: string;
   gradient?: boolean;
 }) => (
-  <div className="mb-12 group">
+  <div className="home-section-title mb-12 group">
     <div className="flex items-center gap-6 md:gap-8 mb-4">
       <div className="relative flex-shrink-0">
         <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-[#4FD1C5] to-[#63B3ED] shadow-lg shadow-[#4FD1C5]/20 group-hover:shadow-[#4FD1C5]/40 transition-all duration-500 group-hover:scale-110">
@@ -166,6 +169,8 @@ const ToggleButton = ({
   count?: string;
 }) => (
   <button
+    type="button"
+    aria-pressed={active}
     onClick={onClick}
     className={`group relative flex items-center gap-3 sm:gap-4 px-4 sm:px-6 lg:px-8 py-4 sm:py-5 rounded-2xl transition-all duration-500 cursor-pointer transform hover:scale-[1.03] min-w-[140px] sm:min-w-[160px] flex-1 sm:flex-initial overflow-hidden ${
       active
@@ -180,7 +185,7 @@ const ToggleButton = ({
 
     {/* Icon container */}
     <div
-      className={`relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-500 ${
+      className={`home-catalog-icon relative flex items-center justify-center w-10 h-10 rounded-xl transition-all duration-500 ${
         active
           ? "bg-white/20 text-white shadow-lg"
           : "bg-[#4FD1C5]/15 text-[#4FD1C5] group-hover:bg-[#4FD1C5]/25 group-hover:scale-110"
@@ -255,7 +260,7 @@ function CatalogShelves({ activeSection }: { activeSection: "movies" | "tv" }) {
   return catalogShelves[activeSection].map(({ title, icon, subtitle, List }, index) => (
     <React.Fragment key={title}>
       {index > 0 && <SectionDivider className="my-6 sm:my-9" />}
-      <section className={catalogBackdropScope + " relative isolate overflow-clip py-7 sm:py-12"}>
+      <section className={catalogBackdropScope + " home-catalog-shelf relative isolate overflow-clip py-7 sm:py-12"}>
         <CatalogBackdrop path={paths[index]} />
         <div className="container mx-auto px-4">
           <SectionTitle icon={icon} subtitle={subtitle}>{title}</SectionTitle>
@@ -275,6 +280,7 @@ function CatalogShelves({ activeSection }: { activeSection: "movies" | "tv" }) {
 }
 
 export default function HomePage() {
+  const mobile = useMobileLayout();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<"movies" | "tv">("movies");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -301,13 +307,13 @@ export default function HomePage() {
     <QueryClientProvider client={queryClient}>
       <div
         className="min-h-screen relative overflow-x-clip"
-        style={{ backgroundColor: "#0D1B2A", color: "#E0E6ED" }}
+        style={{ backgroundColor: "var(--bg-main)", color: "var(--text-main)" }}
       >
         <PageBackdrop />
 
-        <LazyHeader
+        {!mobile && <LazyHeader
           onSidebarChange={(open: boolean) => setIsSidebarOpen(open)}
-        />
+        />}
         {/*Mobile Sidebar */}
         {isMenuOpen && (
           <div className="fixed inset-0 z-50 md:hidden">
@@ -335,21 +341,31 @@ export default function HomePage() {
 
         {/* Main Content */}
         <main
-          className={`relative z-10 transition-all duration-300 ${
+          className={`home-content relative z-10 transition-all duration-300 ${
             isSidebarOpen ? "ml-70" : ""
           }`}
         >
-          <div className="container mx-auto px-4 pt-8">
+          <div className="home-intro container mx-auto px-4 pt-8">
+            {mobile && (
+              <>
+                <Link href="/search" className="cine-mobile-search-link">
+                  <Search size={19} aria-hidden="true" />
+                  <span>Search movies, TV shows, actors</span>
+                  <ChevronRight size={16} aria-hidden="true" />
+                </Link>
+                <MobileContinueWatching />
+              </>
+            )}
             {/* Hero Section */}
             <HeroSection onReady={() => setCanLoadBelowFold(true)} />
 
             {canLoadBelowFold && (
               <>
-                <ContinueWatching />
+                {!mobile && <ContinueWatching />}
                 <SectionDivider />
 
                 {/* Recommendations Section */}
-                <section className="mb-20">
+                <section className="home-recommendations mb-20">
                   <SectionTitle
                     icon={Star}
                     subtitle="Personalized picks from your watchlist and recent history"
@@ -381,7 +397,7 @@ export default function HomePage() {
             >
               <div className="container mx-auto px-4">
                 {/* Enhanced Section Toggle - Mobile Responsive */}
-                <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 mb-20 justify-center items-center px-2">
+                <div className="home-catalog-controls flex flex-col lg:flex-row gap-4 lg:gap-8 mb-20 justify-center items-center px-2">
                   <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 lg:gap-6 w-full max-w-md lg:max-w-none">
                     <ToggleButton
                       active={activeSection === "movies"}

@@ -4,7 +4,7 @@ import React from "react";
 import Image from "next/image";
 import { Star, Play, Calendar, Film } from "lucide-react";
 import { getImageUrl } from "@/services/tmdb";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { format } from "date-fns";
 
 interface MovieCardProps {

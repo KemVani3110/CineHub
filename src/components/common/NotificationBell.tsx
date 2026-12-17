@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { Bell, CheckCheck, Inbox, Loader2, RefreshCw, Trash2, Tv, X } from "lucide-react";
 import { NotificationItemContent } from "@/components/common/NotificationItemContent";
 import { Button } from "@/components/ui/button";

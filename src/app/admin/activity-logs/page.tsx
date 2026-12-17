@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar";

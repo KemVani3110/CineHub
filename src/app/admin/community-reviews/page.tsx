@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { Flag, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import CommunityReviews, { type ReviewEntry } from "@/components/admin/CommunityReviews";

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Building2, Star, type LucideIcon } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import type { TMDBSpokenLanguage } from "@/types/tmdb";

@@ -3,6 +3,11 @@ import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/fir
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
 import { getStreamingSources } from "@/lib/stream-providers";
 import { fetchStreamMetadata } from "@/lib/stream-metadata";
+import type { TMDBEpisode, TMDBTVDetails } from "@/types/tmdb";
+
+type TVStreamMetadata = TMDBTVDetails & {
+  external_ids?: { imdb_id?: string | null };
+};
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -59,18 +64,9 @@ export async function GET(
     const tvShowUrl = `https://api.themoviedb.org/3/tv/${id}?api_key=${tmdbApiKey}&append_to_response=external_ids`;
     const episodeUrl = `https://api.themoviedb.org/3/tv/${id}/season/${seasonNumber}/episode/${episodeNumber}?api_key=${tmdbApiKey}`;
 
-    const [tvShowResponse, episodeResponse] = await Promise.all([
-      fetchStreamMetadata(tvShowUrl),
-      fetchStreamMetadata(episodeUrl)
-    ]);
-
-    if (!tvShowResponse.ok || !episodeResponse.ok) {
-      throw new Error(`TMDB API error: ${tvShowResponse.statusText || episodeResponse.statusText}`);
-    }
-
     const [tvShowData, episodeData] = await Promise.all([
-      tvShowResponse.json(),
-      episodeResponse.json()
+      fetchStreamMetadata<TVStreamMetadata>(tvShowUrl),
+      fetchStreamMetadata<TMDBEpisode>(episodeUrl),
     ]);
 
     const uid = await getOptionalFirebaseUid(request);

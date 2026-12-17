@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { getRedirectResult } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import { useRouter } from 'next/navigation';
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useToast } from '@/components/ui/use-toast';
 import LoginForm from '@/components/auth/LoginForm';
 import { loginDestination } from '@/lib/login-return';

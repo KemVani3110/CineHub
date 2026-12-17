@@ -1,6 +1,14 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.2.0.
+This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.4.0.
+
+## CineHub Mobile
+
+- Open `/mobile` for the dedicated phone interface. Home, Explore, Search, Library, and Account are available from the bottom navigation.
+- Home shares the web catalog categories, recommendations, and Vietnamese film spotlight. Catalog shelves swipe horizontally across the same size of cards.
+- The mobile layout hides scrollbar indicators while keeping vertical and horizontal scrolling available, including in dialogs.
+- The library uses the same account, watchlist, and history as the web. Staff accounts can open Admin or Moderation from Account.
+- The app can be added to the phone's home screen from the HTTPS deployment.
 
 ## Home
 
@@ -54,6 +62,8 @@ This guide summarizes the current user-facing and admin-facing behavior for Cine
 - Users can report wrong, broken, slow, or low-quality playback.
 - Unreleased content can fall back to trailer playback when available.
 - Player controls are designed for desktop, tablet, portrait mobile, and landscape mobile.
+- In the mobile player, tap a source name to select it or tap **Open** beside that source to follow its link. External providers appear as **Watch on** links.
+- If provider resolution fails or returns only part of the source list, available fallback links remain accessible for released media.
 
 ## Watchlist
 
@@ -156,6 +166,12 @@ Admin UI rules:
 - TMDB requests use a short timeout and lightweight in-memory cache.
 - Repeated detail, search, discovery, genre, and trending requests reuse cached data for a few minutes.
 - TMDB failures still fall back to empty or partial data where possible so pages can render.
+
+## News Studio
+
+- The public News & Reviews page is available on both web and mobile.
+- Moderators can save and edit their own unpublished drafts from Moderation.
+- Admins manage and publish articles from the Admin workspace.
 
 ## SEO And Portfolio Polish
 

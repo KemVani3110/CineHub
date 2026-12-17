@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, CircleAlert, KeyRound, Loader2, Mail, MailCheck } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { passwordResetError } from "@/lib/password-reset";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

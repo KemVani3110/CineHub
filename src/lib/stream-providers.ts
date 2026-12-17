@@ -6,7 +6,10 @@ export interface StreamingSource {
   quality: string;
   type: "iframe" | "video" | "external";
   embed: boolean;
-  [key: string]: unknown;
+  healthStatus?: "healthy" | "reported";
+  reportCount?: number;
+  reportReasons?: string[];
+  healthMessage?: string | null;
 }
 
 export interface StreamProviderLookupInput {
@@ -483,7 +486,15 @@ export function getFallbackStreamingSources(input: StreamSourceCoordinates) {
   return sources;
 }
 
+export function withFallbackStreamingSources(
+  input: StreamSourceCoordinates,
+  resolved: StreamingSource[] = [],
+) {
+  const urls = new Set(resolved.map((source) => source.url));
+  return [...resolved, ...getFallbackStreamingSources(input).filter((source) => !urls.has(source.url))];
+}
+
 export async function getStreamingSources(input: StreamProviderLookupInput) {
   const vietnameseSources = await resolveVietnameseStreamingSources(input);
-  return [...vietnameseSources, ...getFallbackStreamingSources(input)];
+  return withFallbackStreamingSources(input, vietnameseSources);
 }

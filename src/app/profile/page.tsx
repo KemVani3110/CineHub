@@ -30,7 +30,7 @@ import {
   Tv,
   UserRound,
 } from "lucide-react";
-import Link from "next/link";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { useProfileStore } from "@/store/profileStore";
 import Loading from "@/components/common/Loading";
 import { useProtectedPage } from "@/hooks/useAuth";
@@ -87,6 +87,7 @@ function getProviderLabel(provider?: string) {
 }
 
 export default function ProfilePage() {
+  const mobile = useMobileLayout();
   const { toast } = useToast();
   const { user: authUser, sessionError, retrySession } = useProtectedPage("/profile");
   const {
@@ -264,7 +265,7 @@ export default function ProfilePage() {
       <Header />
       <section className="border-b border-[var(--border)]/60 bg-[linear-gradient(135deg,rgba(20,184,166,0.18),rgba(15,23,42,0.96)_42%,rgba(248,113,113,0.12))]">
         <div className="container mx-auto px-4 py-3 sm:px-6 sm:py-5 lg:px-8">
-          <div className="mb-3 flex flex-wrap sm:mb-8 items-center justify-between gap-4">
+          {!mobile && <div className="mb-3 flex flex-wrap sm:mb-8 items-center justify-between gap-4">
             <Button
               variant="ghost"
               className="min-h-11 cursor-pointer rounded-full border border-[var(--border)]/70 bg-slate-950/30 px-4 text-[var(--text-main)] hover:bg-slate-800/80"
@@ -276,7 +277,7 @@ export default function ProfilePage() {
               </Link>
             </Button>
 
-          </div>
+          </div>}
 
           <div className="mx-auto max-w-5xl">
             <Card className="overflow-hidden border-[var(--border)]/70 bg-slate-950/55 shadow-2xl backdrop-blur-xl">
@@ -333,7 +334,7 @@ export default function ProfilePage() {
       </section>
 
       <main className="container mx-auto px-4 py-4 sm:px-6 sm:py-8 lg:px-8">
-        <Tabs defaultValue="activity" className="gap-6">
+        <Tabs defaultValue={mobile ? "account" : "activity"} className="gap-6">
           <TabsList aria-label="Profile sections" className="grid h-auto w-full max-w-sm grid-cols-2 sm:h-12">
             <TabsTrigger className="max-sm:min-h-11" value="activity">Viewing Activity</TabsTrigger>
             <TabsTrigger className="max-sm:min-h-11" value="account">Account</TabsTrigger>

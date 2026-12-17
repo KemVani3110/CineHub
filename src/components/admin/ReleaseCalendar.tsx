@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { ArrowUpRight, CalendarDays, CalendarX2, Film, LoaderCircle, RefreshCw, Tv } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

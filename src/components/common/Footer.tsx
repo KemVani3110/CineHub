@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
 import Image from "next/image";
 import {
   Activity,
@@ -15,6 +15,7 @@ import {
   MapPin,
   Newspaper,
   Search,
+  Smartphone,
   Star,
   User,
 } from "lucide-react";
@@ -27,6 +28,7 @@ interface FooterProps {
 
 const productLinks = [
   { name: "Home", href: "/home", icon: Film },
+  { name: "CineHub Mobile", href: "/mobile", icon: Smartphone },
   { name: "Explore", href: "/explore", icon: Search },
   { name: "Watchlist", href: "/watchlist", icon: BookOpen },
   { name: "History", href: "/history", icon: Activity },
@@ -94,7 +96,8 @@ function FooterLink({
   );
 }
 
-const Footer = ({ isSidebarOpen = false }: FooterProps) => {
+export default function Footer({ isSidebarOpen = false }: FooterProps) {
+  const mobile = useMobileLayout();
   const currentYear = new Date().getFullYear();
 
   return (
@@ -154,7 +157,7 @@ const Footer = ({ isSidebarOpen = false }: FooterProps) => {
               <span className="absolute -bottom-2 left-0 h-0.5 w-8 rounded-full bg-primary" />
             </h3>
             <ul className="space-y-3">
-              {productLinks.map((link) => (
+              {productLinks.filter((link) => !mobile || link.href !== "/mobile").map((link) => (
                 <FooterLink key={link.name} {...link} />
               ))}
             </ul>
@@ -252,6 +255,4 @@ const Footer = ({ isSidebarOpen = false }: FooterProps) => {
       </div>
     </footer>
   );
-};
-
-export default Footer;
+}

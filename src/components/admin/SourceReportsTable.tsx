@@ -1,8 +1,8 @@
 "use client";
 
 import { formatAdminTime } from "@/lib/admin-time";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/mobile/MobileNavigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Download, ExternalLink, Flag, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";

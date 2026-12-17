@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Film, SlidersHorizontal, Tv, X } from "lucide-react";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -21,8 +22,10 @@ import Header from "@/components/common/Header";
 import BackToTop from "@/components/common/BackToTop";
 import { ExploreFilters } from "@/components/common/ExploreFilters";
 import { saveCatalogScroll, useCatalogScroll } from "@/hooks/useCatalogScroll";
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
 
 export default function ExplorePage() {
+  const mobile = useMobileLayout();
   const { activeTab, filters, setActiveTab, resetFilters, clearFilters } =
     useExploreStore();
   const { data, genres, isLoading, isError, pageError, refetch, loadMore, hasMore, isFetchingMore } =
@@ -193,10 +196,11 @@ export default function ExplorePage() {
     <div className="min-h-screen bg-gradient-to-b from-background to-background/95">
       <Header />
 
-      <div className="container mx-auto px-3 py-5 sm:px-4 sm:py-8">
+      <div className={mobile ? "cine-mobile-page" : "container mx-auto px-3 py-5 sm:px-4 sm:py-8"}>
+        {mobile && <h1 className="cine-mobile-heading">Explore</h1>}
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Filters Sidebar */}
-          <div className="hidden lg:block lg:w-80 shrink-0">
+          {!mobile && <div className="hidden lg:block lg:w-80 shrink-0">
             <div className="lg:sticky lg:top-24">
               <div className="flex items-center justify-between mb-4">
                 <h1 className="text-2xl font-bold">Filters</h1>
@@ -224,7 +228,7 @@ export default function ExplorePage() {
               </div>
               <ExploreFilters genres={genres || []} className="lg:max-h-[calc(100vh-11rem)]" />
             </div>
-          </div>
+          </div>}
 
           {/* Main Content */}
           <div className="min-w-0 flex-1">
@@ -234,7 +238,7 @@ export default function ExplorePage() {
               className="w-full"
             >
               <div className="mb-6 space-y-4 lg:mb-8">
-                <div className="flex items-center gap-3 lg:hidden">
+                <div className={mobile ? "flex items-center gap-3" : "flex items-center gap-3 lg:hidden"}>
                   <Sheet>
                     <SheetTrigger asChild>
                       <Button
@@ -292,6 +296,9 @@ export default function ExplorePage() {
                           className="min-h-0 flex-1 rounded-none border-0 bg-transparent shadow-none"
                         />
                       </div>
+                      {mobile && <div className="border-t border-white/10 px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+                        <SheetClose asChild><Button className="min-h-11 w-full">Show results</Button></SheetClose>
+                      </div>}
                     </SheetContent>
                   </Sheet>
                   {getActiveFiltersCount() > 0 && (

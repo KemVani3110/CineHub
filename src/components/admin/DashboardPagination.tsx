@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { Button } from "@/components/ui/button";
 import {
   ChevronLeft,

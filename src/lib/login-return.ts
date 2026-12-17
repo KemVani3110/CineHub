@@ -1,16 +1,19 @@
+import { isMobilePath, mobilePath } from "@/lib/mobile-path";
+
 function safeReturnPath(value?: string | null) {
   if (!value?.startsWith("/") || value.startsWith("//") || /[\\\u0000-\u001f]/.test(value)) return null;
 
   const base = "https://cinehub.local";
   const url = new URL(value, base);
   if (url.origin !== base || url.pathname.startsWith("//")) return null;
-  if (["/login", "/register"].includes(url.pathname.replace(/\/+$/, ""))) return null;
+  if (/^\/(?:mobile\/)?(?:login|register)\/*$/.test(url.pathname)) return null;
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function loginHref(returnTo?: string) {
   const path = safeReturnPath(returnTo);
-  return path ? `/login?${new URLSearchParams({ next: path })}` : "/login";
+  const href = path ? `/login?${new URLSearchParams({ next: path })}` : "/login";
+  return path && isMobilePath(path) ? mobilePath(href) : href;
 }
 
 export function currentReturnPath() {
@@ -21,7 +24,8 @@ export function currentReturnPath() {
 
 export function loginDestination(role?: string) {
   const next = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
-  return safeReturnPath(next) ?? (role === "admin" ? "/admin/dashboard" : "/home");
+  const destination = safeReturnPath(next) ?? (role === "admin" ? "/admin/dashboard" : "/home");
+  return isMobilePath(currentReturnPath() ?? "") ? mobilePath(destination) : destination;
 }
 
 export function registerHref(email?: string) {

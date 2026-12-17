@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatAdminTime } from "@/lib/admin-time";
 import { Download, Eye, Mail, Reply, Send } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { isPendingContactMessage } from "@/lib/admin-work-queue";
 import { buildReplyEmail, CONTACT_REPLY_MAX_LENGTH, contactReplySubject } from "@/lib/contact-reply-email";

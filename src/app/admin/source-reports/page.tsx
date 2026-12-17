@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { AlertTriangle, CheckCircle2, Clock, Flag, Gauge, ShieldAlert, type LucideIcon } from "lucide-react";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";

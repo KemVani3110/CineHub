@@ -14,18 +14,8 @@ import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { useRecordOpenedTitle } from "@/hooks/useHistory";
-
-export interface StreamingSource {
-  name: string;
-  url: string;
-  quality: string;
-  type: "iframe" | "video" | "external";
-  embed: boolean;
-  healthStatus?: "healthy" | "reported";
-  reportCount?: number;
-  reportReasons?: string[];
-  healthMessage?: string | null;
-}
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import type { StreamingSource } from "@/lib/stream-providers";
 
 interface VideoPlayerProps {
   videoUrl?: string;
@@ -85,6 +75,7 @@ export function VideoPlayer({
   frameClassName,
   historyPosterPath,
 }: VideoPlayerProps) {
+  const mobile = useMobileLayout();
   const [sourceUrl, setSourceUrl] = useState("");
   const [reload, setReload] = useState(0);
   const [showReport, setShowReport] = useState(false);
@@ -224,7 +215,7 @@ export function VideoPlayer({
       </div>
       <section
         className={`space-y-4 rounded-xl border border-slate-700/50 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 shadow-xl transition-opacity duration-500 sm:rounded-2xl sm:p-6 ${
-          theaterMode ? "invisible pointer-events-none" : "opacity-100"
+          theaterMode && !mobile ? "invisible pointer-events-none" : "opacity-100"
         }`}
       >
         <div>
@@ -245,10 +236,10 @@ export function VideoPlayer({
           <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
             <Server size={16} /> Streaming servers
           </h3>
-          <div className="flex flex-wrap gap-2">
+          <div className={mobile ? "grid gap-2" : "flex flex-wrap gap-2"}>
             {sources.map((source) => source.type === "external" ? (
               <a
-                key={source.url}
+                key={`${source.name}:${source.url}`}
                 className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm sm:min-h-0 text-slate-300 hover:border-teal-400"
                 href={source.url}
                 target="_blank"
@@ -258,25 +249,39 @@ export function VideoPlayer({
                 Watch on {source.name}
               </a>
             ) : (
-              <button
-                key={source.url}
-                aria-pressed={source.url === selectedSource?.url}
-                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm sm:min-h-0 text-slate-300 hover:border-teal-400 aria-pressed:border-teal-400 aria-pressed:bg-teal-400/10 aria-pressed:text-teal-200"
-                onClick={() => {
-                  setSourceUrl(source.url);
-                  setFailed(false);
-                  setShowReport(false);
-                  setReportNote("");
-                }}
-              >
-                {source.url === selectedSource?.url && <Check size={15} />}
-                {source.name}
-                {source.healthStatus === "reported" && (
-                  <span className="text-xs text-amber-300">
-                    {source.healthMessage || "Reported"}
-                  </span>
+              <div key={`${source.name}:${source.url}`} className={mobile ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2" : "contents"}>
+                <button
+                  type="button"
+                  aria-pressed={source.url === selectedSource?.url}
+                  className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-left text-sm text-slate-300 hover:border-teal-400 aria-pressed:border-teal-400 aria-pressed:bg-teal-400/10 aria-pressed:text-teal-200"
+                  onClick={() => {
+                    setSourceUrl(source.url);
+                    setFailed(false);
+                    setShowReport(false);
+                    setReportNote("");
+                  }}
+                >
+                  {source.url === selectedSource?.url && <Check size={15} aria-hidden="true" />}
+                  <span className="min-w-0 wrap-anywhere">{source.name}</span>
+                  {source.healthStatus === "reported" && (
+                    <span className="text-xs text-amber-300">
+                      {source.healthMessage || "Reported"}
+                    </span>
+                  )}
+                </button>
+                {mobile && /^https?:\/\//i.test(source.url) && (
+                  <a
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-sm text-teal-200 hover:border-teal-400"
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Open ${source.name}`}
+                  >
+                    <ExternalLink size={15} aria-hidden="true" />
+                    Open
+                  </a>
                 )}
-              </button>
+              </div>
             ))}
           </div>
           {failed && (
@@ -296,7 +301,7 @@ export function VideoPlayer({
             <RotateCcw size={15} />
             Reload
           </button>
-          {selectedSource && (
+          {selectedSource && !mobile && (
             <a
               className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
               href={selectedSource.url}

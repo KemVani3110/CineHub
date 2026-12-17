@@ -7,8 +7,8 @@
 <h3 align="center">A production-style movie and TV discovery platform built with Next.js, Firebase, Firestore, TMDB, and Vercel.</h3>
 
 <p align="center">
-  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.3.1-14b8a6?style=for-the-badge" /></a>
-  <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.19-black?style=for-the-badge&logo=nextdotjs" /></a>
+  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.4.0-14b8a6?style=for-the-badge" /></a>
+  <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.29-black?style=for-the-badge&logo=nextdotjs" /></a>
   <a href="#"><img alt="React" src="https://img.shields.io/badge/React-19.1.8-61dafb?style=for-the-badge&logo=react&logoColor=111827" /></a>
   <a href="#"><img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-f59e0b?style=for-the-badge&logo=firebase&logoColor=111827" /></a>
   <a href="#"><img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-ready-3178c6?style=for-the-badge&logo=typescript&logoColor=white" /></a>
@@ -25,6 +25,7 @@ The project is Firebase-first. Authentication, profiles, watch data, admin data,
 | Area | Current Support |
 | --- | --- |
 | Discovery | Home, Explore, Search, movie detail, TV detail, actor detail, seasons, episodes, and similar content. |
+| CineHub Mobile | Dedicated `/mobile` interface and installable web app with the same catalog, account, library, and staff workspaces. |
 | Watch Experience | Movie and TV episode watch pages, source selection, theater mode, source reporting, and trailer fallback for unreleased content. |
 | Auth | Firebase email/password login, registration, Google login support, logout, and server-side token/session checks. |
 | User Features | Watchlist, smarter history, ratings, reviews, favorite actors, profile stats, avatar picker, and account security panel. |
@@ -69,6 +70,14 @@ The project is Firebase-first. Authentication, profiles, watch data, admin data,
 - Source report flow for broken, wrong, slow, or low-quality sources.
 - Trailer fallback when a movie or TV episode has not released yet.
 - Responsive player controls for desktop, tablet, and mobile.
+- On CineHub Mobile, tap the server name to play in CineHub or use **Open** beside that server to open its link. External providers keep their own **Watch on** link.
+- When a source lookup is unavailable or incomplete, released titles keep the applicable fallback links.
+
+### CineHub Mobile
+
+Open `/mobile` for the phone layout. It uses CineHub's web palette and catalog, with bottom navigation, swipeable shelves, and a compact **Continue watching** section. Movies, series, library, news, Admin, and Moderation use the same routes and data underneath.
+
+On the HTTPS deployment, use **Install CineHub**, or use Safari's **Add to Home Screen** or Chrome's install menu. For local testing on a phone connected to the same network, see [Test on a phone](./doc/setup.md#test-on-a-phone).
 
 ### User Account
 
@@ -130,6 +139,7 @@ cinehub/
 - [Architecture](./doc/architecture.md)
 - [API Documentation](./doc/api.md)
 - [Feature Guide](./docs/FEATURE_GUIDE.md)
+- [CineHub 3.4.0 release notes](./docs/releases/3.4.0.md)
 
 ## Quick Start
 
@@ -204,8 +214,10 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 ## Current Version
 
 ```text
-3.3.1
+3.4.0
 ```
+
+Version 3.4.0 adds the installable CineHub Mobile experience, restores direct streaming links for each available mobile playback source, and adds a drafts-only News Studio workflow for moderators.
 
 Version 3.3.1 shows loading feedback when switching Admin pages and keeps the avatar upload controls available while the gallery loads.
 

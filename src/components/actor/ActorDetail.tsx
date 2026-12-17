@@ -20,7 +20,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { getImageUrl } from "@/services/tmdb";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useAuth, useRequireSession } from "@/hooks/useAuth";
 import { useFavoriteStore } from "@/store/favoriteStore";
 import { MovieCard } from "@/components/common/MovieCard";

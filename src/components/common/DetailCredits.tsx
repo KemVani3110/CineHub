@@ -2,7 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { ChevronDown, ChevronRight, Star, UserRound, UsersRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getImageUrl } from "@/services/tmdb";

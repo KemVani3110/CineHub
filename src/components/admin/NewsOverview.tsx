@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { ArrowDownRight, ArrowUpRight, FileText, Newspaper, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatAdminTime } from "@/lib/admin-time";
-import { newsPath, normalizeNewsText, type NewsDraftSummary } from "@/lib/news";
+import { adminNewsPath, newsPath, normalizeNewsText, type NewsDraftSummary, type NewsWorkspacePath } from "@/lib/news";
 import { cn } from "@/lib/utils";
 
 export function NewsStatus({ article }: { article: Pick<NewsDraftSummary, "publishedAt" | "publishedRevision" | "revision"> | null }) {
@@ -66,7 +66,9 @@ export function DeleteNewsButton({ article, onDeleted, disabled, compact = false
 
 const filters = [{ value: "all", label: "All" }, { value: "draft", label: "Draft" }, { value: "published", label: "Published" }] as const;
 
-export default function NewsOverview({ initialItems }: { initialItems: NewsDraftSummary[] }) {
+export default function NewsOverview({ initialItems, basePath }: { initialItems: NewsDraftSummary[]; basePath: NewsWorkspacePath }) {
+  const canManage = basePath === adminNewsPath;
+  const newArticlePath = `${basePath}?new=1`;
   const [deleted, setDeleted] = useState<string[]>([]);
   const [filter, setFilter] = useState<(typeof filters)[number]["value"]>("all");
   const [query, setQuery] = useState("");
@@ -81,10 +83,10 @@ export default function NewsOverview({ initialItems }: { initialItems: NewsDraft
       <header className="relative overflow-hidden rounded-3xl border border-teal-400/20 bg-[radial-gradient(ellipse_at_top_right,#16494b,transparent_65%),linear-gradient(140deg,#0b1d2b,#090f1c_72%)] p-6 sm:p-9">
         <Newspaper aria-hidden="true" className="pointer-events-none absolute -right-3 -top-10 size-52 -rotate-12 text-teal-200/10 sm:right-5 sm:size-64" />
         <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div><div className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-teal-200"><Newspaper aria-hidden="true" className="size-4" /> News Studio</div><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">Manage articles</h1><p className="mt-2 text-sm text-slate-300">Write, preview, and publish articles on CineHub.</p></div>
+          <div><div className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-teal-200"><Newspaper aria-hidden="true" className="size-4" /> News Studio</div><h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">{canManage ? "Manage articles" : "My article drafts"}</h1><p className="mt-2 text-sm text-slate-300">{canManage ? "Write, preview, and publish articles on CineHub." : "Write and preview articles for an administrator to publish."}</p></div>
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline"><Link href="/blog"><ArrowUpRight aria-hidden="true" />View news</Link></Button>
-            <Button asChild><Link href="/admin/news?new=1"><Plus aria-hidden="true" />New article</Link></Button>
+            <Button asChild><Link href={newArticlePath}><Plus aria-hidden="true" />New article</Link></Button>
           </div>
         </div>
       </header>
@@ -92,21 +94,21 @@ export default function NewsOverview({ initialItems }: { initialItems: NewsDraft
         <div className="space-y-4 border-b border-slate-800 p-4 sm:p-6">
           <h2 id="news-overview" className="text-lg font-semibold text-white">Articles</h2>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl bg-slate-900 p-1">
+            {canManage && <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-1 rounded-xl bg-slate-900 p-1">
               {filters.map(({ value, label }) => <Button key={value} variant={filter === value ? "secondary" : "ghost"} size="sm" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}<span className="text-xs opacity-70">{value === "all" ? items.length : value === "published" ? published : items.length - published}</span></Button>)}
-            </div>
+            </div>}
             <div className="relative w-full sm:w-64"><Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" /><Input type="search" aria-label="Search articles" placeholder="Search articles…" className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} /></div>
           </div>
         </div>
-        {!filtered.length ? <div className="grid justify-items-center gap-3 px-4 py-12 text-center"><FileText aria-hidden="true" className="size-8 text-teal-200" /><p role="status" className="text-sm text-slate-300">{items.length ? "No matching articles." : "No articles yet."}</p>{!items.length && <Link href="/admin/news?new=1" className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Write your first article<ArrowDownRight aria-hidden="true" className="size-4" /></Link>}</div> :
+        {!filtered.length ? <div className="grid justify-items-center gap-3 px-4 py-12 text-center"><FileText aria-hidden="true" className="size-8 text-teal-200" /><p role="status" className="text-sm text-slate-300">{items.length ? "No matching articles." : "No articles yet."}</p>{!items.length && <Link href={newArticlePath} className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Write your first article<ArrowDownRight aria-hidden="true" className="size-4" /></Link>}</div> :
           <ul className="divide-y divide-slate-800">
             {filtered.map((item) => <li key={item.id} className="grid items-center gap-3 px-4 py-4 transition-colors hover:bg-slate-900/65 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-6">
-              <div className="flex min-w-0 items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-800/70 text-teal-200"><FileText aria-hidden="true" className="size-4" /></div><div className="min-w-0"><Link href={`/admin/news?id=${item.id}`} className="break-words font-semibold text-white hover:text-primary hover:underline">{item.title}</Link><p className="mt-0.5 text-xs text-slate-400">{item.category || "News"} · {formatAdminTime(item.updatedAt, "date")}</p></div></div>
+              <div className="flex min-w-0 items-center gap-3"><div className="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-800/70 text-teal-200"><FileText aria-hidden="true" className="size-4" /></div><div className="min-w-0"><Link href={`${basePath}?id=${item.id}`} className="break-words font-semibold text-white hover:text-primary hover:underline">{item.title}</Link><p className="mt-0.5 text-xs text-slate-400">{item.category || "News"} · {formatAdminTime(item.updatedAt, "date")}</p></div></div>
               <div><NewsStatus article={item} /></div>
               <div className="flex flex-wrap gap-1">
                 {item.publishedAt && <Button asChild variant="ghost" size="icon" title="View published article"><Link href={newsPath(item.slug)} aria-label={`View ${item.title}`}><ArrowUpRight aria-hidden="true" /></Link></Button>}
-                <Button asChild variant="ghost" size="icon" title="Edit"><Link href={`/admin/news?id=${item.id}`} aria-label={`Edit ${item.title}`}><Pencil aria-hidden="true" /></Link></Button>
-                <DeleteNewsButton compact article={item} onDeleted={() => setDeleted((current) => [...current, item.id])} />
+                <Button asChild variant="ghost" size="icon" title="Edit"><Link href={`${basePath}?id=${item.id}`} aria-label={`Edit ${item.title}`}><Pencil aria-hidden="true" /></Link></Button>
+                {canManage && <DeleteNewsButton compact article={item} onDeleted={() => setDeleted((current) => [...current, item.id])} />}
               </div>
             </li>)}
           </ul>}

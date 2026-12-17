@@ -1,6 +1,6 @@
 # CineHub Setup Guide
 
-This guide explains how to run CineHub v3.2.0 locally. CineHub uses Firebase Authentication, Firestore, Firebase Admin, TMDB, and SMTP email. It does not require MySQL, NextAuth, or legacy JWT environment variables.
+This guide explains how to run CineHub v3.4.0 locally. CineHub uses Firebase Authentication, Firestore, Firebase Admin, TMDB, and SMTP email. It does not require MySQL, NextAuth, or legacy JWT environment variables.
 
 ## Requirements
 
@@ -169,6 +169,16 @@ Open:
 ```text
 http://localhost:3000
 ```
+
+### Test on a phone
+
+1. Connect the phone and development computer to the same Wi-Fi network.
+2. Find the computer's Wi-Fi IPv4 address. On Windows, run `ipconfig`.
+3. Build the app with `npm run build`. Then run `npm run start -- --hostname <wifi-ip> --port 3310`, replacing `<wifi-ip>` with that address.
+4. On the phone, open `http://<wifi-ip>:3310/mobile`. Open a released movie and a TV episode, then check the buttons and links under **Streaming servers**.
+5. Press Ctrl+C in the server terminal when you finish.
+
+Use the HTTPS deployment to verify PWA installation and Google sign-in on the phone.
 
 ## 8. Verify Main Flows
 

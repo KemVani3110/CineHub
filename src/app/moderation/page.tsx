@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { Activity, ArrowUpRight, CheckCheck, ChevronRight, CircleDot, Flag, ListTodo, ListVideo, MessageSquareText, ScanEye, ShieldCheck, Siren, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

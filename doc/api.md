@@ -1,6 +1,6 @@
 # CineHub API Documentation
 
-This document lists the current Next.js route handlers in CineHub v3.2.0. All routes live under `src/app/api`.
+This document lists the current Next.js route handlers in CineHub v3.4.0. All routes live under `src/app/api`.
 
 ## Auth Routes
 
@@ -37,6 +37,8 @@ This document lists the current Next.js route handlers in CineHub v3.2.0. All ro
 TMDB remains the source for public movie and TV metadata. Client pages also call the TMDB service layer for details, people, search, images, videos, reviews, and similar content.
 
 ## Watch And Stream Routes
+
+Web and mobile use the same playback API. The episode endpoint reads series and episode metadata independently, then returns the ranked sources and episode information. The mobile player can open each provider URL directly. If resolution fails, watch pages can continue with configured fallback links for a known released title or episode.
 
 | Method | Route | Purpose |
 | --- | --- | --- |

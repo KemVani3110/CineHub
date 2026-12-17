@@ -9,8 +9,9 @@ import {
   Star,
   Clock,
   Calendar,
+  Info,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link, { useAppRouter as useRouter, useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   fetchMovies,
@@ -33,6 +34,7 @@ import {
 import { motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
+import { isFutureDate } from "@/lib/trailer-utils";
 
 const MAX_ITEMS = 10;
 
@@ -154,6 +156,7 @@ type MovieCategory = (typeof MOVIE_CATEGORIES)[number];
 type TVCategory = (typeof TV_CATEGORIES)[number];
 
 const HeroSection = ({ onReady }: HeroSectionProps) => {
+  const mobile = useMobileLayout();
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<"movies" | "tv">("movies");
@@ -383,7 +386,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
   };
 
   return (
-    <div className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] overflow-hidden rounded-xl sm:rounded-2xl mb-8 sm:mb-12 shadow-2xl">
+    <div className="home-hero relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] overflow-hidden rounded-xl sm:rounded-2xl mb-8 sm:mb-12 shadow-2xl">
       <div className="embla overflow-hidden h-full" ref={emblaRef}>
         <div className="embla__container flex h-full">
           {items?.map((item: TMDBMovie | TMDBTVShow, index: number) => (
@@ -405,11 +408,12 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
               <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-bg-main/60" />
 
               {/* Play Button */}
-              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
+              <div className="home-hero-actions absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
                 {/* Outer Ring - Subtle Breathing */}
                 <div className="absolute inset-0 w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-gradient-to-br from-cinehub-accent/10 via-slate-400/10 to-cinehub-accent/15 animate-pulse -translate-x-1/2 -translate-y-1/2 left-1/2 top-1/2" />
 
                 <Button
+                  aria-label="View featured title details"
                   onClick={() =>
                     router.push(
                       `/${activeTab === "movies" ? "movie" : "tv"}/${item.id}`
@@ -425,7 +429,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
 
                   {/* Play Icon - Cleaner Animation */}
                   <div className="relative flex items-center justify-center">
-                    <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current transition-all duration-400 group-hover/btn:scale-115 group-hover/btn:translate-x-0.5 drop-shadow-md" />
+                    {mobile ? <Info size={20} aria-hidden="true" /> : <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current transition-all duration-400 group-hover/btn:scale-115 group-hover/btn:translate-x-0.5 drop-shadow-md" />}
                   </div>
 
                   {/* Dual Color Glow */}
@@ -437,6 +441,14 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
                   {/* Clean Border Effect */}
                   <div className="absolute inset-0 rounded-full border border-cinehub-accent/30 scale-100 group-hover/btn:scale-110 opacity-0 group-hover/btn:opacity-100 transition-all duration-400" />
                 </Button>
+                {mobile && !isFutureDate(activeTab === "movies" ? (item as TMDBMovie).release_date : (item as TMDBTVShow).first_air_date) && (
+                  <Link
+                    href={activeTab === "movies" ? `/watch-movie/${item.id}` : `/watch-tv/${item.id}/season/1/episode/1`}
+                    className="cine-mobile-primary relative whitespace-nowrap"
+                  >
+                    <Play size={17} fill="currentColor" aria-hidden="true" /> Watch now
+                  </Link>
+                )}
 
                 {/* Minimal Floating Dots */}
                 <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-400">

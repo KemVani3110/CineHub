@@ -42,9 +42,7 @@ async function getTmdb<T>(path: string): Promise<T> {
   if (!key) throw new Error("TMDB is not configured");
   const url = new URL(`https://api.themoviedb.org/3${path}`);
   url.search = new URLSearchParams({ api_key: key, language: "en-US" }).toString();
-  const response = await fetchStreamMetadata(url.toString());
-  if (!response.ok) throw new Error("Could not check the series catalog");
-  return response.json();
+  return fetchStreamMetadata<T>(url.toString());
 }
 
 function episodeDate(episode: Episode) {

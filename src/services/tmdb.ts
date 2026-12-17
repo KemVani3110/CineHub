@@ -6,7 +6,7 @@ export type TMDBTVListType = 'popular' | 'top_rated' | 'on_the_air';
 
 export const TMDB_API_KEY = process.env.NEXT_PUBLIC_TMDB_API_KEY;
 export const TMDB_BASE_URL = process.env.NEXT_PUBLIC_TMDB_BASE_URL;
-export const TMDB_IMAGE_BASE_URL = process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE_URL;
+export const TMDB_IMAGE_BASE_URL = process.env.NEXT_PUBLIC_TMDB_IMAGE_BASE_URL || "https://image.tmdb.org/t/p";
 
 // Create axios instance
 const tmdbApi = axios.create({

@@ -1,6 +1,7 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useState } from "react";
 import { fetchMovieDetails } from "@/services/tmdb";
 import { TMDBMovieDetails } from "@/types/tmdb";
@@ -132,10 +133,10 @@ export default function MovieDetail() {
         mobileBackdropUrl={movie.backdrop_path ? getImageUrl(movie.backdrop_path, "w780") : undefined}
       >
         {/* Content Container */}
-        <div className="relative z-10 container mx-auto flex items-center px-4 sm:min-h-screen sm:px-6 lg:px-8">
-          <div className="grid w-full max-w-7xl grid-cols-1 gap-4 pb-10 pt-18 sm:gap-8 sm:pb-20 sm:pt-24 lg:grid-cols-12 lg:gap-12 lg:pt-28">
+        <div className="cine-detail-content relative z-10 container mx-auto flex items-center px-4 sm:min-h-screen sm:px-6 lg:px-8">
+          <div className="cine-detail-grid grid w-full max-w-7xl grid-cols-1 gap-4 pb-10 pt-18 sm:gap-8 sm:pb-20 sm:pt-24 lg:grid-cols-12 lg:gap-12 lg:pt-28">
             {/* Movie Poster */}
-            <div className="lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start order-1 lg:order-1">
+            <div className="cine-detail-poster lg:col-span-4 xl:col-span-3 flex justify-center lg:justify-start order-1 lg:order-1">
               <div className="relative group w-full mx-auto max-w-36 min-[400px]:max-w-40 sm:max-w-sm lg:mx-0 lg:sticky lg:top-8 lg:self-start transition-all duration-300">
                 {/* Gradient border effect */}
                 <div className="absolute -inset-1 bg-gradient-to-r from-[#4fd1c5] to-[#38b2ac] rounded-2xl blur opacity-25 group-hover:opacity-75 transition duration-1000 group-hover:duration-200"></div>
@@ -165,7 +166,7 @@ export default function MovieDetail() {
             </div>
 
             {/* Movie Information */}
-            <div className="flex min-w-0 flex-col gap-3 text-center sm:gap-8 lg:col-span-8 xl:col-span-9 lg:text-left order-2 lg:order-2 lg:min-h-[calc(100vh-4rem)]">
+            <div className="cine-detail-info flex min-w-0 flex-col gap-3 text-center sm:gap-8 lg:col-span-8 xl:col-span-9 lg:text-left order-2 lg:order-2 lg:min-h-[calc(100vh-4rem)]">
               {/* Title and Basic Info */}
               <div className="space-y-2 sm:space-y-4">
                 <div className="space-y-2">
@@ -205,7 +206,7 @@ export default function MovieDetail() {
               </div>
 
               {/* Action Buttons */}
-              <div className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2 sm:order-last sm:flex sm:flex-wrap sm:gap-5 md:gap-7">
+              <div className="cine-detail-actions grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] gap-2 sm:order-last sm:flex sm:flex-wrap sm:gap-5 md:gap-7">
                 {isUpcoming ? (
                   <TrailerActionButton
                     videos={movie.videos}

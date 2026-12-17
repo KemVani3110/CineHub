@@ -2,7 +2,7 @@
 
 import { ArrowRight, Film, Play } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { useRecentWatches } from "@/hooks/useRecentWatches";
 import { getImageUrl } from "@/services/tmdb";
 

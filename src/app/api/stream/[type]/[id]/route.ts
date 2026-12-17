@@ -3,6 +3,28 @@ import { adminAuth, adminDb, numericIdFromUid, serverTimestamp } from "@/lib/fir
 import { applySourceHealth, getSourceHealthMap } from "@/lib/source-health";
 import { getStreamingSources } from "@/lib/stream-providers";
 import { fetchStreamMetadata } from "@/lib/stream-metadata";
+import type { TMDBGenre } from "@/types/tmdb";
+
+interface StreamMediaMetadata {
+  id: number;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  imdb_id?: string | null;
+  external_ids?: { imdb_id?: string | null };
+  overview: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+  genres: TMDBGenre[];
+  runtime?: number;
+  episode_run_time?: number[];
+  number_of_seasons?: number;
+  number_of_episodes?: number;
+}
 
 async function getOptionalFirebaseUid(request: NextRequest) {
   const authHeader = request.headers.get("authorization");
@@ -91,12 +113,8 @@ export async function GET(
     // Get media details from TMDB, including IMDb IDs when available for safer provider matching.
     const tmdbUrl = `https://api.themoviedb.org/3/${type}/${id}?api_key=${tmdbApiKey}&append_to_response=external_ids`;
  
-    const tmdbResponse = await fetchStreamMetadata(tmdbUrl);
-    if (!tmdbResponse.ok) {
-      throw new Error(`TMDB API error: ${tmdbResponse.statusText}`);
-    }
-
-    const mediaData = await tmdbResponse.json();
+    const mediaData = await fetchStreamMetadata<StreamMediaMetadata>(tmdbUrl);
+    const title = mediaData.title || mediaData.name || "";
 
     const uid = await getOptionalFirebaseUid(request);
     if (uid) {
@@ -104,7 +122,7 @@ export async function GET(
         uid,
         type as "movie" | "tv",
         id,
-        mediaData.title || mediaData.name,
+        title,
         mediaData.poster_path
       );
     }
@@ -118,7 +136,7 @@ export async function GET(
       mediaType: type as "movie" | "tv",
       tmdbId: id,
       imdbId,
-      title: mediaData.title || mediaData.name,
+      title,
       originalTitle: mediaData.original_title || mediaData.original_name,
       releaseDate: mediaData.release_date || mediaData.first_air_date,
       seasonNumber: type === "tv" ? season : null,
@@ -139,7 +157,7 @@ export async function GET(
       sources: rankedSources,
       mediaInfo: {
         id: mediaData.id,
-        title: mediaData.title || mediaData.name,
+        title,
         overview: mediaData.overview,
         poster_path: mediaData.poster_path,
         backdrop_path: mediaData.backdrop_path,

@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/mobile/MobileNavigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useState } from "react";
 import {
   Film,

@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { isPendingContactMessage } from "@/lib/admin-work-queue";
 import { getContactEmail } from "@/lib/email";
 import { Mail, MessageSquare, User } from "lucide-react";

@@ -1,5 +1,8 @@
 export const newsCategories = ["Industry News", "Movie Reviews", "Behind the Scenes", "Interviews", "Film Analysis", "Awards & Events"] as const;
 export const editorialAuthor = "CineHub Editorial";
+export const adminNewsPath = "/admin/news";
+export const moderationNewsPath = "/moderation/news";
+export type NewsWorkspacePath = typeof adminNewsPath | typeof moderationNewsPath;
 export const newsImageLimit = 650 * 1024;
 export const newsUploadLimit = 3 * 1024 * 1024;
 export const newsLimits = { title: 120, slug: 100, description: 300, author: 80, body: 40_000, richBody: 140_000, seoTitle: 100, focusTopic: 100, secondaryKeywords: 600, coverUrl: 2048, coverAlt: 180 } as const;

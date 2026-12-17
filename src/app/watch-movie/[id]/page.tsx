@@ -1,6 +1,7 @@
 "use client";
 
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useState } from "react";
 import { fetchMovieDetails } from "@/services/tmdb";
 import { TMDBMovieDetails } from "@/types/tmdb";
@@ -28,21 +29,11 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/components/ui/use-toast";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { createTrailerSource, isFutureDate } from "@/lib/trailer-utils";
-import { getFallbackStreamingSources } from "@/lib/stream-providers";
-
-interface StreamingSource {
-  name: string;
-  url: string;
-  quality: string;
-  type: "iframe" | "video" | "external";
-  embed: boolean;
-}
+import { withFallbackStreamingSources, type StreamingSource } from "@/lib/stream-providers";
 
 interface StreamingResponse {
   success: boolean;
   sources: StreamingSource[];
-  mediaInfo: any;
-  streamingInfo: any;
 }
 
 export default function WatchMoviePage() {
@@ -87,10 +78,10 @@ export default function WatchMoviePage() {
         ).then((response) => response.ok ? response.json() : null).catch(() => null);
         if (controller.signal.aborted) return;
 
-        setStreamingSources(stream?.success && stream.sources ? stream.sources : getFallbackStreamingSources({
+        setStreamingSources(withFallbackStreamingSources({
           mediaType: "movie",
           tmdbId: String(data.id),
-        }));
+        }, stream?.success ? stream.sources : undefined));
         setStreamId(String(id));
       } catch (error) {
         if (!controller.signal.aborted) console.error("Error loading movie:", error);
@@ -169,7 +160,7 @@ export default function WatchMoviePage() {
       {/* Header with Back Button and Movie Title */}
       <div
         className={cn(
-          "fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
+          "cine-watch-header fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
             ? "bg-black/95 border-slate-800/50"
             : "bg-main/95 border-custom",
@@ -237,6 +228,7 @@ export default function WatchMoviePage() {
                   variant="outline"
                   size="sm"
                   aria-pressed={isTheaterMode}
+                  aria-label={isTheaterMode ? "Exit theater mode" : "Theater mode"}
                   onClick={() => setIsTheaterMode((current) => !current)}
                   className="shrink-0 border-foreground/15 bg-foreground/5"
                 >
@@ -270,7 +262,7 @@ export default function WatchMoviePage() {
       </div>
 
       {/* Main Content */}
-      <div className="pt-20 pb-8 sm:pt-24">
+      <div className="cine-watch-content pt-20 pb-8 sm:pt-24">
         {/* Video Player Section - Horizontal Layout */}
         {hasPlayer && (
           <div className="w-full">

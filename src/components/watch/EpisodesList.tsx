@@ -4,7 +4,7 @@ import { skipToken, useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, Clapperboard, ListVideo, Search } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { isFutureDate } from "@/lib/trailer-utils";
 import { cn } from "@/lib/utils";

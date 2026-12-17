@@ -54,7 +54,7 @@ const BackToTop = () => {
 
   return (
     <div
-      className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 lg:bottom-8 lg:right-8 z-50 transition-all duration-500 ease-in-out ${
+      className={`cine-back-to-top fixed bottom-4 right-4 sm:bottom-6 sm:right-6 lg:bottom-8 lg:right-8 z-50 transition-all duration-500 ease-in-out ${
         isVisible
           ? 'visible opacity-100 translate-y-0 scale-100'
           : 'invisible opacity-0 translate-y-12 scale-75 pointer-events-none'
@@ -87,4 +87,4 @@ const BackToTop = () => {
   );
 };
 
-export default BackToTop; 
+export default BackToTop;

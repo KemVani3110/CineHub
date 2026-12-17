@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useMobileHref, useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Compass, Film, Search, Tv, UserRound, X } from "lucide-react";
 import Header from "@/components/common/Header";
@@ -77,6 +77,8 @@ function SearchResult({ item }: { item: TMDBSearchResult }) {
 }
 
 function SearchContent() {
+  const resolveHref = useMobileHref();
+  const mobile = useMobileLayout();
   const params = useSearchParams();
   const query = (params.get("query") || "").trim();
   const hasQuery = query.length >= 2;
@@ -97,7 +99,7 @@ function SearchContent() {
     if (nextType !== "all") next.set("type", nextType);
     if (nextPage !== 1) next.set("page", String(nextPage));
     if (nextSort !== "relevance") next.set("sort", nextSort);
-    const href = next.size ? `/search?${next}` : "/search";
+    const href = resolveHref(next.size ? `/search?${next}` : "/search");
     if (href !== window.location.pathname + window.location.search) {
       if (replace) window.history.replaceState(null, "", href);
       else {
@@ -105,7 +107,7 @@ function SearchContent() {
         window.history.pushState(null, "", href);
       }
     }
-  }, [type, sort]);
+  }, [type, sort, resolveHref]);
 
   useEffect(() => {
     if (query === draft.trim()) return;
@@ -123,22 +125,22 @@ function SearchContent() {
     <div className="min-h-screen bg-[#090f1b] text-slate-100">
       <Header />
       <main className="mx-auto min-h-[75vh] w-full max-w-[92rem] px-4 pb-16 pt-7 sm:px-8 sm:pt-10 lg:px-12">
-        <section className="relative isolate overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#172132]">
-          <Image
+        <section className={mobile ? "cine-mobile-search-panel" : "relative isolate overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#172132]"}>
+          {!mobile && <Image
             src="https://image.tmdb.org/t/p/w1280/xS0g3s4blsiPmtpjjb7chFjI1ip.jpg"
             alt=""
             fill
             priority
             sizes="(max-width: 768px) 100vw, 75vw"
             className="object-cover object-[65%_42%] sm:object-[68%_43%]"
-          />
-          <div className="absolute inset-0 bg-linear-to-t from-[#101a2a] from-5% via-[#101a2a]/85 via-45% to-[#172132]/15 sm:bg-linear-to-r sm:from-[#101a2a] sm:via-[#101a2a]/90 sm:via-46% sm:to-[#172132]/15" />
-          <div className={cn("relative px-5 sm:px-9 sm:py-11 lg:px-12 lg:py-12", hasQuery ? "py-3" : "pb-6 pt-23")}>
-            <h1 className={cn("max-w-xl font-bold tracking-[-0.055em] text-white sm:text-[clamp(2.25rem,6vw,4.4rem)] sm:leading-[0.98]", hasQuery ? "text-xl" : "text-[clamp(2.25rem,6vw,4.4rem)] leading-[0.98]")}>
+          />}
+          {!mobile && <div className="absolute inset-0 bg-linear-to-t from-[#101a2a] from-5% via-[#101a2a]/85 via-45% to-[#172132]/15 sm:bg-linear-to-r sm:from-[#101a2a] sm:via-[#101a2a]/90 sm:via-46% sm:to-[#172132]/15" />}
+          <div className={mobile ? undefined : cn("relative px-5 sm:px-9 sm:py-11 lg:px-12 lg:py-12", hasQuery ? "py-3" : "pb-6 pt-23")}>
+            {mobile ? <h1 className="cine-mobile-heading">Search</h1> : <h1 className={cn("max-w-xl font-bold tracking-[-0.055em] text-white sm:text-[clamp(2.25rem,6vw,4.4rem)] sm:leading-[0.98]", hasQuery ? "text-xl" : "text-[clamp(2.25rem,6vw,4.4rem)] leading-[0.98]")}>
               {hasQuery && <span className="sm:hidden">Search</span>}
               <span className={hasQuery ? "hidden sm:inline" : undefined}>Find your <span className="text-teal-200">next watch.</span></span>
-            </h1>
-            <p className={cn("mt-3 text-sm leading-relaxed text-slate-200 sm:text-base", hasQuery && "hidden sm:block")}>Search movies, TV shows, and actors.</p>
+            </h1>}
+            {!mobile && <p className={cn("mt-3 text-sm leading-relaxed text-slate-200 sm:text-base", hasQuery && "hidden sm:block")}>Search movies, TV shows, and actors.</p>}
             <form
               className={cn("flex max-w-2xl items-center gap-1 rounded-2xl border border-white/20 bg-[#0b1220]/90 p-1.5 shadow-xl shadow-black/25 focus-within:border-teal-300/70 sm:mt-6 sm:gap-1.5 sm:p-2", hasQuery ? "mt-2" : "mt-6")}
               role="search"
@@ -152,6 +154,7 @@ function SearchContent() {
                 placeholder="Title or actor name"
                 className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-3 text-base text-white outline-none placeholder:text-slate-400 sm:px-2"
                 autoComplete="off"
+                enterKeyHint={mobile ? "search" : undefined}
               />
               {draft && (
                 <button type="button" aria-label="Clear search" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:size-10" onClick={() => { setDraft(""); update(""); }}>

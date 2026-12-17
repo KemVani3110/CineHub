@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Play } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 
 interface WatchButtonProps {
   mediaType: "movie" | "tv";

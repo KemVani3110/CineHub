@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getAuthenticatedUser, isAdmin } from "@/lib/auth-helpers";
-import { newsCategories, newsLimits, newsUploadLimit, safeNewsUrl, validNewsId, validNewsSlug } from "@/lib/news";
+import { getAuthenticatedUser, isAdmin, isAdminOrModerator } from "@/lib/auth-helpers";
+import { adminNewsPath, moderationNewsPath, newsCategories, newsLimits, newsUploadLimit, safeNewsUrl, validNewsId, validNewsSlug } from "@/lib/news";
 import { newsDocument, newsInlineImageIds, newsNodes, nodeText, parseNewsDocument } from "@/lib/news-content";
-import { deleteNewsArticle, NewsConflict, parseNewsImage, saveNewsDraft, type NewsImageAsset } from "@/lib/news-store";
+import { deleteNewsArticle, NewsAccessDenied, NewsConflict, parseNewsImage, saveNewsDraft, type NewsImageAsset } from "@/lib/news-store";
 
 const text = (max: number) => z.string().trim().max(max);
 const requestSchema = z.object({
@@ -28,7 +28,8 @@ const deleteSchema = requestSchema.pick({ id: true, revision: true });
 export async function POST(request: NextRequest) {
   const { user } = await getAuthenticatedUser(request);
   if (!user) return reply("Sign in to continue.", 401);
-  if (!isAdmin(user)) return reply("Admin access is required.", 403);
+  if (!isAdminOrModerator(user)) return reply("Staff access is required.", 403);
+  const admin = isAdmin(user);
 
   try {
     const form = await request.formData().catch(() => null);
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
     const { article, revision, action } = parsed.data;
     const id = parsed.data.id.toLowerCase();
     const shouldPublish = action === "publish";
+    if (shouldPublish && !admin) return reply("Admin access is required to publish.", 403);
     const document = article.richBody ? parseNewsDocument(article.richBody) : newsDocument(article);
     if (!document) return reply("The article uses unsupported formatting or exceeds the storage limit.", 400);
     const plainBody = nodeText(document).trim();
@@ -72,8 +74,9 @@ export async function POST(request: NextRequest) {
       if (!image) return reply("Choose JPEG, PNG or WebP images under 650 KB after resizing.", 400);
       uploads.set(imageId, image);
     }
-    const saved = await saveNewsDraft(id, revision, { ...article, body: article.richBody ? plainBody : article.body, richBody: article.richBody ? JSON.stringify(document) : "", coverUrl: imageUrl || "", coverAlt: article.coverMode === "none" ? "" : article.coverAlt }, shouldPublish, newCover, { ids, uploads });
-    revalidatePath("/admin/news");
+    const saved = await saveNewsDraft(id, revision, { ...article, body: article.richBody ? plainBody : article.body, richBody: article.richBody ? JSON.stringify(document) : "", coverUrl: imageUrl || "", coverAlt: article.coverMode === "none" ? "" : article.coverAlt }, shouldPublish, newCover, { ids, uploads }, { id: user.id, admin });
+    revalidatePath(adminNewsPath);
+    revalidatePath(moderationNewsPath);
     if (shouldPublish) {
       revalidatePath("/blog");
       revalidatePath(`/blog/${saved.slug}`);
@@ -81,6 +84,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ article: saved });
   } catch (error) {
+    if (error instanceof NewsAccessDenied) return reply(error.message, 403);
     if (error instanceof NewsConflict) return reply(error.message, 409);
     console.error("News save failed", error);
     return reply("Could not save the article. Please try again.", 500);
@@ -95,7 +99,8 @@ export async function DELETE(request: NextRequest) {
   if (!input.success) return reply("The article to delete could not be identified.", 400);
   try {
     await deleteNewsArticle(input.data.id.toLowerCase(), input.data.revision);
-    revalidatePath("/admin/news");
+    revalidatePath(adminNewsPath);
+    revalidatePath(moderationNewsPath);
     revalidatePath("/blog");
     revalidatePath("/blog/[slug]", "page");
     revalidatePath("/sitemap.xml");

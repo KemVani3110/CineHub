@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useAppRouter as useRouter, useMobileHref } from "@/components/mobile/MobileNavigation";
 import { toast } from "@/components/ui/use-toast";
 import { currentReturnPath, loginHref } from "@/lib/login-return";
 import { authService } from "@/services/auth/authService";
@@ -8,6 +8,7 @@ import { useSearchStore } from "@/store/searchStore";
 
 export function useAuth() {
   const { user, loading, sessionError } = useAuthStore();
+  const resolveHref = useMobileHref();
 
   const authenticate = useCallback(async <T extends Awaited<ReturnType<typeof authService.login>>>(
     action: () => Promise<T>,
@@ -53,11 +54,11 @@ export function useAuth() {
       await changeSession(() => authService.logout(), () => null);
       useSearchStore.getState().resetStore();
       toast({ title: "Logout Successful" });
-      window.location.assign("/login");
+      window.location.assign(resolveHref("/login"));
     } catch {
       toast({ title: "Logout Failed", description: "Please try again.", variant: "destructive" });
     }
-  }, []);
+  }, [resolveHref]);
 
   return { user, loading, sessionError, retrySession, login, register, socialLogin, logout };
 }

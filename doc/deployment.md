@@ -1,6 +1,6 @@
 # CineHub Deployment Guide
 
-CineHub v3.2.0 is designed for Vercel. Use Firebase Authentication and Firestore for account and app data, TMDB for catalog data, and SMTP for contact email delivery.
+CineHub v3.4.0 is designed for Vercel. Use Firebase Authentication and Firestore for account and app data, TMDB for catalog data, and SMTP for contact email delivery.
 
 ## Production Checklist
 
@@ -162,6 +162,9 @@ In Vercel:
 5. Redeploy after changing environment variables.
 
 ## Post-Deploy Verification
+
+- Open `/mobile` over HTTPS and install CineHub from a supported mobile browser. Launch it from the home-screen icon and check that it opens `/mobile`.
+- On phone, open a released movie and a released TV episode. Check that each available embedded source can be selected and opened directly, and that external source links are visible.
 
 | Area | What To Verify |
 | --- | --- |

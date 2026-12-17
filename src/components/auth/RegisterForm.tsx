@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { Eye, EyeOff, UserPlus, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { loginDestination, loginHref } from "@/lib/login-return";
 
 export default function RegisterForm() {
+  const mobile = useMobileLayout();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -94,9 +96,9 @@ export default function RegisterForm() {
   };
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-y-auto overflow-x-hidden">
+    <div className={mobile ? "cine-mobile-auth" : "relative flex min-h-dvh flex-col overflow-y-auto overflow-x-hidden"}>
       {/* Return to Main Page Button */}
-      <div className="absolute top-4 left-4 z-10">
+      {!mobile && <div className="absolute top-4 left-4 z-10">
         <Link href="/home">
           <Button
             variant="ghost"
@@ -107,13 +109,13 @@ export default function RegisterForm() {
             <span className="text-xs sm:hidden">Back</span>
           </Button>
         </Link>
-      </div>
+      </div>}
 
       {/* Main Content */}
-      <div className="flex flex-1 items-center justify-center px-3 py-20 sm:px-4 sm:py-10">
+      <div className={mobile ? "w-full" : "flex flex-1 items-center justify-center px-3 py-20 sm:px-4 sm:py-10"}>
         <div className="w-full max-w-md mx-auto">
           {/* Header */}
-          <div className="text-center mb-6 sm:mb-8 animate-fade-in-down">
+          {mobile ? <h1 className="cine-mobile-heading mb-6">{isMigration ? "Migrate account" : "Create account"}</h1> : <div className="text-center mb-6 sm:mb-8 animate-fade-in-down">
             <div className="mb-2">
               <span className="text-sm font-medium text-muted-foreground uppercase tracking-wider">
                 {isMigration ? 'ACCOUNT MIGRATION' : 'START FOR FREE'}
@@ -128,7 +130,7 @@ export default function RegisterForm() {
                 : 'Join CineHub and discover amazing movies'
               }
             </p>
-          </div>
+          </div>}
 
           {/* Registration Form */}
           <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 animate-fade-in-up">

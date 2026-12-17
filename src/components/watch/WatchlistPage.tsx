@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueries } from "@tanstack/react-query";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import {

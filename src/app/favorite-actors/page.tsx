@@ -23,7 +23,7 @@ import {
   ArrowUpDown,
   X,
 } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import Loading from "@/components/common/Loading";
 import { getImageUrl } from "@/services/tmdb";
 import { useToast } from "@/components/ui/use-toast";

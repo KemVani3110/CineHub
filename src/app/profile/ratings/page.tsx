@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Film, Star, Tv } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/mobile/MobileNavigation";
 import { useState } from "react";
 import Header from "@/components/common/Header";
 import { Button } from "@/components/ui/button";

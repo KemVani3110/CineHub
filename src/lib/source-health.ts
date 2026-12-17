@@ -40,7 +40,6 @@ type InternalSourceHealthProviderSummary = SourceHealthProviderSummary & {
 
 type StreamingSourceLike = {
   name: string;
-  [key: string]: unknown;
 };
 
 const ACTIVE_REPORT_STATUSES = new Set(["open", "reviewing"]);
