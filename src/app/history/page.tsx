@@ -1,5 +1,7 @@
 "use client";
 
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "@/components/mobile/MobileNavigation";
@@ -136,6 +138,7 @@ function HistoryPoster({ item, priority = false }: { item: HistoryItem; priority
 }
 
 export default function HistoryPage() {
+  const mobile = useMobileLayout();
   const { user, sessionError, retrySession } = useProtectedPage("/history");
 
   return (
@@ -146,12 +149,13 @@ export default function HistoryPage() {
           <p>{sessionError}</p>
           <Button variant="outline" onClick={() => void retrySession()}>Try Again</Button>
         </main>
-      ) : <Skeleton className="mx-auto mt-8 h-40 max-w-7xl rounded-xl" />}
+      ) : mobile ? <MobileSkeleton variant="list" /> : <Skeleton className="mx-auto mt-8 h-40 max-w-7xl rounded-xl" />}
     </div>
   );
 }
 
 function HistoryView() {
+  const mobile = useMobileLayout();
   const { history, updateHistory, deleteHistory, isLoading, isError, refetch } = useHistory();
   const router = useRouter();
   const { toast } = useToast();
@@ -285,6 +289,7 @@ function HistoryView() {
     }
   };
 
+  if (mobile && isLoading) return <MobileSkeleton variant="list" />;
   if (isLoading) {
     return (
       <div className="min-h-screen bg-main">

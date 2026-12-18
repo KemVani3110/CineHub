@@ -1,5 +1,8 @@
 "use client";
 
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
+import MobileSimilarTitles from "@/components/mobile/MobileSimilarTitles";
 import { useParams } from "next/navigation";
 import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useState } from "react";
@@ -54,6 +57,7 @@ const tvTabs: DetailTabItem[] = [
 ];
 
 export default function TVShowDetail() {
+  const mobile = useMobileLayout();
   const { id } = useParams();
   const router = useRouter();
   const [tvShow, setTVShow] = useState<TMDBTVDetails | null>(null);
@@ -75,6 +79,7 @@ export default function TVShowDetail() {
     loadTVShow();
   }, [id]);
 
+  if (mobile && loading) return <MobileSkeleton variant="detail" />;
   if (loading) {
     return <DetailSkeleton type="tv" />;
   }
@@ -365,7 +370,7 @@ export default function TVShowDetail() {
             </TabsContent>
 
             <TabsContent value="similar" className="mt-0">
-              <SimilarTVShows tvShow={tvShow} />
+              {mobile ? <MobileSimilarTitles key={tvShow.id} media={tvShow} /> : <SimilarTVShows tvShow={tvShow} />}
             </TabsContent>
           </div>
         </div>

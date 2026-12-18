@@ -1,5 +1,8 @@
 "use client";
 
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
+import MobileSimilarTitles from "@/components/mobile/MobileSimilarTitles";
 import { useParams } from "next/navigation";
 import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useState } from "react";
@@ -50,6 +53,7 @@ const movieTabs: DetailTabItem[] = [
 ];
 
 export default function MovieDetail() {
+  const mobile = useMobileLayout();
   const { id } = useParams();
   const router = useRouter();
   const [movie, setMovie] = useState<TMDBMovieDetails | null>(null);
@@ -71,6 +75,7 @@ export default function MovieDetail() {
     loadMovie();
   }, [id]);
 
+  if (mobile && loading) return <MobileSkeleton variant="detail" />;
   if (loading) {
     return <DetailSkeleton type="movie" />;
   }
@@ -356,7 +361,7 @@ export default function MovieDetail() {
             </TabsContent>
 
             <TabsContent value="similar" className="mt-0">
-              <SimilarMovies movies={movie.similar || []} />
+              {mobile ? <MobileSimilarTitles key={movie.id} media={movie} /> : <SimilarMovies movies={movie.similar || []} />}
             </TabsContent>
           </div>
         </div>

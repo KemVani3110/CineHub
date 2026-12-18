@@ -1,4 +1,5 @@
 "use client";
+import MobileLoadingPanel from "@/components/mobile/MobileLoadingPanel";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link, { useMobileHref } from "@/components/mobile/MobileNavigation";
@@ -20,7 +21,7 @@ import { prepareNewsImage } from "@/lib/prepare-news-image";
 
 const NewsEditor = dynamic(() => import("@/components/admin/NewsEditor"), {
   ssr: false,
-  loading: () => <div className="min-h-80 text-sm text-slate-400">Loading editor…</div>,
+  loading: () => <MobileLoadingPanel label="Loading editor"><div className="min-h-80 text-sm text-slate-400">Loading editor…</div></MobileLoadingPanel>,
 });
 
 const field = "grid min-w-0 gap-1.5 text-sm font-medium text-slate-200";

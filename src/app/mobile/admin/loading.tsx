@@ -1,1 +1,1 @@
-export { default } from "@/app/admin/loading";
+export { default } from "@/components/mobile/MobileRouteSkeleton";

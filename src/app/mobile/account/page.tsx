@@ -6,6 +6,7 @@ import { ChevronRight, CircleHelp, KeyRound, LogIn, LogOut, Mail, Monitor, Newsp
 import { useAuth } from "@/hooks/useAuth";
 import { MobilePageHeading } from "@/components/mobile/MobileCollection";
 import { InstallButton } from "@/components/mobile/MobileInstall";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 
 const info = [
   { href: "/blog", title: "News & reviews", icon: Newspaper },
@@ -19,13 +20,13 @@ export default function MobileAccountPage() {
   return (
     <main className="cine-mobile-page">
       <MobilePageHeading title="Account" />
-      <section className="cine-mobile-account" aria-label="Session">
+      {loading ? <MobileSkeleton variant="panel" label="Checking your session" /> : <section className="cine-mobile-account" aria-label="Session">
         <UserRound size={26} aria-hidden="true" />
         <div className="min-w-0">
           <strong>{user?.name || "CineHub account"}</strong>
-          <p>{loading ? "Checking your session…" : user?.email ?? "Sign in to sync your library and watch history."}</p>
+          <p>{user?.email ?? "Sign in to sync your library and watch history."}</p>
         </div>
-      </section>
+      </section>}
       {sessionError && (
         <p role="alert" className="cine-mobile-status">{sessionError}{" "}<button type="button" onClick={() => void retrySession()}>Retry</button></p>
       )}

@@ -35,6 +35,7 @@ import { motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
 import { isFutureDate } from "@/lib/trailer-utils";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 
 const MAX_ITEMS = 10;
 
@@ -319,6 +320,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
   };
 
   if (!currentItem || !items?.length) {
+    if (mobile) return <div className="home-hero h-[50vh] overflow-hidden rounded-xl"><MobileSkeleton variant="frame" label="Loading featured titles" /></div>;
     return (
       <div className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] overflow-hidden rounded-xl sm:rounded-2xl mb-8 sm:mb-12">
         <div className="skeleton w-full h-full bg-gradient-to-br from-bg-card via-border to-bg-card animate-pulse" />

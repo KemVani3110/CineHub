@@ -1,4 +1,5 @@
 "use client";
+import MobileLoadingPanel from "@/components/mobile/MobileLoadingPanel";
 
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Film, Star, Tv } from "lucide-react";
@@ -91,7 +92,7 @@ export default function RatingsPage() {
         ) : user ? (
           <RatingsList key={user.uid ?? user.email} user={user} />
         ) : (
-          <p role="status" className="py-8 text-slate-300">Loading ratings…</p>
+          <MobileLoadingPanel label="Loading ratings"><p role="status" className="py-8 text-slate-300">Loading ratings…</p></MobileLoadingPanel>
         )}
       </main>
     </div>
@@ -123,7 +124,7 @@ function RatingsList({ user }: { user: User }) {
       </Link>
       <h1 className="mb-6 mt-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">My Ratings</h1>
       {ratings.isPending ? (
-        <p role="status" className="text-slate-300">Loading ratings…</p>
+        <MobileLoadingPanel label="Loading ratings"><p role="status" className="text-slate-300">Loading ratings…</p></MobileLoadingPanel>
       ) : ratings.isError ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-slate-900 p-4">
           <p role="alert">Couldn’t load your ratings.</p>

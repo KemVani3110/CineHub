@@ -1,7 +1,10 @@
 "use client";
 
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { useParams } from "next/navigation";
-import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
+import { useAppRouter as useRouter, useMobileLayout } from "@/components/mobile/MobileNavigation";
+import MobileWatchHeader from "@/components/mobile/MobileWatchHeader";
+import MobileSimilarTitles from "@/components/mobile/MobileSimilarTitles";
 import { useEffect, useState } from "react";
 import { fetchMovieDetails } from "@/services/tmdb";
 import { TMDBMovieDetails } from "@/types/tmdb";
@@ -37,6 +40,7 @@ interface StreamingResponse {
 }
 
 export default function WatchMoviePage() {
+  const mobile = useMobileLayout();
   const { id } = useParams();
   const router = useRouter();
   const [movie, setMovie] = useState<TMDBMovieDetails | null>(null);
@@ -120,6 +124,7 @@ export default function WatchMoviePage() {
   const hasPlayer = streamId === String(id) && streamingSources.length > 0;
   const isTheaterMode = hasPlayer && theaterRequested;
 
+  if (mobile && loading) return <MobileSkeleton variant="watch" />;
   if (loading) {
     return <WatchPageSkeleton />;
   }
@@ -158,7 +163,11 @@ export default function WatchMoviePage() {
       )}
     >
       {/* Header with Back Button and Movie Title */}
-      <div
+      {mobile ? <MobileWatchHeader
+        title={movie.title}
+        description={[movie.release_date?.slice(0, 4), movie.runtime ? `${movie.runtime} min` : null, trailerNotice ? "Trailer" : null].filter(Boolean).join(" · ")}
+        backHref={`/movie/${id}`}
+      /> : <div
         className={cn(
           "cine-watch-header fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
@@ -259,14 +268,14 @@ export default function WatchMoviePage() {
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Main Content */}
       <div className="cine-watch-content pt-20 pb-8 sm:pt-24">
         {/* Video Player Section - Horizontal Layout */}
         {hasPlayer && (
           <div className="w-full">
-            <div className="mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6">
+            <div className={mobile ? "cine-mobile-watch-stage" : "mx-auto max-w-7xl px-3 py-4 sm:px-4 sm:py-6"}>
               <VideoPlayer
                 sources={streamingSources}
                 posterUrl={movie.backdrop_path ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}` : undefined}
@@ -276,12 +285,14 @@ export default function WatchMoviePage() {
                 mediaId={trailerNotice ? undefined : (id as string)}
                 historyPosterPath={trailerNotice ? undefined : movie.poster_path || ""}
                 theaterMode={isTheaterMode}
+                onMobileToggleTheater={() => setIsTheaterMode((current) => !current)}
               />
               {trailerNotice && (
                 <div
                   className={cn(
                     "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
-                    isTheaterMode ? "invisible" : "opacity-100",
+                    mobile && "mx-4",
+                    isTheaterMode && !mobile ? "invisible" : "opacity-100",
                   )}
                 >
                   {trailerNotice}
@@ -295,9 +306,10 @@ export default function WatchMoviePage() {
         <div
           className={cn(
             "max-w-6xl mx-auto px-3 sm:px-4 mt-6 sm:mt-8 transition-all duration-500",
-            isTheaterMode ? "opacity-0 pointer-events-none" : "opacity-100",
+            isTheaterMode ? (mobile ? "hidden" : "opacity-0 pointer-events-none") : "opacity-100",
           )}
         >
+          {mobile && !isTheaterMode && <MobileSimilarTitles key={movie.id} media={movie} />}
           {/* Movie Details Section */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
             {/* Main Content */}
@@ -528,7 +540,7 @@ export default function WatchMoviePage() {
           </div>
 
           {/* Similar Movies Section  */}
-          {movie.similar && movie.similar.length > 0 && (
+          {!mobile && movie.similar && movie.similar.length > 0 && (
             <div className="mt-12">
               <Card className="bg-gradient-to-br from-slate-900/90 via-slate-800/90 to-slate-900/90 border-slate-700/50 backdrop-blur-sm shadow-2xl hover:shadow-3xl transition-all duration-300">
                 <CardContent className="p-4 sm:p-6 md:p-8">

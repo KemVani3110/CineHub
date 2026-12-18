@@ -1,5 +1,7 @@
 "use client";
 
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { useQueries } from "@tanstack/react-query";
 import Link from "@/components/mobile/MobileNavigation";
 import { useMemo, useState } from "react";
@@ -321,6 +323,8 @@ export function WatchlistView({
     };
   }, [enrichedItems]);
 
+  const mobile = useMobileLayout();
+  if (mobile && loading) return <MobileSkeleton variant="catalog" />;
   if (loading) return <WatchlistSkeleton />;
   if (loadError) return (
     <div role="alert" className="mx-auto mt-8 max-w-xl rounded-xl border border-slate-800 bg-slate-950 p-6">

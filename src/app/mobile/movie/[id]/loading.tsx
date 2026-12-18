@@ -1,1 +1,1 @@
-export { default } from "@/app/movie/[id]/loading";
+export { default } from "@/components/mobile/MobileRouteSkeleton";

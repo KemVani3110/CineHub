@@ -5,6 +5,7 @@ import { listAnnouncements } from "@/lib/admin-announcements";
 import AnnouncementsPanel from "./AnnouncementsPanel";
 import PasswordResetPanel from "./PasswordResetPanel";
 import NotificationTabs from "./NotificationTabs";
+import MobileLoadingPanel from "@/components/mobile/MobileLoadingPanel";
 
 async function Announcements() {
   const announcements = await listAnnouncements().catch(() => null);
@@ -16,7 +17,7 @@ async function Announcements() {
 }
 
 function PanelLoading({ name }: { name: string }) {
-  return <p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:p-6">Loading {name}…</p>;
+  return <MobileLoadingPanel label={`Loading ${name}`}><p role="status" className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground sm:p-6">Loading {name}…</p></MobileLoadingPanel>;
 }
 
 export default async function AdminNotificationsPage() {

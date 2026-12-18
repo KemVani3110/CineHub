@@ -15,6 +15,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { useRecordOpenedTitle } from "@/hooks/useHistory";
 import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import MobilePlaybackControls, { type MobileEpisodes } from "@/components/mobile/MobilePlaybackControls";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import type { StreamingSource } from "@/lib/stream-providers";
 
 interface VideoPlayerProps {
@@ -30,6 +32,8 @@ interface VideoPlayerProps {
   theaterMode: boolean;
   frameClassName?: string;
   historyPosterPath?: string;
+  mobileEpisodes?: MobileEpisodes;
+  onMobileToggleTheater?: () => void;
 }
 
 type MobileVideoElement = HTMLVideoElement & {
@@ -74,6 +78,8 @@ export function VideoPlayer({
   theaterMode,
   frameClassName,
   historyPosterPath,
+  mobileEpisodes,
+  onMobileToggleTheater,
 }: VideoPlayerProps) {
   const mobile = useMobileLayout();
   const [sourceUrl, setSourceUrl] = useState("");
@@ -160,8 +166,54 @@ export function VideoPlayer({
     }
   };
 
+  function selectSource(source: StreamingSource) {
+    setFailed(false);
+    setSourceUrl(source.url);
+    setShowReport(false);
+    setReportNote("");
+  }
+
+  function reloadSource() {
+    setFailed(false);
+    setReload((value) => value + 1);
+  }
+
+  const reportForm = showReport ? (
+    <form
+      className="flex flex-wrap items-center gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void reportSource(reason);
+      }}
+    >
+      <select
+        aria-label="Report reason"
+        className="min-h-11 w-full rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:w-auto sm:text-sm"
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      >
+        {reportReasons.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+      <input
+        className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:text-sm"
+        aria-label="Optional report note"
+        placeholder="Optional note"
+        maxLength={240}
+        value={reportNote}
+        onChange={(event) => setReportNote(event.target.value)}
+      />
+      <Button disabled={isReportingSource} type="submit" className="min-h-11 sm:min-h-0">
+        Send report
+      </Button>
+    </form>
+  ) : null;
+
   return (
-    <div className="space-y-4">
+    <div className={mobile ? "cine-mobile-player" : "space-y-4"}>
       <div
         id="stream-player"
         className={cn(
@@ -191,10 +243,12 @@ export function VideoPlayer({
             className="block h-full w-full"
           />
         )}
-        {loadedKey !== playbackKey && !failed && (
+        {loadedKey !== playbackKey && !failed && (mobile ? (
+          <div className="pointer-events-none absolute inset-0"><MobileSkeleton variant="frame" label="Loading video" /></div>
+        ) : (
           <div
             role="status"
-            className="pointer-events-none absolute inset-0 bg-black/30 flex items-center justify-center"
+            className="cine-player-loading pointer-events-none absolute inset-0 bg-black/30 flex items-center justify-center"
           >
             <div className="flex flex-col items-center space-y-4 text-center">
               <div className="relative">
@@ -211,11 +265,29 @@ export function VideoPlayer({
               </div>
             </div>
           </div>
-        )}
+        ))}
       </div>
-      <section
+      {mobile ? (
+        <MobilePlaybackControls
+          sources={sources}
+          selected={selectedSource}
+          episodes={mobileEpisodes}
+          failed={failed}
+          theaterMode={theaterMode}
+          reportForm={reportForm}
+          onSelect={selectSource}
+          onReload={reloadSource}
+          onFullscreen={async () => {
+            if (!(await enterMobileStreamFullscreen())) {
+              toast({ title: "Fullscreen unavailable", description: "Use the video player controls or open the source directly." });
+            }
+          }}
+          onToggleTheater={onMobileToggleTheater}
+          onToggleReport={selectedSource && mediaId && mediaType ? () => setShowReport((open) => !open) : undefined}
+        />
+      ) : <section
         className={`space-y-4 rounded-xl border border-slate-700/50 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-4 shadow-xl transition-opacity duration-500 sm:rounded-2xl sm:p-6 ${
-          theaterMode && !mobile ? "invisible pointer-events-none" : "opacity-100"
+          theaterMode ? "invisible pointer-events-none" : "opacity-100"
         }`}
       >
         <div>
@@ -236,7 +308,7 @@ export function VideoPlayer({
           <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
             <Server size={16} /> Streaming servers
           </h3>
-          <div className={mobile ? "grid gap-2" : "flex flex-wrap gap-2"}>
+          <div className="flex flex-wrap gap-2">
             {sources.map((source) => source.type === "external" ? (
               <a
                 key={`${source.name}:${source.url}`}
@@ -249,17 +321,12 @@ export function VideoPlayer({
                 Watch on {source.name}
               </a>
             ) : (
-              <div key={`${source.name}:${source.url}`} className={mobile ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2" : "contents"}>
+              <div key={`${source.name}:${source.url}`} className="contents">
                 <button
                   type="button"
                   aria-pressed={source.url === selectedSource?.url}
                   className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-left text-sm text-slate-300 hover:border-teal-400 aria-pressed:border-teal-400 aria-pressed:bg-teal-400/10 aria-pressed:text-teal-200"
-                  onClick={() => {
-                    setSourceUrl(source.url);
-                    setFailed(false);
-                    setShowReport(false);
-                    setReportNote("");
-                  }}
+                  onClick={() => selectSource(source)}
                 >
                   {source.url === selectedSource?.url && <Check size={15} aria-hidden="true" />}
                   <span className="min-w-0 wrap-anywhere">{source.name}</span>
@@ -269,18 +336,6 @@ export function VideoPlayer({
                     </span>
                   )}
                 </button>
-                {mobile && /^https?:\/\//i.test(source.url) && (
-                  <a
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-white/15 px-3 text-sm text-teal-200 hover:border-teal-400"
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Open ${source.name}`}
-                  >
-                    <ExternalLink size={15} aria-hidden="true" />
-                    Open
-                  </a>
-                )}
               </div>
             ))}
           </div>
@@ -293,15 +348,12 @@ export function VideoPlayer({
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-300 sm:gap-4">
           <button
             className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
-            onClick={() => {
-              setFailed(false);
-              setReload((value) => value + 1);
-            }}
+            onClick={reloadSource}
           >
             <RotateCcw size={15} />
             Reload
           </button>
-          {selectedSource && !mobile && (
+          {selectedSource && (
             <a
               className="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-white/5 sm:min-h-0 sm:px-0"
               href={selectedSource.url}
@@ -323,40 +375,8 @@ export function VideoPlayer({
             </button>
           )}
         </div>
-        {showReport && (
-          <form
-            className="flex flex-wrap items-center gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void reportSource(reason);
-            }}
-          >
-            <select
-              aria-label="Report reason"
-              className="min-h-11 w-full rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:w-auto sm:text-sm"
-              value={reason}
-              onChange={(event) => setReason(event.target.value)}
-            >
-              {reportReasons.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-            <input
-              className="min-h-11 min-w-0 flex-1 rounded-lg bg-slate-800 p-2 text-base sm:min-h-0 sm:text-sm"
-              aria-label="Optional report note"
-              placeholder="Optional note"
-              maxLength={240}
-              value={reportNote}
-              onChange={(event) => setReportNote(event.target.value)}
-            />
-            <Button disabled={isReportingSource} type="submit" className="min-h-11 sm:min-h-0">
-              Send report
-            </Button>
-          </form>
-        )}
-      </section>
+        {reportForm}
+      </section>}
     </div>
   );
 }

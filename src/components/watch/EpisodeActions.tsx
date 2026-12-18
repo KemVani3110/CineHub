@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 
 interface EpisodeActionsProps {
+  hideEpisodeNavigation?: boolean;
   showRating: number;
   showTitle: string;
   episodeTitle: string;
@@ -49,6 +50,7 @@ interface EpisodeActionsProps {
 }
 
 export function EpisodeActions({
+  hideEpisodeNavigation = false,
   showRating,
   showTitle,
   episodeTitle,
@@ -134,7 +136,7 @@ export function EpisodeActions({
       </div>
 
       {/* Episode Navigation - Mobile First Design */}
-      <div className="space-y-3 sm:space-y-0">
+      {!hideEpisodeNavigation && <div className="space-y-3 sm:space-y-0">
         {/* Season Selector - Full width on mobile */}
         <div className="w-full sm:hidden">
           <Select
@@ -334,7 +336,7 @@ export function EpisodeActions({
             </Button>
           </div>
         </div>
-      </div>
+      </div>}
 
       <Button variant="outline" aria-expanded={ratingOpen} onClick={() => setRatingOpen(!ratingOpen)}>
         <Star className="mr-2 h-4 w-4" />

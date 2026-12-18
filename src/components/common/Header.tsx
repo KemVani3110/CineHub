@@ -19,7 +19,6 @@ import {
   Heart,
   ChevronRight,
   ShieldCheck,
-  Smartphone,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -221,9 +220,6 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
 
             {/* Right Section */}
             <div className="flex items-center space-x-2 sm:space-x-3">
-              <Link href="/mobile" aria-label="Open CineHub Mobile" title="CineHub Mobile" className="grid size-11 place-items-center rounded-full text-slate-300 hover:bg-slate-700/50 hover:text-white">
-                <Smartphone size={19} aria-hidden="true" />
-              </Link>
               {authUser ? (
                 <>
                   {/* Notifications Button */}

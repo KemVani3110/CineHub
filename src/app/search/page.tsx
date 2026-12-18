@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link, { useMobileHref, useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Compass, Film, Search, Tv, UserRound, X } from "lucide-react";
 import Header from "@/components/common/Header";
@@ -268,5 +269,6 @@ function SearchContent() {
 }
 
 export default function SearchPage() {
-  return <Suspense fallback={<div className="min-h-screen bg-slate-950" role="status" aria-label="Loading search" />}><SearchContent /></Suspense>;
+  const mobile = useMobileLayout();
+  return <Suspense fallback={mobile ? <MobileSkeleton variant="catalog" label="Loading search" /> : <div className="min-h-screen bg-slate-950" role="status" aria-label="Loading search" />}><SearchContent /></Suspense>;
 }

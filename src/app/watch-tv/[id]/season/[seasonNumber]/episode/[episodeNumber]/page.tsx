@@ -1,7 +1,10 @@
 "use client";
 
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
+import MobileSimilarTitles from "@/components/mobile/MobileSimilarTitles";
 import { useParams } from "next/navigation";
-import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
+import { useAppRouter as useRouter, useMobileLayout } from "@/components/mobile/MobileNavigation";
+import MobileWatchHeader from "@/components/mobile/MobileWatchHeader";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import {
@@ -54,6 +57,7 @@ interface StreamingResponse {
 }
 
 export default function WatchTVEpisodePage() {
+  const mobile = useMobileLayout();
   const { id, seasonNumber, episodeNumber } = useParams();
   const router = useRouter();
   const [tvShow, setTVShow] = useState<TMDBTVDetails | null>(null);
@@ -171,6 +175,7 @@ export default function WatchTVEpisodePage() {
   const hasPlayer = loadedStreamKey === streamKey && streamingSources.length > 0;
   const isTheaterMode = hasPlayer && theaterRequested;
 
+  if (mobile && loading) return <MobileSkeleton variant="episode" />;
   if (loading) {
     return <WatchPageSkeleton showEpisodes={!isTheaterMode} />;
   }
@@ -205,6 +210,19 @@ export default function WatchTVEpisodePage() {
   const showTitle = `${tvShow.name} - S${seasonNumber}E${episodeNumber}`;
   const frameRatio = isTheaterMode ? "aspect-video sm:aspect-[21/9]" : "aspect-video sm:aspect-video";
   const episodeArtwork = episodeInfo?.still_path || tvShow.backdrop_path || tvShow.poster_path;
+  const episodeList = season && (
+    <EpisodesList
+      key={`${id}-${season.season_number}`}
+      showId={Number(id)}
+      seasons={tvShow.seasons ?? []}
+      currentSeason={season}
+      currentEpisodeNumber={Number(episodeNumber)}
+    />
+  );
+  const episodePath = `/watch-tv/${id}/season/${seasonNumber}/episode`;
+  const episodeIndex = season?.episodes.findIndex((item) => item.episode_number === Number(episodeNumber)) ?? -1;
+  const previous = episodeIndex > 0 ? season?.episodes[episodeIndex - 1] : undefined;
+  const next = episodeIndex >= 0 ? season?.episodes[episodeIndex + 1] : undefined;
 
   return (
     <div
@@ -214,7 +232,11 @@ export default function WatchTVEpisodePage() {
       )}
     >
       {/* Header with Back Button and Episode Title */}
-      <div
+      {mobile ? <MobileWatchHeader
+        title={tvShow.name}
+        description={`S${seasonNumber} E${episodeNumber} · ${episodeTitle}`}
+        backHref={`/tv/${id}`}
+      /> : <div
         className={cn(
           "cine-watch-header fixed top-0 left-0 right-0 z-40 backdrop-blur-sm border-b transition-all duration-500",
           isTheaterMode
@@ -369,14 +391,14 @@ export default function WatchTVEpisodePage() {
             </div>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Main Content */}
       <div className="cine-watch-content pt-20 pb-8 sm:pt-24">
         {/* Video Player Section */}
         <div className="w-full">
           <div
-            className={cn(
+            className={mobile ? "cine-mobile-watch-stage" : cn(
               watchLayoutClass,
               "py-4",
               isTheaterMode ? "max-w-7xl" : hasPlayer && season && episodeGridClass,
@@ -408,6 +430,12 @@ export default function WatchTVEpisodePage() {
                   }
                   theaterMode={isTheaterMode}
                   frameClassName={frameRatio}
+                  onMobileToggleTheater={() => setIsTheaterMode((current) => !current)}
+                  mobileEpisodes={mobile && episodeList ? {
+                    list: episodeList,
+                    previousHref: previous && !isFutureDate(previous.air_date) ? `${episodePath}/${previous.episode_number}` : undefined,
+                    nextHref: next && !isFutureDate(next.air_date) ? `${episodePath}/${next.episode_number}` : undefined,
+                  } : undefined}
                 />
               </div>
             )}
@@ -415,22 +443,17 @@ export default function WatchTVEpisodePage() {
               <div
                 className={cn(
                   "mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 transition-opacity duration-500",
-                  isTheaterMode ? "invisible" : "opacity-100",
+                  mobile && "mx-4",
+                  isTheaterMode && !mobile ? "invisible" : "opacity-100",
                 )}
               >
                 {trailerNotice}
               </div>
             )}
-            {!isTheaterMode && season && (
+            {!isTheaterMode && episodeList && (!mobile || !hasPlayer) && (
               <div className={hasPlayer ? episodeColumnClass : "max-w-3xl"}>
                 <div className={hasPlayer ? "lg:absolute lg:inset-0" : "max-h-[36rem] overflow-y-auto"}>
-                  <EpisodesList
-                    key={`${id}-${season.season_number}`}
-                    showId={Number(id)}
-                    seasons={tvShow.seasons ?? []}
-                    currentSeason={season}
-                    currentEpisodeNumber={Number(episodeNumber)}
-                  />
+                  {episodeList}
                 </div>
               </div>
             )}
@@ -442,9 +465,10 @@ export default function WatchTVEpisodePage() {
           className={cn(
             watchLayoutClass,
             "mt-6 transition-opacity duration-500 sm:mt-8",
-            isTheaterMode ? "opacity-0 pointer-events-none" : "opacity-100",
+            isTheaterMode ? (mobile ? "hidden" : "opacity-0 pointer-events-none") : "opacity-100",
           )}
         >
+          {mobile && !isTheaterMode && <MobileSimilarTitles key={tvShow.id} media={tvShow} />}
           <div className={cn("grid gap-y-6", episodeGridClass)}>
             <div className="min-w-0 space-y-6">
               <Card className={watchCardClass}>
@@ -501,6 +525,7 @@ export default function WatchTVEpisodePage() {
                 <CardContent className={watchCardPadding}>
                   <h3 className="mb-4 text-lg font-semibold text-white">Episode Actions</h3>
                   <EpisodeActions
+                    hideEpisodeNavigation={mobile}
                     showRating={tvShow.vote_average}
                     showTitle={tvShow.name}
                     episodeTitle={
@@ -576,7 +601,7 @@ export default function WatchTVEpisodePage() {
               </Card>
             </aside>
           </div>
-          {!!tvShow.similar?.length && (
+          {!mobile && !!tvShow.similar?.length && (
             <Card className={cn(watchCardClass, "mt-8 sm:mt-10")}>
               <CardContent className={watchCardPadding}>
                 <SimilarTVShows tvShow={tvShow} />

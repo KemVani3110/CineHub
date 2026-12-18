@@ -1,6 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import MobileRouteSkeleton from "@/components/mobile/MobileRouteSkeleton";
+import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 
 interface LoadingProps {
   message?: string;
@@ -8,6 +11,9 @@ interface LoadingProps {
 }
 
 const Loading = ({ message = "Loading...", showBackdrop = true }: LoadingProps) => {
+  const mobile = useMobileLayout();
+  if (mobile) return showBackdrop ? <MobileRouteSkeleton /> : <MobileSkeleton variant="panel" label={message} />;
+
   return (
     <div
       role="status"

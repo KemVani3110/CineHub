@@ -5,11 +5,13 @@ import { ArrowRight, Film, Play } from "lucide-react";
 import Link from "@/components/mobile/MobileNavigation";
 import { useRecentHistoryQuery } from "@/hooks/useRecentWatches";
 import { getImageUrl } from "@/services/tmdb";
+import { MobileSkeleton } from "./MobileSkeleton";
 
 export default function MobileContinueWatching() {
   const history = useRecentHistoryQuery();
   const items = history.data?.filter((item) => !item.hidden_from_continue && !item.marked_watched).slice(0, 5);
 
+  if (history.isLoading) return <MobileSkeleton variant="panel" label="Loading watch history" />;
   if (history.isError) return (
     <p className="cine-mobile-status" role="alert">
       Watch history is unavailable. <button type="button" onClick={() => void history.refetch()}>Retry</button>
