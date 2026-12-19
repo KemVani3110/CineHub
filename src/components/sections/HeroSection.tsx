@@ -31,13 +31,16 @@ import {
   TMDBTVDetails,
   TMDBResponse,
 } from "@/types/tmdb";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
 import { isFutureDate } from "@/lib/trailer-utils";
 import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 
 const MAX_ITEMS = 10;
+const webHeroHeight = "h-[clamp(34rem,70svh,45rem)] lg:h-[clamp(38rem,84svh,57rem)]";
+const webHeroControls = "top-24 md:top-30";
+const webHeroTabs = "bottom-16 left-4 sm:bottom-21 sm:left-6 md:left-8 lg:bottom-8 lg:left-12 2xl:left-16";
 
 interface HeroSectionProps {
   onReady?: () => void;
@@ -158,10 +161,15 @@ type TVCategory = (typeof TV_CATEGORIES)[number];
 
 const HeroSection = ({ onReady }: HeroSectionProps) => {
   const mobile = useMobileLayout();
+  const reduceMotion = useReducedMotion();
   const router = useRouter();
   const [currentIndex, setCurrentIndex] = useState(0);
   const [activeTab, setActiveTab] = useState<"movies" | "tv">("movies");
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
+  const [emblaRef, emblaApi] = useEmblaCarousel({
+    loop: true,
+    duration: mobile ? 25 : 34,
+    breakpoints: mobile ? undefined : { "(prefers-reduced-motion: reduce)": { duration: 0 } },
+  });
 
   // Random select a movie category on component mount
   const [selectedMovieCategory, setSelectedMovieCategory] = useState<MovieCategory>(() => {
@@ -273,18 +281,20 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
     if (!emblaApi) return;
     onSelect();
     emblaApi.on("select", onSelect);
+    emblaApi.on("reInit", onSelect);
     return () => {
       emblaApi.off("select", onSelect);
+      emblaApi.off("reInit", onSelect);
     };
   }, [emblaApi, onSelect]);
 
   useEffect(() => {
-    if (!items?.length) return;
+    if (!items?.length || (!mobile && reduceMotion)) return;
     const timer = setInterval(() => {
       scrollNext();
     }, 8000);
     return () => clearInterval(timer);
-  }, [items?.length, scrollNext]);
+  }, [items?.length, mobile, reduceMotion, scrollNext]);
 
   useEffect(() => {
     if (currentItem && !isUsingPlaceholder) {
@@ -322,26 +332,26 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
   if (!currentItem || !items?.length) {
     if (mobile) return <div className="home-hero h-[50vh] overflow-hidden rounded-xl"><MobileSkeleton variant="frame" label="Loading featured titles" /></div>;
     return (
-      <div className="relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] overflow-hidden rounded-xl sm:rounded-2xl mb-8 sm:mb-12">
+      <div className={`relative w-full overflow-hidden ${webHeroHeight}`}>
         <div className="skeleton w-full h-full bg-gradient-to-br from-bg-card via-border to-bg-card animate-pulse" />
         <div className="absolute inset-0 bg-gradient-to-t from-bg-main/90 via-bg-main/60 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-bg-main/70 via-transparent to-bg-main/40" />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-bg-main/60" />
 
         {/* Navigation Buttons Skeleton */}
-        <div className="absolute top-3 left-3 z-20 flex gap-2 max-[375px]:top-16 sm:top-4 sm:left-4 sm:gap-3 lg:top-6 lg:left-6">
+        <div className={`absolute left-3 z-20 flex gap-2 sm:left-4 sm:gap-3 lg:left-6 ${webHeroControls}`}>
           <div className="skeleton w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-bg-card via-border to-bg-card" />
           <div className="skeleton w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-bg-card via-border to-bg-card" />
         </div>
 
         {/* Tab Buttons Skeleton */}
-        <div className="absolute top-3 sm:top-4 lg:top-6 right-3 sm:right-4 lg:right-6 flex gap-2 sm:gap-3 z-20">
+        <div className={`absolute z-20 flex gap-2 sm:gap-3 ${webHeroTabs}`}>
           <div className="skeleton w-16 h-8 sm:w-20 sm:h-10 rounded-full bg-gradient-to-r from-bg-card to-border" />
           <div className="skeleton w-16 h-8 sm:w-20 sm:h-10 rounded-full bg-gradient-to-r from-bg-card to-border" />
         </div>
 
         {/* Content Skeleton */}
-        <div className="absolute bottom-0 left-0 right-0 p-4 sm:p-6 md:p-8">
+        <div className="absolute bottom-0 left-0 right-0 p-4 pb-28 sm:p-6 sm:pb-36 md:px-8 lg:px-12 lg:pb-24 2xl:px-16">
           <div className="max-w-3xl space-y-4 animate-pulse">
             <div className="skeleton h-8 sm:h-12 w-3/4 rounded-lg bg-gradient-to-r from-bg-card to-border" />
             <div className="flex flex-wrap gap-2 sm:gap-4">
@@ -388,26 +398,38 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
   };
 
   return (
-    <div className="home-hero relative w-full h-[50vh] sm:h-[60vh] lg:h-[70vh] overflow-hidden rounded-xl sm:rounded-2xl mb-8 sm:mb-12 shadow-2xl">
+    <div className={`home-hero relative w-full overflow-hidden ${
+      mobile ? "h-[50vh] sm:h-[60vh] lg:h-[70vh] rounded-xl sm:rounded-2xl mb-8 sm:mb-12 shadow-2xl" : webHeroHeight
+    }`}>
       <div className="embla overflow-hidden h-full" ref={emblaRef}>
         <div className="embla__container flex h-full">
           {items?.map((item: TMDBMovie | TMDBTVShow, index: number) => (
             <div
               key={item.id}
-              className="embla__slide flex-[0_0_100%] min-w-0 relative h-full group"
+              className={`embla__slide flex-[0_0_100%] min-w-0 relative h-full group ${mobile ? "" : "overflow-hidden"}`}
             >
               <Image
                 src={getImageUrl(item.backdrop_path || null, "original")}
                 alt=""
                 fill
-                className={`pointer-events-none object-cover ${mobile ? "" : "object-top"}`}
+                className={`pointer-events-none object-cover ${mobile ? "" : `origin-top object-top transition-[scale,opacity] duration-700 ease-out motion-reduce:transition-none ${
+                  index === currentIndex ? "scale-100 opacity-100" : "scale-[1.03] opacity-75 motion-reduce:scale-100 motion-reduce:opacity-100"
+                }`}`}
                 priority={index === 0}
               />
-              {/* Background Gradients */}
-              <div className="absolute inset-0 bg-gradient-to-t from-bg-main/95 via-bg-main/55 to-bg-main/15" />
-              <div className="absolute inset-0 bg-gradient-to-r from-bg-main/80 via-bg-main/30 to-bg-main/50" />
-              <div className="absolute inset-0 bg-gradient-to-br from-slate-900/40 via-transparent to-cinehub-accent/10" />
-              <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-bg-main/60" />
+              {mobile ? (
+                <>
+                  <div className="absolute inset-0 bg-gradient-to-t from-bg-main/95 via-bg-main/55 to-bg-main/15" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-bg-main/80 via-bg-main/30 to-bg-main/50" />
+                  <div className="absolute inset-0 bg-gradient-to-br from-slate-900/40 via-transparent to-cinehub-accent/10" />
+                  <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-bg-main/60" />
+                </>
+              ) : (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  <div className="absolute inset-0 bg-gradient-to-r from-bg-main/95 via-bg-main/35 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/20 to-bg-main/20" />
+                </div>
+              )}
 
               {/* Play Button */}
               <div className="home-hero-actions absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
@@ -470,27 +492,31 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
                 <motion.div
                   variants={contentVariants}
                   initial="hidden"
-                  animate="visible"
+                  animate={mobile || reduceMotion || index === currentIndex ? "visible" : "hidden"}
                   exit="hidden"
-                  className="w-full p-4 sm:p-6 md:p-8"
+                  className={`w-full ${mobile ? "p-4 sm:p-6 md:p-8" : "p-4 pb-28 sm:p-6 sm:pb-36 md:px-8 lg:px-12 lg:pb-24 2xl:px-16"}`}
                 >
-                  <div className="max-w-3xl">
+                  <div className={mobile ? "max-w-3xl" : "max-w-xl"}>
                     {/* Title */}
                     <motion.div
                       variants={itemVariants}
                       className="mb-3 sm:mb-4"
                     >
-                      <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold leading-tight drop-shadow-lg bg-gradient-to-r from-white via-white to-slate-200 bg-clip-text text-transparent">
+                      <h1 className={mobile
+                        ? "text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold leading-tight drop-shadow-lg bg-gradient-to-r from-white via-white to-slate-200 bg-clip-text text-transparent"
+                        : "text-balance text-2xl font-bold leading-tight tracking-tight text-white drop-shadow-lg sm:text-3xl lg:text-4xl 2xl:text-[2.75rem]"}
+                      >
                         {activeTab === "movies"
                           ? (item as TMDBMovie).title
                           : (item as TMDBTVShow).name}
                       </h1>
-                      {/* Subtitle Shadow Effect */}
-                      <div className="absolute -z-10 text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold text-cinehub-accent/20 blur-sm translate-x-1 translate-y-1">
-                        {activeTab === "movies"
-                          ? (item as TMDBMovie).title
-                          : (item as TMDBTVShow).name}
-                      </div>
+                      {mobile && (
+                        <div className="absolute -z-10 text-xl sm:text-2xl md:text-3xl lg:text-4xl xl:text-5xl font-bold text-cinehub-accent/20 blur-sm translate-x-1 translate-y-1">
+                          {activeTab === "movies"
+                            ? (item as TMDBMovie).title
+                            : (item as TMDBTVShow).name}
+                        </div>
+                      )}
                     </motion.div>
 
                     {/* Metadata Row */}
@@ -592,15 +618,15 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
                     {/* Description Container */}
                     <motion.div
                       variants={itemVariants}
-                      className="relative mb-4 sm:mb-6 hidden sm:block"
+                      className={mobile ? "relative mb-4 sm:mb-6 hidden sm:block" : "hidden sm:block"}
                     >
-                      <div className="text-text-sub text-xs sm:text-sm md:text-base max-w-2xl leading-relaxed h-[clamp(3.5rem,15vh,9.375rem)] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                        <p className="min-h-[120px] md:min-h-[150px] flex items-start">
-                          {activeTab === "movies"
-                            ? (item as TMDBMovie).overview
-                            : (item as TMDBTVShow).overview}
-                        </p>
-                      </div>
+                      {mobile ? (
+                        <div className="text-text-sub text-xs sm:text-sm md:text-base max-w-2xl leading-relaxed h-[clamp(3.5rem,15vh,9.375rem)] overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                          <p className="min-h-[120px] md:min-h-[150px] flex items-start">{item.overview}</p>
+                        </div>
+                      ) : (
+                        <p className="line-clamp-3 max-w-prose text-sm leading-relaxed text-slate-200 md:text-base">{item.overview}</p>
+                      )}
                     </motion.div>
                   </div>
                 </motion.div>
@@ -611,7 +637,9 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
       </div>
 
       {/*  Navigation Buttons */}
-      <div className="absolute top-3 left-3 z-20 flex gap-2 max-[375px]:top-16 sm:top-4 sm:left-4 sm:gap-3 lg:top-6 lg:left-6">
+      <div className={`absolute left-3 z-20 flex gap-2 sm:left-4 sm:gap-3 lg:left-6 ${
+        mobile ? "top-3 max-[375px]:top-16 sm:top-4 lg:top-6" : webHeroControls
+      }`}>
         <motion.button
           aria-label="Previous featured title"
           onClick={scrollPrev}
@@ -681,7 +709,9 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
       </div>
 
       {/* Tab Buttons */}
-      <div className="absolute top-3 sm:top-4 lg:top-6 right-3 sm:right-4 lg:right-6 flex gap-2 sm:gap-3 z-20">
+      <div className={`absolute z-20 flex gap-2 sm:gap-3 ${
+        mobile ? "top-3 right-3 sm:top-4 sm:right-4 lg:top-6 lg:right-6" : webHeroTabs
+      }`}>
         <Button
           variant={activeTab === "movies" ? "default" : "outline"}
           onClick={() => {
@@ -712,64 +742,106 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
         </Button>
       </div>
 
-      {/*  Dots Indicator */}
-      <div className="absolute bottom-4 sm:bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 hidden sm:flex gap-2 md:gap-3 z-20">
-        {items?.map((_: TMDBMovie | TMDBTVShow, index: number) => (
-          <motion.button
-            key={index}
-            onClick={() => emblaApi?.scrollTo(index)}
-            className={`relative rounded-full cursor-pointer transition-all duration-500 ${
-              index === currentIndex
-                ? "w-8 md:w-10 h-2 md:h-2.5"
-                : "w-2 md:w-2.5 h-2 md:h-2.5"
-            }`}
-            whileHover={{ scale: 1.2 }}
-            whileTap={{ scale: 0.9 }}
-          >
-            {/* Background */}
-            <div
-              className={`absolute inset-0 rounded-full transition-all duration-500 ${
-                index === currentIndex
-                  ? "bg-gradient-to-r from-cinehub-accent via-cinehub-accent-hover to-cinehub-accent"
-                  : "bg-gradient-to-r from-slate-500/60 to-slate-400/60 hover:from-cinehub-accent/80 hover:to-cinehub-accent-hover/80"
-              }`}
+      {mobile ? (
+        <>
+          {/* Dots Indicator */}
+          <div className="absolute bottom-4 sm:bottom-4 md:bottom-8 left-1/2 -translate-x-1/2 hidden sm:flex gap-2 md:gap-3 z-20">
+            {items?.map((_: TMDBMovie | TMDBTVShow, index: number) => (
+              <motion.button
+                key={index}
+                onClick={() => emblaApi?.scrollTo(index)}
+                className={`relative rounded-full cursor-pointer transition-all duration-500 ${
+                  index === currentIndex
+                    ? "w-8 md:w-10 h-2 md:h-2.5"
+                    : "w-2 md:w-2.5 h-2 md:h-2.5"
+                }`}
+                whileHover={{ scale: 1.2 }}
+                whileTap={{ scale: 0.9 }}
+              >
+                {/* Background */}
+                <div
+                  className={`absolute inset-0 rounded-full transition-all duration-500 ${
+                    index === currentIndex
+                      ? "bg-gradient-to-r from-cinehub-accent via-cinehub-accent-hover to-cinehub-accent"
+                      : "bg-gradient-to-r from-slate-500/60 to-slate-400/60 hover:from-cinehub-accent/80 hover:to-cinehub-accent-hover/80"
+                  }`}
+                />
+
+                {/* Glow Effect */}
+                {index === currentIndex && (
+                  <motion.div
+                    className="absolute inset-0 rounded-full bg-cinehub-accent/50 blur-sm"
+                    animate={{ scale: [1, 1.5, 1] }}
+                    transition={{
+                      duration: 2,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                  />
+                )}
+
+                {/* Inner Light */}
+                <div
+                  className={`absolute inset-0.5 rounded-full transition-all duration-300 ${
+                    index === currentIndex
+                      ? "bg-gradient-to-r from-white/30 to-transparent"
+                      : "bg-transparent hover:bg-white/20"
+                  }`}
+                />
+              </motion.button>
+            ))}
+          </div>
+
+          {/* Progress bar */}
+          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-bg-card/30 z-20">
+            <motion.div
+              className="h-full bg-gradient-to-r from-cinehub-accent to-cinehub-accent-hover shadow-lg"
+              initial={{ width: "0%" }}
+              animate={{ width: "100%" }}
+              transition={{ duration: 8, ease: "linear", repeat: Infinity }}
+              key={currentIndex}
             />
+          </div>
+        </>
+      ) : (
+        <div
+          role="group"
+          aria-label="Featured titles"
+          className="absolute inset-x-4 bottom-6 z-20 mx-auto grid max-w-[40rem] auto-cols-fr grid-flow-col gap-1.5 sm:bottom-8 sm:gap-2 lg:left-auto lg:right-12 lg:w-[min(55%,40rem)] 2xl:right-16"
+        >
+          {items.map((item, index) => {
+            const title = "title" in item ? item.title : item.name;
+            const imagePath = item.backdrop_path || item.poster_path;
+            const selected = index === currentIndex;
 
-            {/* Glow Effect */}
-            {index === currentIndex && (
-              <motion.div
-                className="absolute inset-0 rounded-full bg-cinehub-accent/50 blur-sm"
-                animate={{ scale: [1, 1.5, 1] }}
-                transition={{
-                  duration: 2,
-                  repeat: Infinity,
-                  ease: "easeInOut",
-                }}
-              />
-            )}
-
-            {/* Inner Light */}
-            <div
-              className={`absolute inset-0.5 rounded-full transition-all duration-300 ${
-                index === currentIndex
-                  ? "bg-gradient-to-r from-white/30 to-transparent"
-                  : "bg-transparent hover:bg-white/20"
-              }`}
-            />
-          </motion.button>
-        ))}
-      </div>
-
-      {/* Progress bar */}
-      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-bg-card/30 z-20">
-        <motion.div
-          className="h-full bg-gradient-to-r from-cinehub-accent to-cinehub-accent-hover shadow-lg"
-          initial={{ width: "0%" }}
-          animate={{ width: "100%" }}
-          transition={{ duration: 8, ease: "linear", repeat: Infinity }}
-          key={currentIndex}
-        />
-      </div>
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-current={selected ? "true" : undefined}
+                onClick={() => emblaApi?.scrollTo(index)}
+                className={`relative grid aspect-video min-h-7 min-w-0 cursor-pointer place-items-center overflow-hidden rounded-md border-2 bg-bg-card text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinehub-accent sm:min-h-9 ${
+                  selected ? "border-cinehub-accent" : "border-white/20 opacity-80 hover:border-white/70 hover:opacity-100"
+                }`}
+              >
+                {imagePath ? (
+                  <Image
+                    src={getImageUrl(imagePath, item.backdrop_path ? "w300" : "w342")}
+                    alt=""
+                    fill
+                    sizes="64px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="line-clamp-1 px-1 text-[10px]">{title}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

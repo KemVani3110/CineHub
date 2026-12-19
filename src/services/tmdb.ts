@@ -169,7 +169,7 @@ export const fetchGenres = async (type: 'movie' | 'tv'): Promise<TMDBGenre[]> =>
   }
 };
 
-export const getImageUrl = (path: string | null, size: 'w500' | 'w780' | 'original' = 'w500'): string => {
+export const getImageUrl = (path: string | null, size: 'w300' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string => {
   if (!path) return '/images/no-poster.jpg';
   return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
 };

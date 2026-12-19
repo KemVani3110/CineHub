@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   Tv,
   Film,
@@ -284,16 +284,20 @@ export default function HomePage() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<"movies" | "tv">("movies");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [showScrollIndicator, setShowScrollIndicator] = useState(true);
+  const webHero = useRef<HTMLDivElement>(null);
+  const [pastHero, setPastHero] = useState(false);
   const [canLoadBelowFold, setCanLoadBelowFold] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setShowScrollIndicator(window.scrollY < 100);
-    };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    const hero = webHero.current;
+    if (!hero) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setPastHero(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [mobile]);
 
   useEffect(() => {
     const fallbackTimer = window.setTimeout(() => {
@@ -306,12 +310,14 @@ export default function HomePage() {
   return (
     <QueryClientProvider client={queryClient}>
       <div
-        className="min-h-screen relative overflow-x-clip"
+        className={`min-h-screen relative overflow-x-clip ${mobile ? "" : "grid grid-cols-1"}`}
         style={{ backgroundColor: "var(--bg-main)", color: "var(--text-main)" }}
       >
         <PageBackdrop />
 
         {!mobile && <LazyHeader
+          appearance="home"
+          transparent={!pastHero}
           onSidebarChange={(open: boolean) => setIsSidebarOpen(open)}
         />}
         {/*Mobile Sidebar */}
@@ -343,9 +349,15 @@ export default function HomePage() {
         <main
           className={`home-content relative z-10 transition-all duration-300 ${
             isSidebarOpen ? "ml-70" : ""
-          }`}
+          } ${mobile ? "" : "col-start-1 row-start-1 min-w-0"}`}
         >
-          <div className="home-intro container mx-auto px-4 pt-8">
+          {!mobile && (
+            <div ref={webHero} className="mb-8 sm:mb-12">
+              <HeroSection onReady={() => setCanLoadBelowFold(true)} />
+            </div>
+          )}
+
+          <div className={`home-intro container mx-auto px-4 ${mobile ? "pt-8" : ""}`}>
             {mobile && (
               <>
                 <Link href="/search" className="cine-mobile-search-link">
@@ -354,10 +366,9 @@ export default function HomePage() {
                   <ChevronRight size={16} aria-hidden="true" />
                 </Link>
                 <MobileContinueWatching />
+                <HeroSection onReady={() => setCanLoadBelowFold(true)} />
               </>
             )}
-            {/* Hero Section */}
-            <HeroSection onReady={() => setCanLoadBelowFold(true)} />
 
             {canLoadBelowFold && (
               <>

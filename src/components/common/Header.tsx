@@ -51,7 +51,8 @@ import NotificationBell from "./NotificationBell";
 
 interface HeaderProps {
   onSidebarChange?: (isOpen: boolean) => void;
-  appearance?: "default" | "detail";
+  appearance?: "default" | "detail" | "home";
+  transparent?: boolean;
 }
 
 const accountMenuItemClass = "group min-h-11 gap-3 rounded-lg px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-800/85 hover:text-white focus:bg-slate-800/85 focus:text-white";
@@ -83,7 +84,7 @@ const accountMenuItems = [
   { name: "Favorite Actors", path: "/favorite-actors", icon: Heart },
 ];
 
-const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
+const Header = ({ onSidebarChange, appearance = "default", transparent = false }: HeaderProps) => {
   const pathname = usePathname();
   const {
     isMobileMenuOpen,
@@ -159,8 +160,14 @@ const Header = ({ onSidebarChange, appearance = "default" }: HeaderProps) => {
     <>
       <header
         className={`sticky top-0 z-40 w-full border-b transition-all duration-300 ${
-          appearance === "detail"
-            ? "col-start-1 row-start-1 self-start border-white/10 bg-slate-950/45 backdrop-blur-[3px]"
+          appearance !== "default"
+            ? `col-start-1 row-start-1 self-start ${
+                appearance === "detail"
+                  ? "border-white/10 bg-slate-950/45 backdrop-blur-[3px]"
+                  : transparent
+                    ? "border-transparent bg-transparent"
+                    : "border-border/70 bg-bg-main/65 backdrop-blur-sm"
+              }`
             : "border-cinehub-accent/30 bg-gradient-to-r from-slate-900/95 via-cinehub-accent/20 to-slate-800/95 shadow-lg shadow-cinehub-accent/10 backdrop-blur-md"
         } ${
           isSidebarOpen ? "hidden" : "block"
