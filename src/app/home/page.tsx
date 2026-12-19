@@ -285,6 +285,7 @@ export default function HomePage() {
   const [activeSection, setActiveSection] = useState<"movies" | "tv">("movies");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const webHero = useRef<HTMLDivElement>(null);
+  const [heroImage, setHeroImage] = useState<HTMLImageElement | null>(null);
   const [pastHero, setPastHero] = useState(false);
   const [canLoadBelowFold, setCanLoadBelowFold] = useState(false);
 
@@ -318,6 +319,7 @@ export default function HomePage() {
         {!mobile && <LazyHeader
           appearance="home"
           transparent={!pastHero}
+          heroImage={heroImage}
           onSidebarChange={(open: boolean) => setIsSidebarOpen(open)}
         />}
         {/*Mobile Sidebar */}
@@ -351,29 +353,30 @@ export default function HomePage() {
             isSidebarOpen ? "ml-70" : ""
           } ${mobile ? "" : "col-start-1 row-start-1 min-w-0"}`}
         >
-          {!mobile && (
-            <div ref={webHero} className="mb-8 sm:mb-12">
-              <HeroSection onReady={() => setCanLoadBelowFold(true)} />
-            </div>
-          )}
+          <div ref={mobile ? undefined : webHero}>
+            <HeroSection onReady={() => setCanLoadBelowFold(true)} onBackdropLoad={setHeroImage}>
+              {mobile ? (
+                <div className="home-intro container mx-auto">
+                  <Link href="/search" className="cine-mobile-search-link">
+                    <Search size={19} aria-hidden="true" />
+                    <span>Search movies, TV shows, actors</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </Link>
+                  <MobileContinueWatching />
+                  <div className="h-3" aria-hidden="true" />
+                </div>
+              ) : (
+                <div className="container mx-auto px-4 pt-8 pb-12 sm:pt-12 sm:pb-16">
+                  {canLoadBelowFold && <ContinueWatching />}
+                </div>
+              )}
+            </HeroSection>
+          </div>
 
-          <div className={`home-intro container mx-auto px-4 ${mobile ? "pt-8" : ""}`}>
-            {mobile && (
-              <>
-                <Link href="/search" className="cine-mobile-search-link">
-                  <Search size={19} aria-hidden="true" />
-                  <span>Search movies, TV shows, actors</span>
-                  <ChevronRight size={16} aria-hidden="true" />
-                </Link>
-                <MobileContinueWatching />
-                <HeroSection onReady={() => setCanLoadBelowFold(true)} />
-              </>
-            )}
-
+          <div className="container mx-auto px-4">
             {canLoadBelowFold && (
               <>
-                {!mobile && <ContinueWatching />}
-                <SectionDivider />
+                <SectionDivider className="mt-0! mb-12 sm:mb-16" />
 
                 {/* Recommendations Section */}
                 <section className="home-recommendations mb-20">

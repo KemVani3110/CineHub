@@ -3,6 +3,7 @@
 import Link, { useAppRouter as useRouter, useMobileLayout } from "@/components/mobile/MobileNavigation";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
   Menu,
   User,
@@ -47,12 +48,14 @@ import { currentReturnPath, loginHref } from "@/lib/login-return";
 import { cn } from "@/lib/utils";
 import { useHeaderStore } from "@/store/headerStore";
 import { APP_VERSION } from "@/lib/app-info";
+import { createHeroBackdropSampler } from "@/lib/hero-backdrop";
 import NotificationBell from "./NotificationBell";
 
 interface HeaderProps {
   onSidebarChange?: (isOpen: boolean) => void;
   appearance?: "default" | "detail" | "home";
   transparent?: boolean;
+  heroImage?: HTMLImageElement | null;
 }
 
 const accountMenuItemClass = "group min-h-11 gap-3 rounded-lg px-2.5 py-1.5 font-medium text-slate-200 hover:bg-slate-800/85 hover:text-white focus:bg-slate-800/85 focus:text-white";
@@ -84,8 +87,54 @@ const accountMenuItems = [
   { name: "Favorite Actors", path: "/favorite-actors", icon: Heart },
 ];
 
-const Header = ({ onSidebarChange, appearance = "default", transparent = false }: HeaderProps) => {
+const Header = ({ onSidebarChange, appearance = "default", transparent = false, heroImage }: HeaderProps) => {
   const pathname = usePathname();
+  const isHome = appearance === "home";
+  const overHero = isHome && transparent;
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!overHero || !header || !heroImage) return;
+
+    let frame = 0;
+    let lastWidth = 0;
+    let lastHeight = 0;
+    let sample: ReturnType<typeof createHeroBackdropSampler>;
+    const update = () => {
+      const backdrop = heroImage.getBoundingClientRect();
+      if (!backdrop.width || !backdrop.height) return;
+      if (backdrop.width !== lastWidth || backdrop.height !== lastHeight) {
+        lastWidth = backdrop.width;
+        lastHeight = backdrop.height;
+        sample = createHeroBackdropSampler(heroImage, lastWidth, lastHeight);
+      }
+      const readTone = sample;
+      if (!readTone) return;
+      try {
+        header.querySelectorAll<HTMLElement>(".home-header-ink").forEach((label) => {
+          label.dataset.heroTone = readTone(label.getBoundingClientRect(), backdrop);
+        });
+      } catch {
+        sample = undefined;
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(update);
+    };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(heroImage);
+    resize.observe(header);
+    window.addEventListener("scroll", schedule, { passive: true });
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener("scroll", schedule);
+      header.querySelectorAll<HTMLElement>("[data-hero-tone]").forEach((label) => delete label.dataset.heroTone);
+    };
+  }, [heroImage, overHero]);
   const {
     isMobileMenuOpen,
     isSidebarOpen,
@@ -159,6 +208,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false }
   return (
     <>
       <header
+        ref={headerRef}
         className={`sticky top-0 z-40 w-full border-b transition-all duration-300 ${
           appearance !== "default"
             ? `col-start-1 row-start-1 self-start ${
@@ -195,7 +245,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false }
                   <span className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-bold leading-tight gradient-text">
                     CineHub
                   </span>
-                  <span className="text-[10px] sm:text-xs md:text-sm text-muted-foreground leading-tight">
+                  <span className={cn("text-[10px] leading-tight sm:text-xs md:text-sm text-muted-foreground", isHome && "font-bold", overHero && "home-header-ink")}>
                     Cinema Experience
                   </span>
                 </div>
@@ -212,11 +262,13 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false }
                     key={item.path}
                     href={item.path}
                     aria-current={isActive ? "page" : undefined}
-                    className={`nav-item flex min-h-11 items-center space-x-2 px-3 xl:px-4 py-2 mx-1 rounded-full text-sm font-medium transition-all duration-200 ${
-                      isActive
-                        ? "text-white bg-primary shadow-lg shadow-primary/25"
-                        : "text-slate-300 hover:text-white hover:bg-slate-700/50"
-                    }`}
+                    className={cn(
+                      "nav-item flex min-h-11 items-center space-x-2 px-3 xl:px-4 py-2 mx-1 rounded-full text-sm font-medium transition-all duration-200",
+                      isActive ? "bg-primary shadow-lg shadow-primary/25" : "hover:text-white hover:bg-slate-700/50",
+                      isActive ? (isHome ? "text-primary-foreground" : "text-white") : "text-slate-300",
+                      isHome && "font-bold",
+                      overHero && !isActive && "home-header-ink"
+                    )}
                   >
                     <Icon size={20} />
                     <span>{item.name}</span>
@@ -319,14 +371,14 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false }
                     <Button
                       variant="ghost"
                       asChild
-                      className="h-11 rounded-full px-4"
+                      className={cn("h-11 rounded-full px-4", isHome && "font-bold", overHero && "home-header-ink")}
                     >
                       <Link href={loginHref(pathname)} onClick={handleSignIn}>
                         <LogIn size={18} className="mr-2" />
                         Sign In
                       </Link>
                     </Button>
-                    <Button asChild className="h-11 rounded-full px-4">
+                    <Button asChild className={cn("h-11 rounded-full px-4", isHome && "font-bold")}>
                       <Link href="/register">
                         <User size={18} className="mr-2" />
                         Sign Up
@@ -337,7 +389,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false }
               ) : checkingSession ? (
                 <div role="status" aria-label="Checking your session" className="hidden size-9 animate-pulse rounded-full bg-slate-700/60 sm:block" />
               ) : (
-                <Button variant="ghost" className="hidden min-h-11 sm:inline-flex" onClick={() => void retrySession()}>
+                <Button variant="ghost" className={cn("hidden min-h-11 sm:inline-flex", isHome && "font-bold")} onClick={() => void retrySession()}>
                   Try Again
                 </Button>
               )}

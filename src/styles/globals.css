@@ -393,6 +393,16 @@
   position: relative;
 }
 
+.home-header-ink {
+  color: #fff;
+  text-shadow: 0 1px 3px #020617, 0 0 2px #020617;
+}
+
+.home-header-ink[data-hero-tone="dark"] {
+  color: #08111d;
+  text-shadow: 0 1px 3px #fff, 0 0 2px #fff;
+}
+
 .nav-item::after {
   content: "";
   position: absolute;
