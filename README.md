@@ -75,7 +75,7 @@ The project is Firebase-first. Authentication, profiles, watch data, admin data,
 
 ### CineHub Mobile
 
-Open `/mobile` for the phone layout. It uses CineHub's web palette and catalog, with bottom navigation, swipeable shelves, and a compact **Continue watching** section. Movies, series, library, news, Admin, and Moderation use the same routes and data underneath.
+Open CineHub's normal URL on a phone to go straight to the dedicated `/mobile` layout. Direct links open the corresponding page on either layout, with tablets and computers using the responsive web layout. CineHub Mobile uses the same palette and catalog, with bottom navigation, swipeable shelves, and a compact **Continue watching** section.
 
 On the HTTPS deployment, use **Install CineHub**, or use Safari's **Add to Home Screen** or Chrome's install menu. For local testing on a phone connected to the same network, see [Test on a phone](./doc/setup.md#test-on-a-phone).
 

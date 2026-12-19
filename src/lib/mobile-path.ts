@@ -18,3 +18,13 @@ export function mobilePath(href: string) {
   if (/^\/blog\/[^/]+\/(?:images|cover)(?:\/|$)/.test(path)) return href;
   return MOBILE_ROOT + href;
 }
+
+export function webPath(path: string) {
+  if (!isMobilePath(path)) return path;
+
+  const suffix = path.slice(MOBILE_ROOT.length);
+  if (suffix === "" || suffix === "/" || suffix === "/home") return "/home";
+  if (suffix === "/account") return "/profile";
+  if (suffix === "/library") return "/watchlist";
+  return mobilePath(suffix) === path ? suffix : path;
+}

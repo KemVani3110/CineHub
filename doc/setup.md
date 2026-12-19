@@ -175,7 +175,7 @@ http://localhost:3000
 1. Connect the phone and development computer to the same Wi-Fi network.
 2. Find the computer's Wi-Fi IPv4 address. On Windows, run `ipconfig`.
 3. Build the app with `npm run build`. Then run `npm run start -- --hostname <wifi-ip> --port 3310`, replacing `<wifi-ip>` with that address.
-4. On the phone, open `http://<wifi-ip>:3310/mobile`. Open a released movie and a TV episode, then check the buttons and links under **Streaming servers**.
+4. On the phone, open `http://<wifi-ip>:3310/` and confirm it opens `/mobile` automatically. On a tablet or computer, confirm the same URL opens the responsive web layout. On the phone, open a released movie and a TV episode, then check the buttons and links under **Streaming servers**.
 5. Press Ctrl+C in the server terminal when you finish.
 
 Use the HTTPS deployment to verify PWA installation and Google sign-in on the phone.

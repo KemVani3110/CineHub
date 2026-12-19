@@ -400,7 +400,7 @@ const HeroSection = ({ onReady }: HeroSectionProps) => {
                 src={getImageUrl(item.backdrop_path || null, "original")}
                 alt=""
                 fill
-                className="pointer-events-none object-cover"
+                className={`pointer-events-none object-cover ${mobile ? "" : "object-top"}`}
                 priority={index === 0}
               />
               {/* Background Gradients */}
