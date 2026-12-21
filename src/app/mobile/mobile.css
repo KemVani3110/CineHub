@@ -284,7 +284,6 @@ body:has(.cine-mobile) { background: var(--bg-main); }
 .cine-mobile-hero-slide {
   position: relative;
   display: grid;
-  flex: 0 0 100%;
   min-width: 0;
   align-items: end;
   padding: clamp(8rem, 30vw, 13rem) var(--mobile-gutter) .75rem;

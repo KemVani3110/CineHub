@@ -52,42 +52,62 @@ function heroLogoUrl(path: string) {
 }
 
 interface HeroSectionProps {
+  initialHero?: WebHeroSeed;
   onReady?: () => void;
   onBackdropLoad?: (image: HTMLImageElement | null) => void;
   children?: React.ReactNode;
 }
 
+export type WebHeroSeed = {
+  movies: TMDBResponse<TMDBMovie>;
+  tv: TMDBResponse<TMDBTVShow>;
+  movieLogo?: string | null;
+  tvLogo?: string | null;
+};
+
 const webBackdropDuration = 0.48;
 
 type BackdropPreview = { path: string; opacity: number };
 
-function WebHeroBackdrop({
+function heroBackdropPath(item: TMDBMovie | TMDBTVShow | undefined, mobile: boolean) {
+  return item?.backdrop_path || (mobile ? item?.poster_path : null);
+}
+
+function HeroBackdrop({
   backdrop,
+  initialBackdrop,
   preview,
   ready,
+  mobile,
   reduceMotion,
   onBackdropLoad,
   onPresented,
 }: {
   backdrop: string | null | undefined;
+  initialBackdrop?: string | null;
   preview: BackdropPreview | null;
   ready: boolean;
+  mobile: boolean;
   reduceMotion: boolean | null;
   onBackdropLoad?: (image: HTMLImageElement | null) => void;
   onPresented: () => void;
 }) {
-  const [visible, setVisible] = useState<string | null>(null);
+  const [visible, setVisible] = useState<string | null>(initialBackdrop ?? null);
   const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
   const incomingImage = useRef<HTMLImageElement>(null);
+  const reportedImage = useRef<HTMLImageElement | null>(null);
   const duration = reduceMotion ? 0 : webBackdropDuration;
   const layers = [...new Set([visible, preview?.path, backdrop])].filter(
     (path): path is string => Boolean(path),
   );
 
   const reveal = useCallback((image: HTMLImageElement) => {
-    if (!ready || !backdrop || backdrop === visible || !image.naturalWidth) return;
-    setVisible(backdrop);
-    onBackdropLoad?.(image);
+    if (!ready || !backdrop || !image.naturalWidth) return;
+    if (backdrop !== visible) setVisible(backdrop);
+    if (onBackdropLoad && reportedImage.current !== image) {
+      reportedImage.current = image;
+      onBackdropLoad(image);
+    }
   }, [backdrop, onBackdropLoad, ready, visible]);
 
   useEffect(() => {
@@ -123,7 +143,7 @@ function WebHeroBackdrop({
             >
               <Image
                 ref={incoming ? incomingImage : undefined}
-                src={getImageUrl(path, "original")}
+                src={getImageUrl(path, mobile ? "w780" : "original")}
                 alt=""
                 fill
                 loading="eager"
@@ -134,14 +154,19 @@ function WebHeroBackdrop({
                   setVisible(null);
                   onBackdropLoad?.(null);
                 } : undefined}
-                sizes="100vw"
+                sizes={mobile ? "(max-width: 720px) 100vw, 720px" : "100vw"}
                 className="object-cover object-top"
               />
             </motion.div>
           );
         })}
       </AnimatePresence>
-      <div className="absolute inset-0" style={{ backgroundImage: webHeroShade }} />
+      {mobile ? (
+        <>
+          <div className="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/75 via-40% to-bg-main/20" />
+          <div className="absolute inset-0 bg-gradient-to-r from-bg-main/45 via-transparent to-transparent" />
+        </>
+      ) : <div className="absolute inset-0" style={{ backgroundImage: webHeroShade }} />}
     </>
   );
 }
@@ -259,14 +284,20 @@ const TV_CATEGORIES = [
 type MovieCategory = (typeof MOVIE_CATEGORIES)[number];
 type TVCategory = (typeof TV_CATEGORIES)[number];
 
-const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) => {
+const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSectionProps) => {
   const mobile = useMobileLayout();
+  const initialItem = initialHero?.movies.results?.[0];
   const reduceMotion = useReducedMotion();
   const router = useRouter();
   const carouselRef = useRef<HTMLDivElement>(null);
+  const mobileRailRef = useRef<HTMLDivElement>(null);
   const dragStartIndex = useRef<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [presentedSlide, setPresentedSlide] = useState<{ item: TMDBMovie | TMDBTVShow; logo: string | null }>();
+  const [presentedSlide, setPresentedSlide] = useState<{ item: TMDBMovie | TMDBTVShow; logo: string | null } | undefined>(() =>
+    initialItem && initialHero?.movieLogo !== undefined
+      ? { item: initialItem, logo: initialHero.movieLogo }
+      : undefined,
+  );
   const [preview, setPreview] = useState<BackdropPreview | null>(null);
   const [logoLoads, setLogoLoads] = useState<Record<string, ReturnType<typeof getHeroLogoEdge> | false>>({});
   const [logoWaitExpired, setLogoWaitExpired] = useState<string>();
@@ -314,6 +345,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       return fetchMovies("popular", 1);
     },
     enabled: activeTab === "movies",
+    initialData: selectedMovieCategory.key === "popular" && initialItem ? initialHero?.movies : undefined,
     placeholderData:
       selectedMovieCategory.key === "popular" ? FALLBACK_HERO_MOVIES : undefined,
     staleTime: 1000 * 60 * 5,
@@ -334,6 +366,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       return fetchTVShows("popular", 1);
     },
     enabled: activeTab === "tv",
+    initialData: selectedTVCategory.key === "popular" && initialHero?.tv.results?.length ? initialHero.tv : undefined,
     staleTime: 1000 * 60 * 5,
   });
 
@@ -341,15 +374,16 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   const items = useMemo(() => results?.slice(0, MAX_ITEMS) ?? [], [results]);
 
   const currentItem = items?.[currentIndex];
-  const displayItem = mobile ? currentItem : presentedSlide?.item;
+  const displayItem = presentedSlide?.item;
+  const initialWebTitle = !mobile && Boolean(initialItem && displayItem === initialItem);
   const displayTab = displayItem && "title" in displayItem ? "movies" : "tv";
   const displayTitle = displayItem && ("title" in displayItem ? displayItem.title : displayItem.name);
-  const backdrop = currentItem?.backdrop_path || (mobile ? currentItem?.poster_path : null);
+  const backdrop = heroBackdropPath(currentItem, mobile);
   const isUsingPlaceholder =
     activeTab === "movies" && Boolean(isMoviesPlaceholder);
 
   const logoKey = currentItem && `${"title" in currentItem ? "movie" : "tv"}:${currentItem.id}`;
-  const logoCandidates = mobile || !currentItem ? [] : [...new Set([
+  const logoCandidates = !currentItem ? [] : [...new Set([
     currentItem,
     items[(currentIndex + 1) % items.length],
     items[(currentIndex - 1 + items.length) % items.length],
@@ -360,14 +394,19 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       return {
         queryKey: ["hero-title-logo", type, item.id],
         queryFn: () => fetchTitleLogo(type, item.id),
+        initialData: type === "movie" && item.id === initialItem?.id
+          ? initialHero?.movieLogo
+          : type === "tv" && item.id === initialHero?.tv.results?.[0]?.id
+            ? initialHero?.tvLogo
+            : undefined,
         staleTime: 1000 * 60 * 30,
         retry: false,
       };
     }),
   });
   const selectedLogo = logoQueries[0];
-  const pendingLogos = [...new Set(logoQueries.map((query) => query.data))]
-    .filter((path): path is string => typeof path === "string" && logoLoads[path] === undefined);
+  const pendingLogos = [...new Set([initialHero?.tvLogo, ...logoQueries.map((query) => query.data)])]
+    .filter((path): path is string => typeof path === "string" && path !== presentedSlide?.logo && logoLoads[path] === undefined);
   const logoPath = presentedSlide?.logo;
   const requestedLogo = selectedLogo?.data;
   let readyLogo: string | null | undefined;
@@ -380,10 +419,10 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   }
 
   useEffect(() => {
-    if (mobile || !logoKey || readyLogo !== undefined) return;
+    if (!logoKey || readyLogo !== undefined) return;
     const timer = window.setTimeout(() => setLogoWaitExpired(logoKey), 2400);
     return () => window.clearTimeout(timer);
-  }, [logoKey, mobile, readyLogo]);
+  }, [logoKey, readyLogo]);
 
   const { data: movieGenres } = useQuery({
     queryKey: ["movieGenres"],
@@ -440,7 +479,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   }, [emblaApi, onSelect]);
 
   useEffect(() => {
-    if (!emblaApi || mobile || reduceMotion || items.length < 2) return;
+    if (!emblaApi || reduceMotion || items.length < 2) return;
 
     const start = () => {
       dragStartIndex.current = emblaApi.selectedScrollSnap();
@@ -454,7 +493,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
 
       const offset = (slide.left - viewport.left) / viewport.width;
       const step = offset < 0 ? 1 : -1;
-      const path = items[(index + step + items.length) % items.length]?.backdrop_path;
+      const path = heroBackdropPath(items[(index + step + items.length) % items.length], mobile);
       const opacity = Math.min(0.8, Math.round(Math.abs(offset) * 100) / 100);
       setPreview((previous) => {
         if (!path || opacity < 0.02) return null;
@@ -465,7 +504,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       const index = dragStartIndex.current;
       const selectedIndex = emblaApi.selectedScrollSnap();
       dragStartIndex.current = null;
-      setPreview((previous) => previous && selectedIndex !== index && previous.path === items[selectedIndex]?.backdrop_path
+      setPreview((previous) => previous && selectedIndex !== index && previous.path === heroBackdropPath(items[selectedIndex], mobile)
         ? previous
         : null);
     };
@@ -492,6 +531,19 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       onReady?.();
     }
   }, [currentItem, isUsingPlaceholder, onReady]);
+
+  useEffect(() => {
+    const rail = mobileRailRef.current;
+    const selected = rail?.querySelector('button[aria-current="true"]');
+    if (!rail || !selected) return;
+
+    const area = rail.getBoundingClientRect();
+    const thumbnail = selected.getBoundingClientRect();
+    const offset = thumbnail.left < area.left
+      ? thumbnail.left - area.left - 8
+      : Math.max(0, thumbnail.right - area.right + 8);
+    if (offset) rail.scrollBy({ left: offset, behavior: reduceMotion ? "instant" : "smooth" });
+  }, [currentIndex, items, reduceMotion]);
 
   const formatDate = (dateString: string | undefined) => {
     if (!dateString) return "Coming Soon";
@@ -568,7 +620,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   }
 
   const contentVariants = {
-    hidden: { opacity: 0, x: mobile ? -48 : -22, transition: { duration: 0 } },
+    hidden: { opacity: 0, x: mobile ? -14 : -22, transition: { duration: 0 } },
     visible: {
       opacity: 1,
       x: 0,
@@ -580,7 +632,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
     },
   };
 
-  const renderMobileSlide = (item: TMDBMovie | TMDBTVShow, index: number) => {
+  const renderMobileSlide = (item: TMDBMovie | TMDBTVShow) => {
     const movie = "title" in item;
     const title = movie ? item.title : item.name;
     const date = movie ? item.release_date : item.first_air_date;
@@ -588,18 +640,30 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
     const watchHref = movie ? `/watch-movie/${item.id}` : `/watch-tv/${item.id}/season/1/episode/1`;
 
     return (
-      <article key={item.id} className="cine-mobile-hero-slide" inert={index !== currentIndex}>
+      <article key={item.id} className="cine-mobile-hero-slide">
         <motion.div
           className="cine-mobile-hero-copy"
           variants={contentVariants}
-          initial={false}
-          animate={reduceMotion || index === currentIndex ? "visible" : "hidden"}
+          initial="hidden"
+          animate="visible"
         >
-          <h1>{title}</h1>
+          {logoPath ? (
+            <div aria-hidden="true" className="relative h-16 w-full max-w-56">
+              <Image
+                src={heroLogoUrl(logoPath)}
+                alt=""
+                fill
+                sizes={heroLogoSizes}
+                loading="eager"
+                data-logo-edge={logoLoads[logoPath] || "mixed"}
+                className="home-hero-logo object-contain object-left-bottom"
+              />
+            </div>
+          ) : <h1>{title}</h1>}
           <ul className="cine-mobile-hero-meta" aria-label="Title information">
             {item.vote_average > 0 && <li><Star size={14} className="fill-current text-warning" aria-hidden="true" />{item.vote_average.toFixed(1)}</li>}
             <li>{formatDate(date)}</li>
-            {getGenreNames(item.genre_ids).map((genre) => <li key={genre}>{genre}</li>)}
+            {getGenreNames(item.genre_ids, movie ? "movies" : "tv").map((genre) => <li key={genre}>{genre}</li>)}
           </ul>
           {item.overview && <p className="line-clamp-2">{item.overview}</p>}
           <div className="cine-mobile-hero-links">
@@ -674,23 +738,31 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
       <div className="relative z-10 h-full flex items-end">
         <motion.div
           variants={contentVariants}
-          initial="hidden"
+          initial={initialWebTitle ? false : "hidden"}
           animate="visible"
           exit="hidden"
           className={`w-full ${webHeroContent}`}
         >
           <div className="max-w-xl">
             <div aria-hidden="true" className="mb-4 flex min-h-15 items-end sm:min-h-20 xl:min-h-28">
-              {logoPath ? (
+              {logoPath && logoLoads[logoPath] !== false ? (
                 <div className="relative h-15 w-full max-w-72 sm:h-20 lg:max-w-96 xl:h-28">
                   <Image
                     src={heroLogoUrl(logoPath)}
                     alt=""
                     fill
                     sizes={heroLogoSizes}
-                    loading="eager"
+                    priority={initialWebTitle}
+                    loading={initialWebTitle ? undefined : "eager"}
                     data-logo-edge={logoLoads[logoPath] || "mixed"}
                     className="home-hero-logo object-contain object-left-bottom"
+                    onLoad={(event) => {
+                      if (logoLoads[logoPath] === undefined) {
+                        const edge = getHeroLogoEdge(event.currentTarget);
+                        setLogoLoads((previous) => ({ ...previous, [logoPath]: edge }));
+                      }
+                    }}
+                    onError={() => setLogoLoads((previous) => ({ ...previous, [logoPath]: false }))}
                   />
                 </div>
               ) : (
@@ -809,11 +881,14 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
 
   const carousel = (
     <div ref={carouselRef} className="relative">
-      <div className={mobile ? "overflow-hidden" : `embla relative overflow-hidden touch-pan-y ${webHeroHeight}`} ref={emblaRef}>
+      <div className={mobile ? "relative overflow-hidden touch-pan-y touch-pinch-zoom" : `embla relative overflow-hidden touch-pan-y ${webHeroHeight}`} ref={emblaRef}>
         {mobile ? (
-          <div className="flex touch-pan-y touch-pinch-zoom">
-            {items.map(renderMobileSlide)}
-          </div>
+          <>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex">
+              {items.map((item) => <div key={item.id} className="min-w-0 flex-[0_0_100%]" />)}
+            </div>
+            {displayItem && renderMobileSlide(displayItem)}
+          </>
         ) : (
           <>
             <div aria-hidden="true" className="embla__container pointer-events-none flex h-full">
@@ -822,7 +897,7 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
             {displayItem && renderWebSlide(displayItem)}
           </>
         )}
-        {mobile && items.length === 0 && (
+        {mobile && !displayItem && (
           <div className="cine-mobile-hero-loading">
             <MobileSkeleton variant="frame" label="Loading featured titles" />
           </div>
@@ -948,14 +1023,16 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
         </Button>
       </div>
 
-      <div className={mobile ? "contents" : "pointer-events-none mx-auto max-w-4xl px-4 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-8 xl:z-20 xl:max-w-[94rem] xl:px-12"}>
-        {!mobile && displayTitle && (
+      <div className={mobile ? "relative" : "pointer-events-none mx-auto max-w-4xl px-4 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-8 xl:z-20 xl:max-w-[94rem] xl:px-12"}>
+        {displayTitle && (!mobile || logoPath) && (
           <motion.h1
             key={displayTitle}
             variants={contentVariants}
-            initial="hidden"
+            initial={initialWebTitle ? false : "hidden"}
             animate="visible"
-            className="mb-2 ml-auto max-w-xl text-right text-balance text-lg font-semibold leading-tight text-white [text-shadow:0_1px_6px_var(--bg-main)] sm:text-xl xl:text-2xl"
+            className={mobile
+              ? "mb-1 px-[var(--mobile-gutter)] text-right text-sm font-semibold leading-snug text-white [text-shadow:0_1px_6px_var(--bg-main)]"
+              : "mb-2 ml-auto max-w-xl text-right text-balance text-lg font-semibold leading-tight text-white [text-shadow:0_1px_6px_var(--bg-main)] sm:text-xl xl:text-2xl"}
           >
             {displayTitle}
           </motion.h1>
@@ -963,8 +1040,9 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
         <div
           role="group"
           aria-label="Featured titles"
+          ref={mobile ? mobileRailRef : undefined}
           className={`grid py-1 ${mobile
-            ? "grid-cols-10 gap-1 px-[max(.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] min-[420px]:gap-1.5"
+            ? "grid-flow-col auto-cols-[clamp(3.25rem,17vw,4.25rem)] gap-2 overflow-x-auto overscroll-x-contain px-[max(.5rem,env(safe-area-inset-left),env(safe-area-inset-right))]"
             : "pointer-events-auto grid-cols-3 gap-3 min-[416px]:grid-cols-4 sm:grid-cols-5 xl:grid-cols-10"
           }`}
         >
@@ -1027,43 +1105,16 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
         </div>
       )}
       <div aria-hidden="true" className="home-hero-backdrop pointer-events-none absolute inset-0 overflow-hidden">
-        {mobile ? (
-          <>
-            <AnimatePresence initial={false}>
-              {backdrop && (
-                <motion.div
-                  key={backdrop}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0, transition: { duration: 0, delay: reduceMotion ? 0 : 0.3 } }}
-                  transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeInOut" }}
-                  className="absolute inset-0"
-                >
-                  <Image
-                    src={getImageUrl(backdrop, "w780")}
-                    alt=""
-                    fill
-                    priority={currentIndex === 0}
-                    loading="eager"
-                    sizes="(max-width: 720px) 100vw, 720px"
-                    className="object-cover object-top"
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-            <div className="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/75 via-40% to-bg-main/20" />
-            <div className="absolute inset-0 bg-gradient-to-r from-bg-main/45 via-transparent to-transparent" />
-          </>
-        ) : (
-          <WebHeroBackdrop
-            backdrop={backdrop}
-            preview={preview}
-            ready={readyLogo !== undefined}
-            reduceMotion={reduceMotion}
-            onBackdropLoad={onBackdropLoad}
-            onPresented={presentCurrentItem}
-          />
-        )}
+        <HeroBackdrop
+          backdrop={backdrop}
+          initialBackdrop={initialWebTitle ? initialItem?.backdrop_path : undefined}
+          preview={preview}
+          ready={readyLogo !== undefined}
+          mobile={mobile}
+          reduceMotion={reduceMotion}
+          onBackdropLoad={mobile ? undefined : onBackdropLoad}
+          onPresented={presentCurrentItem}
+        />
       </div>
       {carousel}
       {children && <div className="relative">{children}</div>}
