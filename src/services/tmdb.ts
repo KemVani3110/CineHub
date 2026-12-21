@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { TMDBMovie, TMDBMovieDetails, TMDBResponse, TMDBTVDetails, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre, TMDBSearchResult } from '@/types/tmdb';
+import { TMDBMovie, TMDBMovieDetails, TMDBResponse, TMDBTVDetails, TMDBTVShow, TMDBDiscoverMovieParams, TMDBDiscoverTVParams, TMDBGenre, TMDBSearchResult, TMDBImages } from '@/types/tmdb';
 
 export type TMDBMovieListType = 'popular' | 'top_rated' | 'now_playing' | 'upcoming';
 export type TMDBTVListType = 'popular' | 'top_rated' | 'on_the_air';
@@ -173,6 +173,14 @@ export const getImageUrl = (path: string | null, size: 'w300' | 'w342' | 'w500' 
   if (!path) return '/images/no-poster.jpg';
   return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
 };
+
+export async function fetchTitleLogo(type: 'movie' | 'tv', id: number) {
+  const { data } = await cachedTmdbGet<TMDBImages>(`/${type}/${id}/images`, {
+    params: { include_image_language: 'en,null' },
+  });
+  const logos = data.logos ?? [];
+  return logos.find((logo) => logo.iso_639_1 === 'en')?.file_path ?? logos[0]?.file_path ?? null;
+}
 
 const emptyCredits = { cast: [], crew: [] };
 const emptyListResponse = { page: 1, results: [], total_pages: 0, total_results: 0 };

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Image from "next/image";
 import {
   Play,
@@ -13,7 +13,7 @@ import {
   Shuffle,
 } from "lucide-react";
 import Link, { useAppRouter as useRouter, useMobileLayout } from "@/components/mobile/MobileNavigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import {
   fetchMovies,
   fetchTVShows,
@@ -21,6 +21,7 @@ import {
   fetchTrendingTVShows,
   getImageUrl,
   fetchGenres,
+  fetchTitleLogo,
   fetchMovieDetails,
   fetchTVShowDetails,
 } from "@/services/tmdb";
@@ -37,18 +38,112 @@ import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
 import { isFutureDate } from "@/lib/trailer-utils";
 import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
-import { webHeroShade } from "@/lib/hero-backdrop";
+import { getHeroLogoEdge, webHeroShade } from "@/lib/hero-backdrop";
 
 const MAX_ITEMS = 10;
 const webHeroHeight = "h-[clamp(26rem,58svh,38rem)] sm:h-[clamp(31rem,65svh,42rem)] xl:h-[clamp(41rem,84svh,57rem)]";
 const webHeroControls = "top-24 md:top-30";
 const webHeroTabs = "mx-auto flex max-w-4xl flex-wrap gap-2 px-4 pb-2 sm:gap-3 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-32 xl:z-20 xl:max-w-[94rem] xl:px-12 xl:pb-0";
 const webHeroContent = "p-4 sm:p-6 md:px-8 lg:px-12 xl:pb-46 2xl:px-16";
+const heroLogoSizes = "(min-width: 1024px) 384px, 288px";
+
+function heroLogoUrl(path: string) {
+  return getImageUrl(path, path.endsWith(".svg") ? "original" : "w500");
+}
 
 interface HeroSectionProps {
   onReady?: () => void;
-  onBackdropLoad?: (image: HTMLImageElement) => void;
+  onBackdropLoad?: (image: HTMLImageElement | null) => void;
   children?: React.ReactNode;
+}
+
+const webBackdropDuration = 0.48;
+
+type BackdropPreview = { path: string; opacity: number };
+
+function WebHeroBackdrop({
+  backdrop,
+  preview,
+  ready,
+  reduceMotion,
+  onBackdropLoad,
+  onPresented,
+}: {
+  backdrop: string | null | undefined;
+  preview: BackdropPreview | null;
+  ready: boolean;
+  reduceMotion: boolean | null;
+  onBackdropLoad?: (image: HTMLImageElement | null) => void;
+  onPresented: () => void;
+}) {
+  const [visible, setVisible] = useState<string | null>(null);
+  const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
+  const incomingImage = useRef<HTMLImageElement>(null);
+  const duration = reduceMotion ? 0 : webBackdropDuration;
+  const layers = [...new Set([visible, preview?.path, backdrop])].filter(
+    (path): path is string => Boolean(path),
+  );
+
+  const reveal = useCallback((image: HTMLImageElement) => {
+    if (!ready || !backdrop || backdrop === visible || !image.naturalWidth) return;
+    setVisible(backdrop);
+    onBackdropLoad?.(image);
+  }, [backdrop, onBackdropLoad, ready, visible]);
+
+  useEffect(() => {
+    if (!backdrop) {
+      setVisible(null);
+      onBackdropLoad?.(null);
+      return;
+    }
+    const image = incomingImage.current;
+    if (image?.complete) reveal(image);
+  }, [backdrop, onBackdropLoad, reveal]);
+
+  useEffect(() => {
+    if (ready && (!backdrop || visible === backdrop || failedBackdrop === backdrop)) onPresented();
+  }, [backdrop, failedBackdrop, onPresented, ready, visible]);
+
+  return (
+    <>
+      <AnimatePresence initial={false}>
+        {layers.map((path) => {
+          const showing = path === visible;
+          const incoming = path === backdrop;
+          const previewing = path === preview?.path && !showing;
+
+          return (
+            <motion.div
+              key={path}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: showing ? 1 : previewing ? preview.opacity : 0 }}
+              exit={{ opacity: showing ? 1 : 0, transition: { duration: showing ? 0 : Math.min(duration, 0.18), delay: showing ? duration : 0 } }}
+              transition={{ duration: previewing ? 0 : duration, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute inset-0"
+            >
+              <Image
+                ref={incoming ? incomingImage : undefined}
+                src={getImageUrl(path, "original")}
+                alt=""
+                fill
+                loading="eager"
+                fetchPriority={visible ? "auto" : "high"}
+                onLoad={incoming ? (event) => reveal(event.currentTarget) : undefined}
+                onError={incoming ? () => {
+                  setFailedBackdrop(path);
+                  setVisible(null);
+                  onBackdropLoad?.(null);
+                } : undefined}
+                sizes="100vw"
+                className="object-cover object-top"
+              />
+            </motion.div>
+          );
+        })}
+      </AnimatePresence>
+      <div className="absolute inset-0" style={{ backgroundImage: webHeroShade }} />
+    </>
+  );
 }
 
 const FALLBACK_HERO_MOVIES: TMDBResponse<TMDBMovie> = {
@@ -169,7 +264,12 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   const reduceMotion = useReducedMotion();
   const router = useRouter();
   const carouselRef = useRef<HTMLDivElement>(null);
+  const dragStartIndex = useRef<number | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [presentedSlide, setPresentedSlide] = useState<{ item: TMDBMovie | TMDBTVShow; logo: string | null }>();
+  const [preview, setPreview] = useState<BackdropPreview | null>(null);
+  const [logoLoads, setLogoLoads] = useState<Record<string, ReturnType<typeof getHeroLogoEdge> | false>>({});
+  const [logoWaitExpired, setLogoWaitExpired] = useState<string>();
   const [activeTab, setActiveTab] = useState<"movies" | "tv">("movies");
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: true,
@@ -237,12 +337,53 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
     staleTime: 1000 * 60 * 5,
   });
 
-  const items = (activeTab === "movies" ? moviesData?.results : tvData?.results)?.slice(0, MAX_ITEMS) ?? [];
+  const results = activeTab === "movies" ? moviesData?.results : tvData?.results;
+  const items = useMemo(() => results?.slice(0, MAX_ITEMS) ?? [], [results]);
 
   const currentItem = items?.[currentIndex];
+  const displayItem = mobile ? currentItem : presentedSlide?.item;
+  const displayTab = displayItem && "title" in displayItem ? "movies" : "tv";
+  const displayTitle = displayItem && ("title" in displayItem ? displayItem.title : displayItem.name);
   const backdrop = currentItem?.backdrop_path || (mobile ? currentItem?.poster_path : null);
   const isUsingPlaceholder =
     activeTab === "movies" && Boolean(isMoviesPlaceholder);
+
+  const logoKey = currentItem && `${"title" in currentItem ? "movie" : "tv"}:${currentItem.id}`;
+  const logoCandidates = mobile || !currentItem ? [] : [...new Set([
+    currentItem,
+    items[(currentIndex + 1) % items.length],
+    items[(currentIndex - 1 + items.length) % items.length],
+  ])];
+  const logoQueries = useQueries({
+    queries: logoCandidates.map((item) => {
+      const type = "title" in item ? "movie" : "tv";
+      return {
+        queryKey: ["hero-title-logo", type, item.id],
+        queryFn: () => fetchTitleLogo(type, item.id),
+        staleTime: 1000 * 60 * 30,
+        retry: false,
+      };
+    }),
+  });
+  const selectedLogo = logoQueries[0];
+  const pendingLogos = [...new Set(logoQueries.map((query) => query.data))]
+    .filter((path): path is string => typeof path === "string" && logoLoads[path] === undefined);
+  const logoPath = presentedSlide?.logo;
+  const requestedLogo = selectedLogo?.data;
+  let readyLogo: string | null | undefined;
+  if (presentedSlide && presentedSlide.item === currentItem) {
+    readyLogo = presentedSlide.logo;
+  } else if (requestedLogo && logoLoads[requestedLogo] !== undefined) {
+    readyLogo = logoLoads[requestedLogo] ? requestedLogo : null;
+  } else if (requestedLogo === null || selectedLogo?.isError || (logoKey && logoKey === logoWaitExpired)) {
+    readyLogo = null;
+  }
+
+  useEffect(() => {
+    if (mobile || !logoKey || readyLogo !== undefined) return;
+    const timer = window.setTimeout(() => setLogoWaitExpired(logoKey), 2400);
+    return () => window.clearTimeout(timer);
+  }, [logoKey, mobile, readyLogo]);
 
   const { data: movieGenres } = useQuery({
     queryKey: ["movieGenres"],
@@ -260,13 +401,19 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
 
   // Fetch detailed information for the current item
   const { data: currentItemDetails } = useQuery({
-    queryKey: [activeTab, currentItem?.id, "details"],
+    queryKey: [displayTab, displayItem?.id, "details"],
     queryFn: () =>
-      activeTab === "movies"
-        ? fetchMovieDetails(currentItem?.id as number)
-        : fetchTVShowDetails(currentItem?.id as number),
-    enabled: !!currentItem?.id && !isUsingPlaceholder,
+      displayTab === "movies"
+        ? fetchMovieDetails(displayItem?.id as number)
+        : fetchTVShowDetails(displayItem?.id as number),
+    enabled: !!displayItem?.id && !isUsingPlaceholder,
   });
+
+  const presentCurrentItem = useCallback(() => {
+    if (!currentItem || readyLogo === undefined) return;
+    setPresentedSlide((previous) => previous?.item === currentItem ? previous : { item: currentItem, logo: readyLogo });
+    if (dragStartIndex.current === null) setPreview(null);
+  }, [currentItem, readyLogo]);
 
   const scrollPrev = useCallback(() => {
     emblaApi?.scrollPrev(true);
@@ -293,9 +440,47 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   }, [emblaApi, onSelect]);
 
   useEffect(() => {
+    if (!emblaApi || mobile || reduceMotion || items.length < 2) return;
+
+    const start = () => {
+      dragStartIndex.current = emblaApi.selectedScrollSnap();
+    };
+    const move = () => {
+      const index = dragStartIndex.current;
+      if (index === null) return;
+      const viewport = emblaApi.rootNode().getBoundingClientRect();
+      const slide = emblaApi.slideNodes()[index]?.getBoundingClientRect();
+      if (!slide || !viewport.width) return;
+
+      const offset = (slide.left - viewport.left) / viewport.width;
+      const step = offset < 0 ? 1 : -1;
+      const path = items[(index + step + items.length) % items.length]?.backdrop_path;
+      const opacity = Math.min(0.8, Math.round(Math.abs(offset) * 100) / 100);
+      setPreview((previous) => {
+        if (!path || opacity < 0.02) return null;
+        return previous?.path === path && previous.opacity === opacity ? previous : { path, opacity };
+      });
+    };
+    const stop = () => {
+      const index = dragStartIndex.current;
+      const selectedIndex = emblaApi.selectedScrollSnap();
+      dragStartIndex.current = null;
+      setPreview((previous) => previous && selectedIndex !== index && previous.path === items[selectedIndex]?.backdrop_path
+        ? previous
+        : null);
+    };
+
+    emblaApi.on("pointerDown", start).on("scroll", move).on("pointerUp", stop);
+    return () => {
+      dragStartIndex.current = null;
+      emblaApi.off("pointerDown", start).off("scroll", move).off("pointerUp", stop);
+    };
+  }, [emblaApi, items, mobile, reduceMotion]);
+
+  useEffect(() => {
     if (mobile || !emblaApi || items.length < 2) return;
     const timer = window.setInterval(() => {
-      if (!document.hidden && !carouselRef.current?.querySelector(":focus-visible")) {
+      if (!document.hidden && dragStartIndex.current === null && !carouselRef.current?.querySelector(":focus-visible")) {
         scrollNext();
       }
     }, 8000);
@@ -325,8 +510,8 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
     }
   };
 
-  const getGenreNames = (genreIds: number[]) => {
-    const genres = activeTab === "movies" ? movieGenres : tvGenres;
+  const getGenreNames = (genreIds: number[], tab = activeTab) => {
+    const genres = tab === "movies" ? movieGenres : tvGenres;
     return (
       genreIds
         ?.slice(0, 2)
@@ -383,12 +568,13 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
   }
 
   const contentVariants = {
-    hidden: { opacity: 0, x: -48, transition: { duration: 0 } },
+    hidden: { opacity: 0, x: mobile ? -48 : -22, transition: { duration: 0 } },
     visible: {
       opacity: 1,
       x: 0,
       transition: {
         duration: reduceMotion ? 0 : 0.5,
+        delay: reduceMotion || mobile ? 0 : 0.1,
         ease: "easeOut" as const,
       },
     },
@@ -431,191 +617,211 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
     );
   };
 
-  const carousel = (
-    <div ref={carouselRef} className="relative">
-      <div className={mobile ? "overflow-hidden" : `embla overflow-hidden ${webHeroHeight}`} ref={emblaRef}>
-        <div className={mobile ? "flex touch-pan-y touch-pinch-zoom" : "embla__container flex h-full"}>
-          {mobile ? items.map(renderMobileSlide) : items.map((item, index) => (
-            <div
-              key={item.id}
-              className="embla__slide flex-[0_0_100%] min-w-0 relative h-full group overflow-hidden"
-            >
-              {/* Play Button */}
-              <div className="home-hero-actions absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
-                {/* Outer Ring - Subtle Breathing */}
-                <div className="absolute inset-0 w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-gradient-to-br from-cinehub-accent/10 via-slate-400/10 to-cinehub-accent/15 animate-pulse -translate-x-1/2 -translate-y-1/2 left-1/2 top-1/2" />
+  const renderWebSlide = (item: TMDBMovie | TMDBTVShow) => (
+    <div
+      key={item.id}
+      className="group absolute inset-0 overflow-hidden"
+    >
+      {/* Play Button */}
+      <div className="home-hero-actions absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all duration-300">
+        {/* Outer Ring - Subtle Breathing */}
+        <div className="absolute inset-0 w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-gradient-to-br from-cinehub-accent/10 via-slate-400/10 to-cinehub-accent/15 animate-pulse -translate-x-1/2 -translate-y-1/2 left-1/2 top-1/2" />
 
-                <Button
-                  aria-label="View featured title details"
-                  onClick={() =>
-                    router.push(
-                      `/${activeTab === "movies" ? "movie" : "tv"}/${item.id}`
-                    )
-                  }
-                  className="relative w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-slate-700 via-cinehub-accent to-slate-800 hover:from-cinehub-accent hover:via-slate-600 hover:to-cinehub-accent-hover text-white rounded-full transition-all duration-400 hover:scale-110 cursor-pointer shadow-xl backdrop-blur-sm overflow-hidden group/btn border border-slate-300/20 hover:border-cinehub-accent/50"
-                >
-                  {/* Dual Color Inner Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-br from-cinehub-accent/30 via-slate-600/20 to-cinehub-accent-hover/30 rounded-full transition-opacity duration-400 group-hover/btn:opacity-80" />
+        <Button
+          aria-label="View featured title details"
+          onClick={() =>
+            router.push(
+              `/${displayTab === "movies" ? "movie" : "tv"}/${item.id}`
+            )
+          }
+          className="relative w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-slate-700 via-cinehub-accent to-slate-800 hover:from-cinehub-accent hover:via-slate-600 hover:to-cinehub-accent-hover text-white rounded-full transition-all duration-400 hover:scale-110 cursor-pointer shadow-xl backdrop-blur-sm overflow-hidden group/btn border border-slate-300/20 hover:border-cinehub-accent/50"
+        >
+          {/* Dual Color Inner Overlay */}
+          <div className="absolute inset-0 bg-gradient-to-br from-cinehub-accent/30 via-slate-600/20 to-cinehub-accent-hover/30 rounded-full transition-opacity duration-400 group-hover/btn:opacity-80" />
 
-                  {/* Refined Shimmer */}
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-800 rounded-full" />
+          {/* Refined Shimmer */}
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/25 to-transparent translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-800 rounded-full" />
 
-                  {/* Play Icon - Cleaner Animation */}
-                  <div className="relative flex items-center justify-center">
-                    <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current transition-all duration-400 group-hover/btn:scale-115 group-hover/btn:translate-x-0.5 drop-shadow-md" />
-                  </div>
+          {/* Play Icon - Cleaner Animation */}
+          <div className="relative flex items-center justify-center">
+            <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current transition-all duration-400 group-hover/btn:scale-115 group-hover/btn:translate-x-0.5 drop-shadow-md" />
+          </div>
 
-                  {/* Dual Color Glow */}
-                  <div className="absolute inset-0 rounded-full bg-gradient-to-br from-cinehub-accent/30 via-slate-400/20 to-cinehub-accent-hover/30 blur-lg scale-0 group-hover/btn:scale-125 transition-all duration-400" />
+          {/* Dual Color Glow */}
+          <div className="absolute inset-0 rounded-full bg-gradient-to-br from-cinehub-accent/30 via-slate-400/20 to-cinehub-accent-hover/30 blur-lg scale-0 group-hover/btn:scale-125 transition-all duration-400" />
 
-                  {/* Subtle Inner Light */}
-                  <div className="absolute inset-1 rounded-full bg-gradient-to-br from-cinehub-accent/15 via-slate-300/10 to-cinehub-accent/20 scale-0 group-hover/btn:scale-100 transition-all duration-300" />
+          {/* Subtle Inner Light */}
+          <div className="absolute inset-1 rounded-full bg-gradient-to-br from-cinehub-accent/15 via-slate-300/10 to-cinehub-accent/20 scale-0 group-hover/btn:scale-100 transition-all duration-300" />
 
-                  {/* Clean Border Effect */}
-                  <div className="absolute inset-0 rounded-full border border-cinehub-accent/30 scale-100 group-hover/btn:scale-110 opacity-0 group-hover/btn:opacity-100 transition-all duration-400" />
-                </Button>
+          {/* Clean Border Effect */}
+          <div className="absolute inset-0 rounded-full border border-cinehub-accent/30 scale-100 group-hover/btn:scale-110 opacity-0 group-hover/btn:opacity-100 transition-all duration-400" />
+        </Button>
 
-                {/* Minimal Floating Dots */}
-                <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-400">
-                  <div
-                    className="absolute w-0.5 h-0.5 bg-cinehub-accent rounded-full animate-ping"
-                    style={{ top: "25%", left: "75%", animationDelay: "0s" }}
-                  />
-                  <div
-                    className="absolute w-0.5 h-0.5 bg-slate-300 rounded-full animate-ping"
-                    style={{ top: "75%", left: "25%", animationDelay: "0.7s" }}
+        {/* Minimal Floating Dots */}
+        <div className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-400">
+          <div
+            className="absolute w-0.5 h-0.5 bg-cinehub-accent rounded-full animate-ping"
+            style={{ top: "25%", left: "75%", animationDelay: "0s" }}
+          />
+          <div
+            className="absolute w-0.5 h-0.5 bg-slate-300 rounded-full animate-ping"
+            style={{ top: "75%", left: "25%", animationDelay: "0.7s" }}
+          />
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10 h-full flex items-end">
+        <motion.div
+          variants={contentVariants}
+          initial="hidden"
+          animate="visible"
+          exit="hidden"
+          className={`w-full ${webHeroContent}`}
+        >
+          <div className="max-w-xl">
+            <div aria-hidden="true" className="mb-4 flex min-h-15 items-end sm:min-h-20 xl:min-h-28">
+              {logoPath ? (
+                <div className="relative h-15 w-full max-w-72 sm:h-20 lg:max-w-96 xl:h-28">
+                  <Image
+                    src={heroLogoUrl(logoPath)}
+                    alt=""
+                    fill
+                    sizes={heroLogoSizes}
+                    loading="eager"
+                    data-logo-edge={logoLoads[logoPath] || "mixed"}
+                    className="home-hero-logo object-contain object-left-bottom"
                   />
                 </div>
-              </div>
-
-              {/* Content */}
-              <div className="relative z-10 h-full flex items-end">
-                <motion.div
-                  variants={contentVariants}
-                  initial={false}
-                  animate={reduceMotion || index === currentIndex ? "visible" : "hidden"}
-                  exit="hidden"
-                  className={`w-full ${webHeroContent}`}
-                >
-                  <div className="max-w-xl">
-                    {/* Title */}
-                    <motion.div
-                      className="mb-3 sm:mb-4"
-                    >
-                      <h1 className="text-balance text-2xl font-bold leading-tight tracking-tight text-white drop-shadow-lg sm:text-3xl lg:text-4xl 2xl:text-[2.75rem]">
-                        {activeTab === "movies"
-                          ? (item as TMDBMovie).title
-                          : (item as TMDBTVShow).name}
-                      </h1>
-                    </motion.div>
-
-                    {/* Metadata Row */}
-                    <motion.div
-                      className="flex flex-wrap items-center gap-2 sm:gap-3 lg:gap-4 mb-3 sm:mb-4"
-                    >
-                      {/*  Rating */}
-                      <motion.div
-                        className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-warning/20 via-warning/10 to-warning/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-warning/30 transition-colors duration-300 group"
-                      >
-                        <Star className="w-3 h-3 sm:w-4 sm:h-4 text-warning fill-current" />
-                        <span className="text-white font-semibold text-xs sm:text-sm lg:text-base">
-                          {item.vote_average.toFixed(1)}
-                        </span>
-                      </motion.div>
-
-                      {/*  Release Date */}
-                      <motion.div
-                        className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-cinehub-accent/20 via-cinehub-accent/10 to-cinehub-accent/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-cinehub-accent/30 transition-colors duration-300 group"
-                      >
-                        <Calendar className="w-3 h-3 sm:w-4 sm:h-4 text-cinehub-accent" />
-                        <span className="text-white font-medium text-xs sm:text-sm">
-                          {formatDate(
-                            activeTab === "movies"
-                              ? (item as TMDBMovie).release_date
-                              : (item as TMDBTVShow).first_air_date
-                          )}
-                        </span>
-                      </motion.div>
-
-                      {/*  Runtime */}
-                      <motion.div
-                        className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-slate-600/20 via-slate-500/10 to-slate-600/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-slate-400/30 transition-colors duration-300 group"
-                      >
-                        <Clock className="w-3 h-3 sm:w-4 sm:h-4 text-slate-300" />
-                        <span className="text-white font-medium text-xs sm:text-sm">
-                          {activeTab === "movies"
-                            ? `${
-                                (currentItemDetails as TMDBMovieDetails)
-                                  ?.runtime || 0
-                              } min`
-                            : (() => {
-                                const tvDetails =
-                                  currentItemDetails as TMDBTVDetails;
-                                const episodeRuntime =
-                                  tvDetails?.episode_run_time;
-
-                                if (!tvDetails) {
-                                  return "...";
-                                }
-
-                                if (
-                                  episodeRuntime &&
-                                  episodeRuntime.length > 0 &&
-                                  episodeRuntime[0] > 0
-                                ) {
-                                  return `${episodeRuntime[0]} min/ep`;
-                                }
-
-                                if (
-                                  tvDetails.last_episode_to_air?.runtime &&
-                                  tvDetails.last_episode_to_air.runtime > 0
-                                ) {
-                                  return `${tvDetails.last_episode_to_air.runtime} min/ep`;
-                                }
-
-                                const genres = tvDetails.genres || [];
-                                const isAnimation = genres.some((g) =>
-                                  g.name.toLowerCase().includes("animation")
-                                );
-                                const isComedy = genres.some((g) =>
-                                  g.name.toLowerCase().includes("comedy")
-                                );
-                                const isDrama = genres.some((g) =>
-                                  g.name.toLowerCase().includes("drama")
-                                );
-
-                                if (isAnimation) return "~25 min/ep";
-                                if (isComedy) return "~30 min/ep";
-                                if (isDrama) return "~45 min/ep";
-
-                                return "~40 min/ep";
-                              })()}
-                        </span>
-                      </motion.div>
-
-                      {/*  Genres */}
-                      {getGenreNames(item.genre_ids).map((genre, index) => (
-                        <motion.span
-                          key={index}
-                          className="px-2 py-1 sm:px-3 sm:py-1.5 bg-gradient-to-r from-bg-card/40 via-bg-card/20 to-bg-card/40 backdrop-blur-sm border border-border rounded-full text-white font-medium text-xs transition-colors duration-300"
-                        >
-                          {genre}
-                        </motion.span>
-                      ))}
-                    </motion.div>
-
-                    {/* Description Container */}
-                    <motion.div
-                      className="hidden sm:block"
-                    >
-                      <p className="line-clamp-3 max-w-prose text-sm leading-relaxed text-slate-200 md:text-base">{item.overview}</p>
-                    </motion.div>
-                  </div>
-                </motion.div>
-              </div>
+              ) : (
+                <span className="text-balance text-2xl font-bold leading-tight tracking-tight text-white drop-shadow-lg sm:text-3xl lg:text-4xl 2xl:text-[2.75rem]">
+                  {displayTitle}
+                </span>
+              )}
             </div>
-          ))}
-        </div>
+
+            {/* Metadata Row */}
+            <motion.div
+              className="flex flex-wrap items-center gap-2 sm:gap-3 lg:gap-4 mb-3 sm:mb-4"
+            >
+              {/*  Rating */}
+              <motion.div
+                className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-warning/20 via-warning/10 to-warning/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-warning/30 transition-colors duration-300 group"
+              >
+                <Star className="w-3 h-3 sm:w-4 sm:h-4 text-warning fill-current" />
+                <span className="text-white font-semibold text-xs sm:text-sm lg:text-base">
+                  {item.vote_average.toFixed(1)}
+                </span>
+              </motion.div>
+
+              {/*  Release Date */}
+              <motion.div
+                className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-cinehub-accent/20 via-cinehub-accent/10 to-cinehub-accent/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-cinehub-accent/30 transition-colors duration-300 group"
+              >
+                <Calendar className="w-3 h-3 sm:w-4 sm:h-4 text-cinehub-accent" />
+                <span className="text-white font-medium text-xs sm:text-sm">
+                  {formatDate(
+                    displayTab === "movies"
+                      ? (item as TMDBMovie).release_date
+                      : (item as TMDBTVShow).first_air_date
+                  )}
+                </span>
+              </motion.div>
+
+              {/*  Runtime */}
+              <motion.div
+                className="flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-slate-600/20 via-slate-500/10 to-slate-600/20 backdrop-blur-sm px-2 py-1 sm:px-3 sm:py-1.5 rounded-full border border-slate-400/30 transition-colors duration-300 group"
+              >
+                <Clock className="w-3 h-3 sm:w-4 sm:h-4 text-slate-300" />
+                <span className="text-white font-medium text-xs sm:text-sm">
+                  {displayTab === "movies"
+                    ? `${
+                        (currentItemDetails as TMDBMovieDetails)
+                          ?.runtime || 0
+                      } min`
+                    : (() => {
+                        const tvDetails =
+                          currentItemDetails as TMDBTVDetails;
+                        const episodeRuntime =
+                          tvDetails?.episode_run_time;
+
+                        if (!tvDetails) {
+                          return "...";
+                        }
+
+                        if (
+                          episodeRuntime &&
+                          episodeRuntime.length > 0 &&
+                          episodeRuntime[0] > 0
+                        ) {
+                          return `${episodeRuntime[0]} min/ep`;
+                        }
+
+                        if (
+                          tvDetails.last_episode_to_air?.runtime &&
+                          tvDetails.last_episode_to_air.runtime > 0
+                        ) {
+                          return `${tvDetails.last_episode_to_air.runtime} min/ep`;
+                        }
+
+                        const genres = tvDetails.genres || [];
+                        const isAnimation = genres.some((g) =>
+                          g.name.toLowerCase().includes("animation")
+                        );
+                        const isComedy = genres.some((g) =>
+                          g.name.toLowerCase().includes("comedy")
+                        );
+                        const isDrama = genres.some((g) =>
+                          g.name.toLowerCase().includes("drama")
+                        );
+
+                        if (isAnimation) return "~25 min/ep";
+                        if (isComedy) return "~30 min/ep";
+                        if (isDrama) return "~45 min/ep";
+
+                        return "~40 min/ep";
+                      })()}
+                </span>
+              </motion.div>
+
+              {/*  Genres */}
+              {getGenreNames(item.genre_ids, displayTab).map((genre, index) => (
+                <motion.span
+                  key={index}
+                  className="px-2 py-1 sm:px-3 sm:py-1.5 bg-gradient-to-r from-bg-card/40 via-bg-card/20 to-bg-card/40 backdrop-blur-sm border border-border rounded-full text-white font-medium text-xs transition-colors duration-300"
+                >
+                  {genre}
+                </motion.span>
+              ))}
+            </motion.div>
+
+            {/* Description Container */}
+            <motion.div
+              className="hidden sm:block"
+            >
+              <p className="line-clamp-3 max-w-prose text-sm leading-relaxed text-slate-200 md:text-base">{item.overview}</p>
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+
+  const carousel = (
+    <div ref={carouselRef} className="relative">
+      <div className={mobile ? "overflow-hidden" : `embla relative overflow-hidden touch-pan-y ${webHeroHeight}`} ref={emblaRef}>
+        {mobile ? (
+          <div className="flex touch-pan-y touch-pinch-zoom">
+            {items.map(renderMobileSlide)}
+          </div>
+        ) : (
+          <>
+            <div aria-hidden="true" className="embla__container pointer-events-none flex h-full">
+              {items.map((item) => <div key={item.id} className="min-w-0 flex-[0_0_100%]" />)}
+            </div>
+            {displayItem && renderWebSlide(displayItem)}
+          </>
+        )}
         {mobile && items.length === 0 && (
           <div className="cine-mobile-hero-loading">
             <MobileSkeleton variant="frame" label="Loading featured titles" />
@@ -742,81 +948,122 @@ const HeroSection = ({ onReady, onBackdropLoad, children }: HeroSectionProps) =>
         </Button>
       </div>
 
-      <div
-        role="group"
-        aria-label="Featured titles"
-        className={`grid py-1 ${mobile
-          ? "grid-cols-10 gap-1 px-[max(.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] min-[420px]:gap-1.5"
-          : "mx-auto max-w-4xl grid-cols-3 gap-3 px-4 min-[416px]:grid-cols-4 sm:grid-cols-5 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-8 xl:z-20 xl:max-w-[94rem] xl:grid-cols-10 xl:px-12"
-        }`}
-      >
-        {items.map((item, index) => {
-          const title = "title" in item ? item.title : item.name;
-          const imagePath = item.backdrop_path || item.poster_path;
-          const selected = index === currentIndex;
+      <div className={mobile ? "contents" : "pointer-events-none mx-auto max-w-4xl px-4 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-8 xl:z-20 xl:max-w-[94rem] xl:px-12"}>
+        {!mobile && displayTitle && (
+          <motion.h1
+            key={displayTitle}
+            variants={contentVariants}
+            initial="hidden"
+            animate="visible"
+            className="mb-2 ml-auto max-w-xl text-right text-balance text-lg font-semibold leading-tight text-white [text-shadow:0_1px_6px_var(--bg-main)] sm:text-xl xl:text-2xl"
+          >
+            {displayTitle}
+          </motion.h1>
+        )}
+        <div
+          role="group"
+          aria-label="Featured titles"
+          className={`grid py-1 ${mobile
+            ? "grid-cols-10 gap-1 px-[max(.5rem,env(safe-area-inset-left),env(safe-area-inset-right))] min-[420px]:gap-1.5"
+            : "pointer-events-auto grid-cols-3 gap-3 min-[416px]:grid-cols-4 sm:grid-cols-5 xl:grid-cols-10"
+          }`}
+        >
+          {items.map((item, index) => {
+            const title = "title" in item ? item.title : item.name;
+            const imagePath = item.backdrop_path || item.poster_path;
+            const selected = index === currentIndex;
 
-          return (
-            <button
-              key={item.id}
-              type="button"
-              title={title}
-              aria-label={title}
-              aria-current={selected ? "true" : undefined}
-              onClick={() => emblaApi?.scrollTo(index, true)}
-              className={`relative grid w-full min-w-0 cursor-pointer place-items-center overflow-hidden bg-bg-card text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinehub-accent ${mobile ? "aspect-[4/3] min-h-6 rounded-sm border" : "aspect-video rounded-md border-2"} ${
-                selected ? "border-cinehub-accent" : "border-white/20 opacity-80 hover:border-white/70 hover:opacity-100"
-              }`}
-            >
-              {imagePath ? (
-                <Image
-                  src={getImageUrl(imagePath, item.backdrop_path ? "w300" : "w342")}
-                  alt=""
-                  fill
-                  sizes={mobile ? "(min-width: 720px) 66px, 10vw" : "(min-width: 1280px) 130px, (min-width: 896px) 160px, (min-width: 640px) 20vw, (min-width: 416px) 25vw, 33vw"}
-                  className="object-cover"
-                />
-              ) : (
-                <span className="line-clamp-1 px-1 text-[10px]">{title}</span>
-              )}
-            </button>
-          );
-        })}
+            return (
+              <button
+                key={item.id}
+                type="button"
+                title={title}
+                aria-label={title}
+                aria-current={selected ? "true" : undefined}
+                onClick={() => emblaApi?.scrollTo(index, true)}
+                className={`relative grid w-full min-w-0 cursor-pointer place-items-center overflow-hidden bg-bg-card text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinehub-accent ${mobile ? "aspect-[4/3] min-h-6 rounded-sm border" : "aspect-video rounded-md border-2"} ${
+                  selected ? "border-cinehub-accent" : "border-white/20 opacity-80 hover:border-white/70 hover:opacity-100"
+                }`}
+              >
+                {imagePath ? (
+                  <Image
+                    src={getImageUrl(imagePath, item.backdrop_path ? "w300" : "w342")}
+                    alt=""
+                    fill
+                    sizes={mobile ? "(min-width: 720px) 66px, 10vw" : "(min-width: 1280px) 130px, (min-width: 896px) 160px, (min-width: 640px) 20vw, (min-width: 416px) 25vw, 33vw"}
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="line-clamp-1 px-1 text-[10px]">{title}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
 
   return (
     <div className={`home-hero relative isolate w-full overflow-hidden ${mobile ? "cine-mobile-hero" : ""}`}>
+      {pendingLogos.length > 0 && (
+        <div aria-hidden="true" className="invisible pointer-events-none absolute inset-0">
+          {pendingLogos.map((path) => (
+            <Image
+              key={path}
+              src={heroLogoUrl(path)}
+              alt=""
+              fill
+              sizes={heroLogoSizes}
+              loading="eager"
+              fetchPriority={path === requestedLogo ? "high" : "low"}
+              onLoad={(event) => {
+                const edge = getHeroLogoEdge(event.currentTarget);
+                setLogoLoads((previous) => ({ ...previous, [path]: edge }));
+              }}
+              onError={() => setLogoLoads((previous) => ({ ...previous, [path]: false }))}
+            />
+          ))}
+        </div>
+      )}
       <div aria-hidden="true" className="home-hero-backdrop pointer-events-none absolute inset-0 overflow-hidden">
-        <AnimatePresence initial={false}>
-          {backdrop && (
-            <motion.div
-              key={backdrop}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0, transition: { duration: 0, delay: reduceMotion ? 0 : 0.3 } }}
-              transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeInOut" }}
-              className="absolute inset-0"
-            >
-              <Image
-                src={getImageUrl(backdrop, mobile ? "w780" : "original")}
-                alt=""
-                fill
-                priority={currentIndex === 0}
-                loading="eager"
-                onLoad={mobile ? undefined : (event) => onBackdropLoad?.(event.currentTarget)}
-                sizes={mobile ? "(max-width: 720px) 100vw, 720px" : "100vw"}
-                className="object-cover object-top"
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
         {mobile ? (
           <>
+            <AnimatePresence initial={false}>
+              {backdrop && (
+                <motion.div
+                  key={backdrop}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: 0, delay: reduceMotion ? 0 : 0.3 } }}
+                  transition={{ duration: reduceMotion ? 0 : 0.3, ease: "easeInOut" }}
+                  className="absolute inset-0"
+                >
+                  <Image
+                    src={getImageUrl(backdrop, "w780")}
+                    alt=""
+                    fill
+                    priority={currentIndex === 0}
+                    loading="eager"
+                    sizes="(max-width: 720px) 100vw, 720px"
+                    className="object-cover object-top"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
             <div className="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/75 via-40% to-bg-main/20" />
             <div className="absolute inset-0 bg-gradient-to-r from-bg-main/45 via-transparent to-transparent" />
           </>
-        ) : <div className="absolute inset-0" style={{ backgroundImage: webHeroShade }} />}
+        ) : (
+          <WebHeroBackdrop
+            backdrop={backdrop}
+            preview={preview}
+            ready={readyLogo !== undefined}
+            reduceMotion={reduceMotion}
+            onBackdropLoad={onBackdropLoad}
+            onPresented={presentCurrentItem}
+          />
+        )}
       </div>
       {carousel}
       {children && <div className="relative">{children}</div>}

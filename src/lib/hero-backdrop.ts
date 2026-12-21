@@ -50,6 +50,36 @@ export function createHeroBackdropSampler(image: HTMLImageElement, width: number
   };
 }
 
+export function getHeroLogoEdge(image: HTMLImageElement): "light" | "dark" | "mixed" {
+  if (!image.naturalWidth || !image.naturalHeight) return "mixed";
+
+  const canvas = document.createElement("canvas");
+  const scale = Math.min(1, 96 / Math.max(image.naturalWidth, image.naturalHeight));
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return "mixed";
+
+  try {
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+    let darkPixels = 0;
+    let lightPixels = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index + 3] < 160) continue;
+      const luminance = 0.2126 * linearize(data[index]) + 0.7152 * linearize(data[index + 1]) + 0.0722 * linearize(data[index + 2]);
+      if (luminance < 0.2) darkPixels++;
+      else lightPixels++;
+    }
+    const total = darkPixels + lightPixels;
+    if (darkPixels > total * 0.67) return "light";
+    if (lightPixels > total * 0.67) return "dark";
+  } catch {
+    return "mixed";
+  }
+  return "mixed";
+}
+
 function linearize(channel: number) {
   const value = channel / 255;
   return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

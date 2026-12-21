@@ -95,7 +95,18 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
 
   useEffect(() => {
     const header = headerRef.current;
-    if (!overHero || !header || !heroImage) return;
+    return () => {
+      if (header) delete header.dataset.heroTone;
+    };
+  }, [overHero]);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!overHero || !header) return;
+    if (!heroImage) {
+      delete header.dataset.heroTone;
+      return;
+    }
 
     let frame = 0;
     let lastWidth = 0;
@@ -112,9 +123,10 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
       const readTone = sample;
       if (!readTone) return;
       try {
-        header.querySelectorAll<HTMLElement>(".home-header-ink").forEach((label) => {
-          label.dataset.heroTone = readTone(label.getBoundingClientRect(), backdrop);
-        });
+        const navigation = header.querySelector('nav[aria-label="Main navigation"]');
+        const navBounds = navigation?.getBoundingClientRect();
+        const area = navBounds?.width ? navBounds : header.getBoundingClientRect();
+        header.dataset.heroTone = readTone(area, backdrop);
       } catch {
         sample = undefined;
       }
@@ -132,7 +144,6 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
       cancelAnimationFrame(frame);
       resize.disconnect();
       window.removeEventListener("scroll", schedule);
-      header.querySelectorAll<HTMLElement>("[data-hero-tone]").forEach((label) => delete label.dataset.heroTone);
     };
   }, [heroImage, overHero]);
   const {
@@ -267,7 +278,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
                       isActive ? "bg-primary shadow-lg shadow-primary/25" : "hover:text-white hover:bg-slate-700/50",
                       isActive ? (isHome ? "text-primary-foreground" : "text-white") : "text-slate-300",
                       isHome && "font-bold",
-                      overHero && !isActive && "home-header-ink"
+                      overHero && "home-header-ink"
                     )}
                   >
                     <Icon size={20} />
@@ -378,7 +389,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
                         Sign In
                       </Link>
                     </Button>
-                    <Button asChild className={cn("h-11 rounded-full px-4", isHome && "font-bold")}>
+                    <Button asChild className={cn("h-11 rounded-full px-4", isHome && "font-bold", overHero && "home-header-ink home-header-accent")}>
                       <Link href="/register">
                         <User size={18} className="mr-2" />
                         Sign Up
