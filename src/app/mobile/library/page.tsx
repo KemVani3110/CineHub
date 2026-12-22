@@ -14,13 +14,15 @@ const links = [
 
 export default function MobileLibraryPage() {
   return (
-    <main className="cine-mobile-page">
+    <main className="cine-mobile-page cine-mobile-hub">
       <MobilePageHeading title="Your library" />
       <MobileContinueWatching />
-      <nav className="cine-mobile-list" aria-label="Library">
+      <nav className="cine-mobile-library-links" aria-label="Library">
         {links.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className="cine-mobile-row">
-            <Icon size={19} aria-hidden="true" /><span>{label}</span><ChevronRight size={16} aria-hidden="true" />
+          <Link key={href} href={href} className="cine-mobile-library-link">
+            <span className="cine-mobile-hub-icon"><Icon size={21} aria-hidden="true" /></span>
+            <ChevronRight className="cine-mobile-library-chevron" size={16} aria-hidden="true" />
+            <span>{label}</span>
           </Link>
         ))}
       </nav>

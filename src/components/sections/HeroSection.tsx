@@ -399,9 +399,9 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   const items = useMemo(() => results?.slice(0, MAX_ITEMS) ?? [], [results]);
 
   const currentItem = items?.[currentIndex];
-  const displayItem = presentedSlide?.item;
-  const mobileSlideLoading = mobile && (!currentItem || displayItem !== currentItem);
-  const hideMobileSkeleton = mobileSlideLoading && Boolean(displayItem);
+  const displayItem = mobile ? currentItem : presentedSlide?.item;
+  const mobileSlideLoading = mobile && !currentItem;
+  const hideMobileSkeleton = mobileSlideLoading && Boolean(presentedSlide);
   const initialWebTitle = !mobile && Boolean(initialItem && displayItem === initialItem);
   const displayTab = displayItem && "title" in displayItem ? "movies" : "tv";
   const displayTitle = displayItem && ("title" in displayItem ? displayItem.title : displayItem.name);
@@ -434,8 +434,9 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   const selectedLogo = logoQueries[0];
   const pendingLogos = [...new Set([initialHero?.tvLogo, ...logoQueries.map((query) => query.data)])]
     .filter((path): path is string => typeof path === "string" && path !== presentedSlide?.logo && logoLoads[path] === undefined);
-  const logoPath = presentedSlide?.logo;
   const requestedLogo = selectedLogo?.data;
+  const loadedLogo = requestedLogo && logoLoads[requestedLogo] ? requestedLogo : null;
+  const logoPath = mobile ? loadedLogo : presentedSlide?.logo;
   let readyLogo: string | null | undefined;
   if (presentedSlide && presentedSlide.item === currentItem) {
     readyLogo = presentedSlide.logo;
@@ -446,10 +447,10 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   }
 
   useEffect(() => {
-    if (!logoKey || readyLogo !== undefined) return;
+    if (mobile || !logoKey || readyLogo !== undefined) return;
     const timer = window.setTimeout(() => setLogoWaitExpired(logoKey), 2400);
     return () => window.clearTimeout(timer);
-  }, [logoKey, readyLogo]);
+  }, [logoKey, mobile, readyLogo]);
 
   const { data: movieGenres } = useQuery({
     queryKey: ["movieGenres"],
@@ -472,14 +473,14 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
       displayTab === "movies"
         ? fetchMovieDetails(displayItem?.id as number)
         : fetchTVShowDetails(displayItem?.id as number),
-    enabled: !!displayItem?.id && !isUsingPlaceholder,
+    enabled: !mobile && !!displayItem?.id && !isUsingPlaceholder,
   });
 
   const presentCurrentItem = useCallback(() => {
-    if (!currentItem || readyLogo === undefined) return;
-    setPresentedSlide((previous) => previous?.item === currentItem ? previous : { item: currentItem, logo: readyLogo });
+    if (!currentItem || (!mobile && readyLogo === undefined)) return;
+    setPresentedSlide((previous) => previous?.item === currentItem ? previous : { item: currentItem, logo: mobile ? null : readyLogo ?? null });
     if (dragStartIndex.current === null) setPreview(null);
-  }, [currentItem, readyLogo]);
+  }, [currentItem, mobile, readyLogo]);
 
   const scrollPrev = useCallback(() => {
     emblaApi?.scrollPrev(true);
@@ -617,7 +618,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   }, [currentIndex, emblaApi, items.length, mobile, scrollNext]);
 
   useEffect(() => {
-    if (!mobile || !emblaApi || reduceMotion || items.length < 2 || !currentItem || displayItem !== currentItem) return;
+    if (!mobile || !emblaApi || reduceMotion || items.length < 2 || !currentItem || presentedSlide?.item !== currentItem) return;
     const timer = window.setInterval(() => {
       const { top, bottom, height } = emblaApi.rootNode().getBoundingClientRect();
       const visibleHeight = Math.min(window.innerHeight, bottom) - Math.max(0, top);
@@ -626,7 +627,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
       }
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [currentItem, displayItem, emblaApi, items.length, mobile, reduceMotion, scrollNext]);
+  }, [currentItem, emblaApi, items.length, mobile, presentedSlide, reduceMotion, scrollNext]);
 
   useEffect(() => {
     if (currentItem && !isUsingPlaceholder) {
@@ -736,21 +737,15 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
 
   const renderMobileSlide = (item: TMDBMovie | TMDBTVShow) => {
     const movie = "title" in item;
-    const title = movie ? item.title : item.name;
     const date = movie ? item.release_date : item.first_air_date;
     const detailHref = `/${movie ? "movie" : "tv"}/${item.id}`;
     const watchHref = movie ? `/watch-movie/${item.id}` : `/watch-tv/${item.id}/season/1/episode/1`;
 
     return (
       <article key={item.id} className="cine-mobile-hero-slide">
-        <motion.div
-          className="cine-mobile-hero-copy"
-          variants={contentVariants}
-          initial="hidden"
-          animate="visible"
-        >
-          {logoPath ? (
-            <div aria-hidden="true" className="relative h-16 w-full max-w-56">
+        <div className="cine-mobile-hero-copy">
+          <div aria-hidden="true" className="relative h-16 w-full max-w-56">
+            {logoPath && (
               <Image
                 src={heroLogoUrl(logoPath)}
                 alt=""
@@ -760,8 +755,8 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
                 data-logo-edge={logoLoads[logoPath] || "mixed"}
                 className="home-hero-logo object-contain object-left-bottom"
               />
-            </div>
-          ) : <h1>{title}</h1>}
+            )}
+          </div>
           <ul className="cine-mobile-hero-meta" aria-label="Title information">
             {item.vote_average > 0 && <li><Star size={14} className="fill-current text-warning" aria-hidden="true" />{item.vote_average.toFixed(1)}</li>}
             <li>{formatDate(date)}</li>
@@ -778,7 +773,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
               <Info size={17} aria-hidden="true" /> Details
             </Link>
           </div>
-        </motion.div>
+        </div>
       </article>
     );
   };
@@ -1140,11 +1135,11 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
         {mobileSlideLoading && (
           <div aria-hidden="true" className={`cine-mobile-skeleton-block mb-1 ml-auto mr-[var(--mobile-gutter)] h-4 w-28 ${hideMobileSkeleton ? "invisible" : ""}`} />
         )}
-        {displayTitle && (!mobile || (!mobileSlideLoading && logoPath)) && (
+        {displayTitle && (
           <motion.h1
             key={displayTitle}
             variants={contentVariants}
-            initial={initialWebTitle ? false : "hidden"}
+            initial={mobile || initialWebTitle ? false : "hidden"}
             animate="visible"
             className={mobile
               ? "mb-1 px-[var(--mobile-gutter)] text-right text-sm font-semibold leading-snug text-white [text-shadow:0_1px_6px_var(--bg-main)]"
@@ -1232,7 +1227,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
             ? heroBackdropPath(items[(currentIndex + 1) % items.length], true)
             : undefined}
           preview={preview}
-          ready={readyLogo !== undefined}
+          ready={mobile || readyLogo !== undefined}
           mobile={mobile}
           reduceMotion={reduceMotion}
           onBackdropLoad={mobile ? undefined : onBackdropLoad}

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { mobileShortcuts } from "@/components/mobile/mobile-shortcuts";
 
 export const dynamic = "force-static";
 
@@ -19,10 +20,11 @@ export function GET() {
       { src: "/mobile/app-icon/round-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/mobile/app-icon/round-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
-    shortcuts: [
-      { name: "Watch history", url: "/mobile/history" },
-      { name: "Search", url: "/mobile/search" },
-    ],
+    shortcuts: mobileShortcuts.map(({ name, href, image }) => ({
+      name,
+      url: href,
+      icons: [{ src: `/mobile/app-icon/${image}`, sizes: "192x192", type: "image/png" }],
+    })),
   };
   return Response.json(manifest, { headers: { "Content-Type": "application/manifest+json" } });
 }
