@@ -276,8 +276,7 @@ body:has(.cine-mobile) { background: var(--bg-main); }
 .cine-mobile .home-intro { padding: 1rem var(--mobile-gutter) 0; }
 .cine-mobile .home-intro > .cine-mobile-search-link { margin-bottom: 1rem; }
 .cine-mobile .home-intro > .cine-mobile-section { margin-bottom: 1rem; }
-.cine-mobile-hero-slide,
-.cine-mobile-hero-loading {
+.cine-mobile-hero-slide {
   min-height: clamp(24rem, 54svh, 32rem);
 }
 
@@ -288,8 +287,6 @@ body:has(.cine-mobile) { background: var(--bg-main); }
   align-items: end;
   padding: clamp(8rem, 30vw, 13rem) var(--mobile-gutter) .75rem;
 }
-
-.cine-mobile-hero-loading { display: grid; background: var(--bg-card); }
 
 .cine-mobile-hero-copy { position: relative; display: grid; gap: .65rem; max-width: 34rem; color: white; }
 .cine-mobile-hero-copy h1 {

@@ -66,16 +66,27 @@ export type WebHeroSeed = {
 };
 
 const webBackdropDuration = 0.48;
+const mobileBackdropSizes = "(max-width: 720px) max(100vw, 140svh), 1280px";
 
 type BackdropPreview = { path: string; opacity: number };
+type HeroTouch = {
+  id: number;
+  x: number;
+  y: number;
+  startedAt: number;
+  index: number;
+  axis?: "horizontal" | "vertical";
+};
 
 function heroBackdropPath(item: TMDBMovie | TMDBTVShow | undefined, mobile: boolean) {
   return item?.backdrop_path || (mobile ? item?.poster_path : null);
 }
 
 function HeroBackdrop({
-  backdrop,
+  backdrop: requestedBackdrop,
   initialBackdrop,
+  fallbackBackdrop,
+  preloadBackdrop,
   preview,
   ready,
   mobile,
@@ -85,6 +96,8 @@ function HeroBackdrop({
 }: {
   backdrop: string | null | undefined;
   initialBackdrop?: string | null;
+  fallbackBackdrop?: string | null;
+  preloadBackdrop?: string | null;
   preview: BackdropPreview | null;
   ready: boolean;
   mobile: boolean;
@@ -94,10 +107,15 @@ function HeroBackdrop({
 }) {
   const [visible, setVisible] = useState<string | null>(initialBackdrop ?? null);
   const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
+  const [failedMobileBackdrops, setFailedMobileBackdrops] = useState<Set<string>>(() => new Set());
+  const canUsePoster = mobile && fallbackBackdrop && fallbackBackdrop !== requestedBackdrop;
+  const backdrop = canUsePoster && requestedBackdrop && failedMobileBackdrops.has(requestedBackdrop)
+    ? fallbackBackdrop
+    : requestedBackdrop;
   const incomingImage = useRef<HTMLImageElement>(null);
   const reportedImage = useRef<HTMLImageElement | null>(null);
   const duration = reduceMotion ? 0 : webBackdropDuration;
-  const layers = [...new Set([visible, preview?.path, backdrop])].filter(
+  const layers = [...new Set([visible, preview?.path, backdrop, preloadBackdrop])].filter(
     (path): path is string => Boolean(path),
   );
 
@@ -143,18 +161,22 @@ function HeroBackdrop({
             >
               <Image
                 ref={incoming ? incomingImage : undefined}
-                src={getImageUrl(path, mobile ? "w780" : "original")}
+                src={getImageUrl(path, "original")}
                 alt=""
                 fill
                 loading="eager"
-                fetchPriority={visible ? "auto" : "high"}
+                fetchPriority={!incoming && !previewing ? "low" : visible ? "auto" : "high"}
                 onLoad={incoming ? (event) => reveal(event.currentTarget) : undefined}
                 onError={incoming ? () => {
+                  if (canUsePoster && path === requestedBackdrop) {
+                    setFailedMobileBackdrops((previous) => new Set(previous).add(path));
+                    return;
+                  }
                   setFailedBackdrop(path);
                   setVisible(null);
                   onBackdropLoad?.(null);
                 } : undefined}
-                sizes={mobile ? "(max-width: 720px) 100vw, 720px" : "100vw"}
+                sizes={mobile ? mobileBackdropSizes : "100vw"}
                 className="object-cover object-top"
               />
             </motion.div>
@@ -292,6 +314,8 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   const carouselRef = useRef<HTMLDivElement>(null);
   const mobileRailRef = useRef<HTMLDivElement>(null);
   const dragStartIndex = useRef<number | null>(null);
+  const heroTouch = useRef<HeroTouch | null>(null);
+  const ignoreTouchClickUntil = useRef(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [presentedSlide, setPresentedSlide] = useState<{ item: TMDBMovie | TMDBTVShow; logo: string | null } | undefined>(() =>
     initialItem && initialHero?.movieLogo !== undefined
@@ -305,6 +329,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: true,
     duration: mobile ? 25 : 34,
+    watchDrag: mobile ? (_api, event) => event.type === "mousedown" : true,
     breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
   });
 
@@ -375,6 +400,8 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
 
   const currentItem = items?.[currentIndex];
   const displayItem = presentedSlide?.item;
+  const mobileSlideLoading = mobile && (!currentItem || displayItem !== currentItem);
+  const hideMobileSkeleton = mobileSlideLoading && Boolean(displayItem);
   const initialWebTitle = !mobile && Boolean(initialItem && displayItem === initialItem);
   const displayTab = displayItem && "title" in displayItem ? "movies" : "tv";
   const displayTitle = displayItem && ("title" in displayItem ? displayItem.title : displayItem.name);
@@ -462,6 +489,69 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
     emblaApi?.scrollNext(true);
   }, [emblaApi]);
 
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    const touch = event.touches[0];
+    if (!emblaApi || items.length < 2 || event.touches.length !== 1 || !touch) {
+      cancelTouch();
+      return;
+    }
+    const index = emblaApi.selectedScrollSnap();
+    heroTouch.current = { id: touch.identifier, x: touch.clientX, y: touch.clientY, startedAt: Date.now(), index };
+    dragStartIndex.current = index;
+  };
+
+  const handleTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    const gesture = heroTouch.current;
+    const touch = event.touches[0];
+    if (!gesture || event.touches.length !== 1 || touch.identifier !== gesture.id) return;
+
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    if (!gesture.axis && Math.max(Math.abs(dx), Math.abs(dy)) >= 8) {
+      gesture.axis = Math.abs(dx) > Math.abs(dy) * 1.15 ? "horizontal" : "vertical";
+    }
+    if (gesture.axis !== "horizontal" || reduceMotion) return;
+    const step = dx < 0 ? 1 : -1;
+    const path = heroBackdropPath(items[(gesture.index + step + items.length) % items.length], true);
+    const opacity = Math.min(0.8, Math.round(Math.abs(dx) / event.currentTarget.clientWidth * 100) / 100);
+    setPreview(path && opacity >= 0.02 ? { path, opacity } : null);
+  };
+
+  const cancelTouch = () => {
+    if (!heroTouch.current) return;
+    heroTouch.current = null;
+    dragStartIndex.current = null;
+    setPreview(null);
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const gesture = heroTouch.current;
+    const touch = Array.from(event.changedTouches).find(({ identifier }) => identifier === gesture?.id);
+    if (!gesture || !touch) return;
+    if (items.length < 2) {
+      cancelTouch();
+      return;
+    }
+
+    const dx = touch.clientX - gesture.x;
+    const dy = touch.clientY - gesture.y;
+    const distance = Math.abs(dx);
+    const threshold = Math.min(54, Math.max(32, event.currentTarget.clientWidth * 0.12));
+    const quickSwipe = distance >= 24 && Date.now() - gesture.startedAt <= 180;
+    const horizontal = gesture.axis === "horizontal" || (!gesture.axis && distance > Math.abs(dy) * 1.15);
+    if (horizontal && distance >= 18) ignoreTouchClickUntil.current = Date.now() + 350;
+    if (horizontal && (distance >= threshold || quickSwipe)) {
+      heroTouch.current = null;
+      dragStartIndex.current = null;
+      const step = dx < 0 ? 1 : -1;
+      const target = (gesture.index + step + items.length) % items.length;
+      setPreview((previous) => previous?.path === heroBackdropPath(items[target], true) ? previous : null);
+      emblaApi?.scrollTo(target, true);
+    } else {
+      cancelTouch();
+    }
+  };
+
   const onSelect = useCallback(() => {
     if (!emblaApi) return;
     setCurrentIndex(emblaApi.selectedScrollSnap());
@@ -525,6 +615,18 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
     }, 8000);
     return () => window.clearInterval(timer);
   }, [currentIndex, emblaApi, items.length, mobile, scrollNext]);
+
+  useEffect(() => {
+    if (!mobile || !emblaApi || reduceMotion || items.length < 2 || !currentItem || displayItem !== currentItem) return;
+    const timer = window.setInterval(() => {
+      const { top, bottom, height } = emblaApi.rootNode().getBoundingClientRect();
+      const visibleHeight = Math.min(window.innerHeight, bottom) - Math.max(0, top);
+      if (!document.hidden && visibleHeight >= height / 2 && dragStartIndex.current === null && !carouselRef.current?.querySelector(":focus-visible")) {
+        scrollNext();
+      }
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [currentItem, displayItem, emblaApi, items.length, mobile, reduceMotion, scrollNext]);
 
   useEffect(() => {
     if (currentItem && !isUsingPlaceholder) {
@@ -881,13 +983,29 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
 
   const carousel = (
     <div ref={carouselRef} className="relative">
-      <div className={mobile ? "relative overflow-hidden touch-pan-y touch-pinch-zoom" : `embla relative overflow-hidden touch-pan-y ${webHeroHeight}`} ref={emblaRef}>
+      <div
+        className={mobile ? "relative overflow-hidden touch-pan-y touch-pinch-zoom" : `embla relative overflow-hidden touch-pan-y ${webHeroHeight}`}
+        ref={emblaRef}
+        onTouchStart={mobile ? handleTouchStart : undefined}
+        onTouchMove={mobile ? handleTouchMove : undefined}
+        onTouchEnd={mobile ? handleTouchEnd : undefined}
+        onTouchCancel={mobile ? cancelTouch : undefined}
+        onClickCapture={mobile ? (event) => {
+          if (Date.now() >= ignoreTouchClickUntil.current) return;
+          event.preventDefault();
+          event.stopPropagation();
+        } : undefined}
+      >
         {mobile ? (
           <>
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex">
               {items.map((item) => <div key={item.id} className="min-w-0 flex-[0_0_100%]" />)}
             </div>
-            {displayItem && renderMobileSlide(displayItem)}
+            {mobileSlideLoading ? (
+              <div className={`cine-mobile-hero-slide ${hideMobileSkeleton ? "invisible" : ""}`}>
+                <MobileSkeleton variant="hero" label="Loading featured title" />
+              </div>
+            ) : displayItem && renderMobileSlide(displayItem)}
           </>
         ) : (
           <>
@@ -896,11 +1014,6 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
             </div>
             {displayItem && renderWebSlide(displayItem)}
           </>
-        )}
-        {mobile && !displayItem && (
-          <div className="cine-mobile-hero-loading">
-            <MobileSkeleton variant="frame" label="Loading featured titles" />
-          </div>
         )}
       </div>
 
@@ -1024,7 +1137,10 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
       </div>
 
       <div className={mobile ? "relative" : "pointer-events-none mx-auto max-w-4xl px-4 sm:px-6 xl:absolute xl:inset-x-0 xl:bottom-8 xl:z-20 xl:max-w-[94rem] xl:px-12"}>
-        {displayTitle && (!mobile || logoPath) && (
+        {mobileSlideLoading && (
+          <div aria-hidden="true" className={`cine-mobile-skeleton-block mb-1 ml-auto mr-[var(--mobile-gutter)] h-4 w-28 ${hideMobileSkeleton ? "invisible" : ""}`} />
+        )}
+        {displayTitle && (!mobile || (!mobileSlideLoading && logoPath)) && (
           <motion.h1
             key={displayTitle}
             variants={contentVariants}
@@ -1077,6 +1193,9 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
               </button>
             );
           })}
+          {mobile && !items.length && Array.from({ length: 6 }, (_, index) => (
+            <div key={index} aria-hidden="true" className={`cine-mobile-skeleton-block aspect-[4/3] rounded-sm ${hideMobileSkeleton ? "invisible" : ""}`} />
+          ))}
         </div>
       </div>
     </div>
@@ -1108,6 +1227,10 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
         <HeroBackdrop
           backdrop={backdrop}
           initialBackdrop={initialWebTitle ? initialItem?.backdrop_path : undefined}
+          fallbackBackdrop={mobile ? currentItem?.poster_path : undefined}
+          preloadBackdrop={mobile && items.length > 1 && !mobileSlideLoading
+            ? heroBackdropPath(items[(currentIndex + 1) % items.length], true)
+            : undefined}
           preview={preview}
           ready={readyLogo !== undefined}
           mobile={mobile}

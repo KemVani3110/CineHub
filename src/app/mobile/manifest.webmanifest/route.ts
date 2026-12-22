@@ -15,9 +15,9 @@ export function GET() {
     background_color: "#0d1b2a",
     theme_color: "#0d1b2a",
     icons: [
-      { src: "/mobile/app-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/mobile/app-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/mobile/app-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/mobile/app-icon/round-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/mobile/app-icon/round-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/mobile/app-icon/round-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
       { name: "Watch history", url: "/mobile/history" },

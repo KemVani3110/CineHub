@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
   appleWebApp: { capable: true, title: "CineHub", statusBarStyle: "black-translucent" },
   icons: {
-    icon: "/mobile/app-192.png",
-    apple: "/mobile/app-180.png",
+    icon: "/mobile/app-icon/round-192.png",
+    apple: "/mobile/app-icon/round-180.png",
   },
 };
 
