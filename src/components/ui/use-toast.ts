@@ -5,7 +5,7 @@ import type {
   ToastProps,
 } from "@/components/ui/toast"
 
-const TOAST_LIMIT = 1
+const WATCHLIST_STACK_LIMIT = 3
 const TOAST_REMOVE_DELAY = 5000
 
 type ToasterToast = ToastProps & {
@@ -13,6 +13,7 @@ type ToasterToast = ToastProps & {
   title?: React.ReactNode
   description?: React.ReactNode
   action?: ToastActionElement
+  stack?: "watchlist"
 }
 
 const actionTypes = {
@@ -76,7 +77,9 @@ export const reducer = (state: State, action: Action): State => {
     case "ADD_TOAST":
       return {
         ...state,
-        toasts: [action.toast, ...state.toasts].slice(0, TOAST_LIMIT),
+        toasts: action.toast.stack
+          ? [action.toast, ...state.toasts.filter((toast) => toast.stack === action.toast.stack && toast.open)].slice(0, WATCHLIST_STACK_LIMIT)
+          : [action.toast],
       }
 
     case "UPDATE_TOAST":
@@ -153,6 +156,7 @@ function toast({ ...props }: Toast) {
     type: "ADD_TOAST",
     toast: {
       ...props,
+      duration: props.duration ?? (props.stack && props.action ? 6000 : undefined),
       id,
       open: true,
       onOpenChange: (open) => {
@@ -188,4 +192,4 @@ function useToast() {
   }
 }
 
-export { useToast, toast } 
+export { useToast, toast }

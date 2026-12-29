@@ -16,6 +16,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { ActivityTrend, type ActivityDay } from "@/components/admin/ActivityTrend";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
 import { listAdminLogs, listAdminUsers } from "@/lib/admin-firestore";
 import { countRecentlySignedIn, formatAdminTime } from "@/lib/admin-time";
@@ -89,7 +90,6 @@ function timestampToDate(value: any) {
 }
 
 const periods = [7, 30, 90] as const;
-type ActivityDay = { date: string; users: number; admins: number };
 
 function activityCounts(timestamps: unknown[], firstDay: number, lastDay: number) {
   const counts = new Map<number, number>();
@@ -378,29 +378,8 @@ function ActivityChart({ items, period }: { items: ActivityDay[]; period: number
             No user events or admin actions in the last {period} days.
           </p>
         </CardContent>
-      ) : <CardContent className="min-w-0 space-y-3">
-        <div className="flex flex-wrap gap-4 text-xs text-slate-300">
-          <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-teal-300" />User events</span>
-          <span><span aria-hidden="true" className="mr-1.5 inline-block size-2 rounded-full bg-indigo-300" />Admin actions</span>
-        </div>
-        <div tabIndex={0} role="region" aria-label="Scrollable daily activity chart" className="relative min-w-0 overflow-x-auto pb-2 focus-visible:outline-2 focus-visible:outline-primary">
-          <ol className="grid h-42 gap-2" style={{ gridTemplateColumns: `repeat(${items.length},minmax(34px,1fr))`, minWidth: items.length * 42 }}>
-            {items.map(({ date, users, admins }) => {
-              const label = date.slice(5).replace("-", "/");
-              const tooltip = `${label} · User events: ${users} · Admin actions: ${admins}`;
-              return (
-                <li key={date} className="flex min-w-0 flex-col gap-2" title={tooltip}>
-                  <span className="sr-only">{tooltip}</span>
-                  <div aria-hidden="true" className="flex min-h-0 flex-1 items-end gap-1 border-b border-slate-700">
-                    <span className="flex-1 rounded-t bg-teal-300" style={{ height: `${(users / peak) * 100}%` }} />
-                    <span className="flex-1 rounded-t bg-indigo-300" style={{ height: `${(admins / peak) * 100}%` }} />
-                  </div>
-                  <span aria-hidden="true" className="text-center text-[11px] tabular-nums text-slate-400">{label}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+      ) : <CardContent className="min-w-0">
+        <ActivityTrend items={items} />
       </CardContent>}
     </Card>
   );

@@ -1,0 +1,28 @@
+/* Bencho Like Bloom adapted to the existing bookmark and accent color. */
+.bloom {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(svg[data-save-effect="true"]):has(.bloom) {
+    overflow: visible;
+    animation: bookmark-pop 320ms cubic-bezier(.2, .8, .35, 1);
+  }
+
+  .bloom {
+    display: block;
+    transform-origin: 12px 12px;
+    stroke: var(--cinehub-accent);
+    animation: bookmark-ring 300ms ease-out both;
+  }
+}
+
+@keyframes bookmark-pop {
+  0%, 100% { scale: 1; }
+  45% { scale: 1.19; }
+}
+
+@keyframes bookmark-ring {
+  from { scale: .55; opacity: .8; }
+  to { scale: 1.55; opacity: 0; }
+}

@@ -513,9 +513,9 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     if (useWatchlistStore.getState().currentUserKey !== userKey) return;
     try {
       await editWatchlist({ action: "restore", items: removed });
-      toast({ title: "Restored to Watchlist" });
+      toast({ title: "Restored to Watchlist", stack: "watchlist" });
     } catch {
-      toast({ title: "Couldn’t restore to Watchlist", variant: "destructive",
+      toast({ title: "Couldn’t restore to Watchlist", variant: "destructive", stack: "watchlist",
         action: <ToastAction altText="Retry restoring Watchlist items" onClick={() => void undoRemoval(removed)}>Try Again</ToastAction> });
     }
   };
@@ -529,12 +529,13 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     try {
       await editWatchlist({ action: "remove", items: removed });
       toast({
+        stack: "watchlist",
         title: `${removed.length === 1 ? "Title removed" : `${removed.length} titles removed`} from Watchlist`,
         action: <ToastAction altText="Undo removal from Watchlist" onClick={() => void undoRemoval(removed)}>Undo</ToastAction>,
       });
       return true;
     } catch {
-      toast({ title: "Couldn’t remove title", description: "Please try again.", variant: "destructive" });
+      toast({ title: "Couldn’t remove title", description: "Please try again.", variant: "destructive", stack: "watchlist" });
       return false;
     } finally {
       setRemoving(false);
@@ -547,7 +548,7 @@ export function WatchlistPage({ userKey }: { userKey: string }) {
     try {
       await editWatchlist({ action: "status", items: [item], status });
     } catch {
-      toast({ title: "Couldn’t update watch status", description: "Please try again.", variant: "destructive" });
+      toast({ title: "Couldn’t update watch status", description: "Please try again.", variant: "destructive", stack: "watchlist" });
     } finally {
       setRemoving(false);
     }

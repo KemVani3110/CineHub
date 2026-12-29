@@ -1,0 +1,32 @@
+.viewport > [data-watchlist-behind] {
+  transform-origin: top center;
+}
+
+.viewport:not(:hover, :focus-within) > [data-watchlist-behind][data-state="open"] {
+  position: absolute;
+  inset: 1rem;
+  width: auto;
+  translate: 0 var(--toast-peek);
+  scale: var(--toast-scale);
+}
+
+@media (min-width: 640px) {
+  .viewport > [data-watchlist-behind] {
+    transform-origin: bottom center;
+  }
+
+  .viewport:not(:hover, :focus-within) > [data-watchlist-behind][data-state="open"] {
+    translate: 0 calc(-1 * var(--toast-peek));
+  }
+}
+
+.viewport:has(> [data-watchlist-behind]):is(:hover, :focus-within) {
+  gap: .5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewport:has(> [style*="--toast-peek"]) > li {
+    animation: none;
+    transition: none;
+  }
+}

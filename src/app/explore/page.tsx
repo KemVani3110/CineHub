@@ -256,7 +256,7 @@ export default function ExplorePage() {
                     </SheetTrigger>
                     <SheetContent
                       side="bottom"
-                      className="flex h-[88dvh] flex-col gap-0 rounded-t-3xl border-slate-700 bg-slate-950 p-0"
+                      className="explore-filter-sheet flex h-[88dvh] flex-col gap-0 rounded-t-3xl border-slate-700 bg-slate-950 p-0"
                     >
                       <SheetHeader className="shrink-0 border-b border-slate-800 py-4 pl-4 pr-16 text-left">
                         <SheetTitle className="flex items-center gap-2 text-white">

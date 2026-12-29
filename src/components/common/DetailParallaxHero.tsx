@@ -42,11 +42,8 @@ export default function DetailParallaxHero({
               quality={85}
               loading="eager"
               fetchPriority="high"
-              className="object-cover opacity-70 sm:opacity-100"
+              className="object-cover object-[50%_35%] opacity-90 sm:object-center sm:opacity-100"
             />
-            <div className="absolute inset-x-0 top-0 h-[clamp(23rem,72svh,36rem)] [mask-image:linear-gradient(to_bottom,black_35%,transparent_100%)] sm:hidden">
-              <Image src={backdropUrl} alt="" fill sizes={detailBackdropSizes} quality={85} className="object-cover object-[50%_35%]" />
-            </div>
           </motion.div>
         )}
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/55 via-slate-950/25 to-slate-950/35 sm:from-slate-950/85 sm:via-slate-950/55 sm:to-slate-950/25" />

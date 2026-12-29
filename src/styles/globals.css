@@ -525,3 +525,27 @@
     aspect-ratio: 16 / 9;
   }
 }
+/* Transitions.dev Panel Reveal, scoped to the existing Explore sheet. */
+.explore-filter-sheet[data-state="open"] {
+  animation: explore-panel-reveal 250ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+.explore-filter-sheet[data-state="closed"] {
+  animation: explore-panel-reveal-out 180ms cubic-bezier(.22, 1, .36, 1) both;
+}
+
+@keyframes explore-panel-reveal {
+  from { transform: translateY(1.25rem); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes explore-panel-reveal-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(1.25rem); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-filter-sheet:is([data-state="open"], [data-state="closed"]) {
+    animation: none;
+  }
+}

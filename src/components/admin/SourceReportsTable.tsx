@@ -4,6 +4,7 @@ import { formatAdminTime } from "@/lib/admin-time";
 import Link from "@/components/mobile/MobileNavigation";
 import { useAppRouter as useRouter } from "@/components/mobile/MobileNavigation";
 import { useEffect, useMemo, useState } from "react";
+import { getCoreRowModel, getPaginationRowModel, useReactTable } from "@tanstack/react-table";
 import { ChevronDown, Download, ExternalLink, Flag, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
 import { isActiveSourceReport } from "@/lib/admin-work-queue";
@@ -155,7 +156,7 @@ export function SourceReportsTable({
   );
   const [mediaFilter, setMediaFilter] = useState("all");
   const [reasonFilter, setReasonFilter] = useState("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [pageIndex, setPageIndex] = useState(0);
   const router = useRouter();
   const { toast } = useToast();
 
@@ -209,29 +210,38 @@ export function SourceReportsTable({
   }, [filteredReports]);
 
   const totalPages = Math.max(1, Math.ceil(groups.length / PAGE_SIZE));
-  const page = Math.min(currentPage, totalPages);
-  const pageStart = (page - 1) * PAGE_SIZE;
-  const paginatedGroups = groups.slice(pageStart, pageStart + PAGE_SIZE);
+  const visiblePageIndex = Math.min(pageIndex, totalPages - 1);
+  // BoardUI Data Table row models with CineHub's grouped report cards.
+  const table = useReactTable({
+    data: groups,
+    columns: [],
+    getRowId: (group) => group.key,
+    state: { pagination: { pageIndex: visiblePageIndex, pageSize: PAGE_SIZE } },
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
+  });
+  const pageStart = visiblePageIndex * PAGE_SIZE;
   const hasActiveFilters =
     searchTerm || statusFilter !== "all" || mediaFilter !== "all" || reasonFilter !== "all";
 
   useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
+    if (pageIndex !== visiblePageIndex) {
+      setPageIndex(visiblePageIndex);
     }
-  }, [currentPage, totalPages]);
+  }, [pageIndex, visiblePageIndex]);
 
   const resetFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
     setMediaFilter("all");
     setReasonFilter("all");
-    setCurrentPage(1);
+    setPageIndex(0);
   };
 
   const setFilterPage = <T,>(setter: (value: T) => void, value: T) => {
     setter(value);
-    setCurrentPage(1);
+    setPageIndex(0);
   };
 
   const updateStatus = async (reportId: string, status: string) => {
@@ -346,7 +356,7 @@ export function SourceReportsTable({
               value={searchTerm}
               onChange={(event) => {
                 setSearchTerm(event.target.value);
-                setCurrentPage(1);
+                setPageIndex(0);
               }}
               aria-label="Search reports"
               placeholder="Search title, source, URL, note..."
@@ -409,12 +419,12 @@ export function SourceReportsTable({
         </div>
       ) : (
         <div className="grid gap-3 p-4">
-          {paginatedGroups.map(({ key, reports: group }) => {
+          {table.getRowModel().rows.map(({ id, original: { reports: group } }) => {
             const [latest] = group;
             const activeCount = group.filter((report) => isActiveSourceReport(report.status)).length;
 
             return (
-              <details key={key} className="group rounded-xl border border-slate-800 bg-slate-950/70">
+              <details key={id} className="group rounded-xl border border-slate-800 bg-slate-950/70">
                 <summary className="flex cursor-pointer list-none items-start justify-between gap-3 rounded-xl p-4 hover:bg-slate-900 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                   <div className="min-w-0 space-y-1">
                     <h3 className="break-words font-semibold text-white">{latest.title}</h3>
@@ -496,21 +506,21 @@ export function SourceReportsTable({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-              disabled={page === 1}
+              onClick={() => setPageIndex(visiblePageIndex - 1)}
+              disabled={!table.getCanPreviousPage()}
               className="border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Previous
             </Button>
             <Badge variant="outline" className="border-slate-700 text-slate-300">
-              {page}/{totalPages}
+              {visiblePageIndex + 1}/{totalPages}
             </Badge>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
-              disabled={page === totalPages}
+              onClick={() => setPageIndex(visiblePageIndex + 1)}
+              disabled={!table.getCanNextPage()}
               className="border-slate-700 text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Next

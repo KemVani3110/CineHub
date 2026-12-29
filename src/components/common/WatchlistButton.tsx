@@ -7,6 +7,8 @@ import { useRequireSession } from "@/hooks/useAuth";
 import { useAuthStore } from "@/store/authStore";
 import { useRef, useState } from "react";
 
+import styles from "./WatchlistButton.module.css";
+
 interface WatchlistButtonProps {
   id: number;
   mediaType: 'movie' | 'tv';
@@ -21,6 +23,7 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
   const requireSession = useRequireSession();
   const inFlight = useRef(false);
   const [pending, setPending] = useState(false);
+  const [playSaveEffect, setPlaySaveEffect] = useState(false);
 
   const handleWatchlistToggle = async () => {
     if (inFlight.current) return;
@@ -42,7 +45,9 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
       const item = store.items.find((entry) => entry.id === id && entry.mediaType === mediaType);
       if (item) {
         await store.removeFromWatchlist(id, mediaType);
+        setPlaySaveEffect(false);
         toast({
+          stack: "watchlist",
           title: "Removed from Watchlist",
           description: `${title} has been removed from your watchlist.`,
           action: (
@@ -50,16 +55,21 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
               if (!isCurrentAccount()) return;
               try {
                 await useWatchlistStore.getState().editWatchlist({ action: "restore", items: [item] });
-                toast({ title: "Restored to Watchlist" });
+                if (!isCurrentAccount()) return;
+                setPlaySaveEffect(true);
+                toast({ title: "Restored to Watchlist", stack: "watchlist" });
               } catch {
-                toast({ title: "Couldn’t restore this title. Please try again.", variant: "destructive" });
+                toast({ title: "Couldn’t restore this title. Please try again.", variant: "destructive", stack: "watchlist" });
               }
             }}>Undo</ToastAction>
           ),
         });
       } else {
         await store.addToWatchlist({ id, mediaType, title, posterPath });
+        if (!isCurrentAccount()) return;
+        setPlaySaveEffect(useWatchlistStore.getState().isInWatchlist(id, mediaType));
         toast({
+          stack: "watchlist",
           title: "Added to Watchlist",
           description: `${title} has been added to your watchlist.`,
           variant: "default",
@@ -67,6 +77,7 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
       }
     } catch {
       toast({
+        stack: "watchlist",
         title: "Error",
         description: "Failed to update watchlist. Please try again.",
         variant: "destructive",
@@ -89,7 +100,16 @@ export function WatchlistButton({ id, mediaType, title, posterPath, className }:
     >
       {saved ? (
         <>
-          <BookmarkCheck className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2" />
+          <BookmarkCheck
+            aria-hidden="true"
+            className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2"
+            data-save-effect={playSaveEffect || undefined}
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) setPlaySaveEffect(false);
+            }}
+          >
+            {playSaveEffect && <circle className={styles.bloom} cx="12" cy="12" r="10" />}
+          </BookmarkCheck>
           <span className="text-sm sm:text-base">In Watchlist</span>
         </>
       ) : (

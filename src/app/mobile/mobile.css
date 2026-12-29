@@ -136,12 +136,17 @@ body:has(.cine-mobile) { background: var(--bg-main); }
 }
 
 .cine-mobile-tab-indicator::before {
+  /* Liquid Glass Tab Bar lens treatment with a CSS backdrop. */
   content: "";
   width: var(--mobile-tab-circle);
   height: var(--mobile-tab-circle);
   border: 1px solid color-mix(in srgb, var(--cinehub-accent) 40%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--cinehub-accent) 19%, var(--bg-main));
+  background:
+    radial-gradient(ellipse at 28% 3%, rgb(255 255 255 / 13%), transparent 56%),
+    color-mix(in srgb, var(--cinehub-accent) 21%, var(--bg-main) 78%);
+  backdrop-filter: blur(5px) saturate(1.2);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 15%), inset 0 -1px 2px rgb(0 0 0 / 25%);
 }
 
 .cine-mobile-tab-indicator[data-visible="false"] { opacity: 0; }
