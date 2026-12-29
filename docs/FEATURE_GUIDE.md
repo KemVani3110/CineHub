@@ -1,6 +1,6 @@
 # CineHub Feature Guide
 
-This guide summarizes the current user-facing and admin-facing behavior for CineHub v3.4.0.
+This guide summarizes CineHub's user-facing and admin-facing behavior.
 
 ## CineHub Mobile
 

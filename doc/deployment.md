@@ -1,6 +1,6 @@
 # CineHub Deployment Guide
 
-CineHub v3.4.0 is designed for Vercel. Use Firebase Authentication and Firestore for account and app data, TMDB for catalog data, and SMTP for contact email delivery.
+CineHub is designed for Vercel. Use Firebase Authentication and Firestore for account and app data, TMDB for catalog data, and SMTP for contact email delivery.
 
 ## Production Checklist
 
