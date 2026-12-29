@@ -56,12 +56,12 @@ body:has(.cine-mobile) { background: var(--bg-main); }
   backdrop-filter: blur(8px);
 }
 
-.cine-mobile[data-section=""] .cine-mobile-top {
+.cine-mobile[data-overlay-header="true"] .cine-mobile-top {
   margin-bottom: calc(-1 * var(--mobile-top));
   transition: background-color 240ms ease, border-color 240ms ease, backdrop-filter 240ms ease;
 }
 
-.cine-mobile[data-section=""] .cine-mobile-top:not([data-past-hero]) {
+.cine-mobile[data-overlay-header="true"] .cine-mobile-top:not([data-past-hero]) {
   border-bottom-color: transparent;
   background-color: transparent;
   -webkit-backdrop-filter: none;
@@ -69,10 +69,14 @@ body:has(.cine-mobile) { background: var(--bg-main); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cine-mobile[data-section=""] .cine-mobile-top { transition: none; }
+  .cine-mobile[data-overlay-header="true"] .cine-mobile-top { transition: none; }
 }
 
 .cine-mobile[data-section=""] .cine-mobile-hero {
+  padding-top: var(--mobile-top);
+}
+
+.cine-mobile:is([data-section="movie"], [data-section="tv"]) .cine-detail-content {
   padding-top: var(--mobile-top);
 }
 

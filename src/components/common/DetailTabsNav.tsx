@@ -31,7 +31,7 @@ export default function DetailTabsNav({
   const layoutId = useId();
 
   return (
-    <motion.div layoutScroll className={railClass}>
+    <motion.div layoutScroll className={railClass} data-detail-menu>
       <LayoutGroup id={layoutId}>
         <TabsPrimitive.List aria-label="Detail sections" className={listClass}>
           {tabs.map(({ value, label, icon: Icon }) => (

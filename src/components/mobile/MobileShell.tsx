@@ -7,6 +7,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import Link, { MobileNavigation } from "@/components/mobile/MobileNavigation";
 import NotificationBell from "@/components/common/NotificationBell";
 import { useAuthStore } from "@/store/authStore";
+import { observeHeroBoundary } from "@/lib/hero-boundary";
 import { InstallButton, MobileInstall } from "./MobileInstall";
 
 const tabs = [
@@ -22,6 +23,8 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   const user = useAuthStore((state) => state.user);
   const routeSection = pathname.split("/")[2] ?? "";
   const section = pathname === "/mobile/profile/ratings" ? "ratings" : routeSection;
+  const detail = routeSection === "movie" || routeSection === "tv";
+  const overlayHeader = section === "" || detail;
   const activeTab = tabs.findIndex(({ sections }) => sections.includes(section));
   const headerRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -35,35 +38,22 @@ export default function MobileShell({ children }: { children: React.ReactNode })
   useEffect(() => {
     const header = headerRef.current;
     const content = contentRef.current;
-    if (section !== "" || !header || !content) return;
+    if (!overlayHeader || !header || !content) return;
 
-    const intersection = new IntersectionObserver(([entry]) => {
-      header.toggleAttribute("data-past-hero", !entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    const cleanup = observeHeroBoundary(content, detail ? "[data-detail-menu]" : ".cine-mobile-hero", (pastHero) => {
+      header.toggleAttribute("data-past-hero", pastHero);
     });
-    const findHero = () => {
-      const hero = content.querySelector(".cine-mobile-hero");
-      if (!hero) return false;
-      intersection.observe(hero);
-      return true;
-    };
-
-    // The route loading UI can mount before the Hero.
-    const loading = new MutationObserver(() => {
-      if (findHero()) loading.disconnect();
-    });
-    if (!findHero()) loading.observe(content, { childList: true, subtree: true });
 
     return () => {
-      intersection.disconnect();
-      loading.disconnect();
+      cleanup();
       header.removeAttribute("data-past-hero");
     };
-  }, [section]);
+  }, [detail, overlayHeader, pathname]);
 
   return (
     <MobileNavigation.Provider value>
       <MobileInstall>
-        <div className="cine-mobile" data-section={section} data-staff={staff} data-watching={watching} data-tabs={showTabs}>
+        <div className="cine-mobile" data-section={section} data-overlay-header={overlayHeader} data-staff={staff} data-watching={watching} data-tabs={showTabs}>
           {showTabs && (
             <header ref={headerRef} className="cine-mobile-top">
               {back && <Link href={back} className="cine-mobile-icon" aria-label="Back"><ArrowLeft size={21} /></Link>}

@@ -66,7 +66,8 @@ export type WebHeroSeed = {
 };
 
 const webBackdropDuration = 0.48;
-const mobileBackdropSizes = "(max-width: 720px) max(100vw, 140svh), 1280px";
+// A landscape backdrop covering a tall hero needs more pixels than the viewport width.
+const heroBackdropSizes = "(min-width: 1280px) max(100vw, 150svh), max(100vw, 180svh)";
 
 type BackdropPreview = { path: string; opacity: number };
 type HeroTouch = {
@@ -176,7 +177,8 @@ function HeroBackdrop({
                   setVisible(null);
                   onBackdropLoad?.(null);
                 } : undefined}
-                sizes={mobile ? mobileBackdropSizes : "100vw"}
+                sizes={heroBackdropSizes}
+                quality={85}
                 className="object-cover object-top"
               />
             </motion.div>

@@ -135,7 +135,6 @@ export default function MovieDetail() {
     >
       <DetailParallaxHero
         backdropUrl={movie.backdrop_path ? getImageUrl(movie.backdrop_path, "original") : undefined}
-        mobileBackdropUrl={movie.backdrop_path ? getImageUrl(movie.backdrop_path, "w780") : undefined}
       >
         {/* Content Container */}
         <div className="cine-detail-content relative z-10 container mx-auto flex items-center px-4 sm:min-h-screen sm:px-6 lg:px-8">

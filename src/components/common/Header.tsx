@@ -49,6 +49,7 @@ import { cn } from "@/lib/utils";
 import { useHeaderStore } from "@/store/headerStore";
 import { APP_VERSION } from "@/lib/app-info";
 import { createHeroBackdropSampler } from "@/lib/hero-backdrop";
+import { observeHeroBoundary } from "@/lib/hero-boundary";
 import NotificationBell from "./NotificationBell";
 
 interface HeaderProps {
@@ -92,6 +93,20 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
   const isHome = appearance === "home";
   const overHero = isHome && transparent;
   const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    const layout = header?.parentElement;
+    if (appearance !== "detail" || !header || !layout) return;
+
+    const cleanup = observeHeroBoundary(layout, "[data-detail-menu]", (pastMenu) => {
+      header.toggleAttribute("data-past-hero", pastMenu);
+    });
+    return () => {
+      cleanup();
+      header.removeAttribute("data-past-hero");
+    };
+  }, [appearance, pathname]);
 
   useEffect(() => {
     const header = headerRef.current;
@@ -224,7 +239,7 @@ const Header = ({ onSidebarChange, appearance = "default", transparent = false, 
           appearance !== "default"
             ? `col-start-1 row-start-1 self-start ${
                 appearance === "detail"
-                  ? "border-white/10 bg-slate-950/45 backdrop-blur-[3px]"
+                  ? "border-transparent bg-transparent data-[past-hero]:border-border/70 data-[past-hero]:bg-bg-main/65 data-[past-hero]:backdrop-blur-sm motion-reduce:transition-none"
                   : transparent
                     ? "border-transparent bg-transparent"
                     : "border-border/70 bg-bg-main/65 backdrop-blur-sm"
