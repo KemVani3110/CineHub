@@ -33,7 +33,7 @@ import {
   TMDBTVDetails,
   TMDBResponse,
 } from "@/types/tmdb";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform, type MotionStyle } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
 import { Button } from "@/components/ui/button";
 import { isFutureDate } from "@/lib/trailer-utils";
@@ -83,7 +83,29 @@ function heroBackdropPath(item: TMDBMovie | TMDBTVShow | undefined, mobile: bool
   return item?.backdrop_path || (mobile ? item?.poster_path : null);
 }
 
+function WebHeroParallax({ heroRef, children }: {
+  heroRef: React.RefObject<HTMLDivElement | null>;
+  children: React.ReactNode;
+}) {
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    layoutEffect: false,
+    offset: ["start start", "end start"],
+  });
+  const backdropY = useTransform(scrollYProgress, [0, 1], ["0px", "32px"]);
+
+  return (
+    <motion.div
+      className="absolute inset-0 motion-safe:lg:-top-8 motion-safe:lg:[translate:0_var(--home-hero-parallax-y)]"
+      style={{ "--home-hero-parallax-y": backdropY } as MotionStyle}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
 function HeroBackdrop({
+  heroRef,
   backdrop: requestedBackdrop,
   initialBackdrop,
   fallbackBackdrop,
@@ -95,6 +117,7 @@ function HeroBackdrop({
   onBackdropLoad,
   onPresented,
 }: {
+  heroRef: React.RefObject<HTMLDivElement | null>;
   backdrop: string | null | undefined;
   initialBackdrop?: string | null;
   fallbackBackdrop?: string | null;
@@ -143,48 +166,52 @@ function HeroBackdrop({
     if (ready && (!backdrop || visible === backdrop || failedBackdrop === backdrop)) onPresented();
   }, [backdrop, failedBackdrop, onPresented, ready, visible]);
 
+  const images = (
+    <AnimatePresence initial={false}>
+      {layers.map((path) => {
+        const showing = path === visible;
+        const incoming = path === backdrop;
+        const previewing = path === preview?.path && !showing;
+
+        return (
+          <motion.div
+            key={path}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: showing ? 1 : previewing ? preview.opacity : 0 }}
+            exit={{ opacity: showing ? 1 : 0, transition: { duration: showing ? 0 : Math.min(duration, 0.18), delay: showing ? duration : 0 } }}
+            transition={{ duration: previewing ? 0 : duration, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <Image
+              ref={incoming ? incomingImage : undefined}
+              src={getImageUrl(path, "original")}
+              alt=""
+              fill
+              loading="eager"
+              fetchPriority={!incoming && !previewing ? "low" : visible ? "auto" : "high"}
+              onLoad={incoming ? (event) => reveal(event.currentTarget) : undefined}
+              onError={incoming ? () => {
+                if (canUsePoster && path === requestedBackdrop) {
+                  setFailedMobileBackdrops((previous) => new Set(previous).add(path));
+                  return;
+                }
+                setFailedBackdrop(path);
+                setVisible(null);
+                onBackdropLoad?.(null);
+              } : undefined}
+              sizes={heroBackdropSizes}
+              quality={85}
+              className="object-cover object-top"
+            />
+          </motion.div>
+        );
+      })}
+    </AnimatePresence>
+  );
+
   return (
     <>
-      <AnimatePresence initial={false}>
-        {layers.map((path) => {
-          const showing = path === visible;
-          const incoming = path === backdrop;
-          const previewing = path === preview?.path && !showing;
-
-          return (
-            <motion.div
-              key={path}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: showing ? 1 : previewing ? preview.opacity : 0 }}
-              exit={{ opacity: showing ? 1 : 0, transition: { duration: showing ? 0 : Math.min(duration, 0.18), delay: showing ? duration : 0 } }}
-              transition={{ duration: previewing ? 0 : duration, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute inset-0"
-            >
-              <Image
-                ref={incoming ? incomingImage : undefined}
-                src={getImageUrl(path, "original")}
-                alt=""
-                fill
-                loading="eager"
-                fetchPriority={!incoming && !previewing ? "low" : visible ? "auto" : "high"}
-                onLoad={incoming ? (event) => reveal(event.currentTarget) : undefined}
-                onError={incoming ? () => {
-                  if (canUsePoster && path === requestedBackdrop) {
-                    setFailedMobileBackdrops((previous) => new Set(previous).add(path));
-                    return;
-                  }
-                  setFailedBackdrop(path);
-                  setVisible(null);
-                  onBackdropLoad?.(null);
-                } : undefined}
-                sizes={heroBackdropSizes}
-                quality={85}
-                className="object-cover object-top"
-              />
-            </motion.div>
-          );
-        })}
-      </AnimatePresence>
+      {mobile ? images : <WebHeroParallax heroRef={heroRef}>{images}</WebHeroParallax>}
       {mobile ? (
         <>
           <div className="absolute inset-0 bg-gradient-to-t from-bg-main via-bg-main/75 via-40% to-bg-main/20" />
@@ -309,6 +336,7 @@ type MovieCategory = (typeof MOVIE_CATEGORIES)[number];
 type TVCategory = (typeof TV_CATEGORIES)[number];
 
 const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSectionProps) => {
+  const heroRef = useRef<HTMLDivElement>(null);
   const mobile = useMobileLayout();
   const initialItem = initialHero?.movies.results?.[0];
   const reduceMotion = useReducedMotion();
@@ -1199,7 +1227,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
   );
 
   return (
-    <div className={`home-hero relative isolate w-full overflow-hidden ${mobile ? "cine-mobile-hero" : ""}`}>
+    <div ref={heroRef} className={`home-hero relative isolate w-full overflow-hidden ${mobile ? "cine-mobile-hero" : ""}`}>
       {pendingLogos.length > 0 && (
         <div aria-hidden="true" className="invisible pointer-events-none absolute inset-0">
           {pendingLogos.map((path) => (
@@ -1222,6 +1250,7 @@ const HeroSection = ({ initialHero, onReady, onBackdropLoad, children }: HeroSec
       )}
       <div aria-hidden="true" className="home-hero-backdrop pointer-events-none absolute inset-0 overflow-hidden">
         <HeroBackdrop
+          heroRef={heroRef}
           backdrop={backdrop}
           initialBackdrop={initialWebTitle ? initialItem?.backdrop_path : undefined}
           fallbackBackdrop={mobile ? currentItem?.poster_path : undefined}
