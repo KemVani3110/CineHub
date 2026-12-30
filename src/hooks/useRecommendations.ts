@@ -19,6 +19,8 @@ type RecommendationMode = "personalized" | "fallback" | "empty" | "guest";
 const RECOMMENDATION_REFRESH_MS = 10 * 60 * 1000;
 const AUTO_ROTATION_BONUS = 8;
 const MANUAL_RANDOM_BONUS = 90;
+const DIVERSITY_SCORE_WINDOW = 12;
+const RECOMMENDATION_LIMIT = 10;
 
 interface Recommendation {
   movie?: TMDBMovie;
@@ -30,6 +32,23 @@ interface ScoredRecommendation extends Recommendation {
   mediaType: MediaType;
   id: number;
   score: number;
+}
+
+function selectRecommendations(candidates: Iterable<ScoredRecommendation>): Recommendation[] {
+  const ranked = Array.from(candidates).sort((a, b) => b.score - a.score || a.id - b.id);
+  const selected: Recommendation[] = [];
+
+  while (ranked.length && selected.length < RECOMMENDATION_LIMIT) {
+    const previousReason = selected.at(-1)?.reason;
+    const scoreFloor = ranked[0].score - DIVERSITY_SCORE_WINDOW;
+    const variedIndex = ranked.findIndex((candidate) =>
+      candidate.score >= scoreFloor && candidate.reason !== previousReason
+    );
+    const [{ movie, tvShow, reason }] = ranked.splice(Math.max(0, variedIndex), 1);
+    selected.push({ movie, tvShow, reason });
+  }
+
+  return selected;
 }
 
 interface RefreshRecommendationsOptions {
@@ -427,13 +446,7 @@ export function useRecommendations() {
         });
       }
 
-      const nextRecommendations = Array.from(candidateMap.values())
-        .sort((a, b) => {
-          if (b.score !== a.score) return b.score - a.score;
-          return a.id - b.id;
-        })
-        .slice(0, 10)
-        .map(({ movie, tvShow, reason }) => ({ movie, tvShow, reason }));
+      const nextRecommendations = selectRecommendations(candidateMap.values());
 
       setRecommendations(nextRecommendations);
 

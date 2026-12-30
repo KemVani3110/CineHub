@@ -1,0 +1,49 @@
+.viewport {
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+.track {
+  --columns: 2;
+  --gap: .75rem;
+  display: flex;
+  margin-inline-start: calc(-1 * var(--gap));
+  touch-action: pan-y pinch-zoom;
+}
+
+.slide {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 calc(100% / var(--columns));
+  flex-direction: column;
+  gap: .4rem;
+  padding-inline: calc(var(--gap) + .2rem) .2rem;
+}
+
+.slide a:focus-visible { outline-offset: -2px; }
+
+.slide h3 {
+  font-size: .9375rem;
+  min-height: 2lh;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.slide h3 + div { flex-wrap: wrap; gap: .25rem; font-size: .8125rem; }
+.slide h3 + div > svg { flex-shrink: 0; }
+
+@container (min-width: 27rem) {
+  .track { --columns: 3; --gap: 1rem; }
+}
+
+@container (min-width: 40rem) {
+  .track { --columns: 4; }
+}
+
+@container (min-width: 55rem) {
+  .track { --columns: 5; --gap: 1.25rem; }
+}
+
+@container (min-width: 72rem) {
+  .track { --columns: 6; }
+}

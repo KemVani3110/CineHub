@@ -24,7 +24,7 @@ export default function DetailParallaxHero({
   const mobileBackdropY = useTransform(scrollYProgress, [0, 1], ["0px", "54px"]);
 
   return (
-    <div ref={heroRef} className="relative min-h-screen overflow-clip">
+    <div ref={heroRef} className="cine-detail-hero relative min-h-screen overflow-clip">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-slate-900">
         {backdropUrl && (
           <motion.div

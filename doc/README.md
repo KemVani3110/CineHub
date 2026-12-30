@@ -11,6 +11,7 @@ This folder contains the main technical documentation for CineHub.
 | [Architecture](./architecture.md) | Understand the app layers, data flow, auth, admin, watch, contact, and SEO architecture. |
 | [API Documentation](./api.md) | Review all current route handlers under `src/app/api`. |
 | [Feature Guide](../docs/FEATURE_GUIDE.md) | Understand current user-facing features and maintenance notes. |
+| [3.6.2 release notes](../docs/releases/3.6.2.md) | Review the recommendation carousel, mobile detail layout, and Admin loading updates. |
 | [3.6.1 release notes](../docs/releases/3.6.1.md) | Review the desktop Hero parallax update. |
 | [3.6.0 release notes](../docs/releases/3.6.0.md) | Review the hero, detail, Watchlist, and Admin updates. |
 | [3.4.0 release notes](../docs/releases/3.4.0.md) | Review the mobile app, playback fixes, and News Studio changes. |
@@ -18,7 +19,7 @@ This folder contains the main technical documentation for CineHub.
 ## Current App Version
 
 ```text
-3.6.1
+3.6.2
 ```
 
 ## Main Product Areas

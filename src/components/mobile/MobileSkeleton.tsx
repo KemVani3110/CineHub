@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-export type MobileSkeletonVariant = "watch" | "episode" | "detail" | "home" | "hero" | "catalog" | "list" | "form" | "article" | "staff" | "shelf" | "panel" | "frame";
+export type MobileSkeletonVariant = "watch" | "episode" | "detail" | "title-detail" | "home" | "hero" | "catalog" | "list" | "form" | "article" | "staff" | "shelf" | "panel" | "frame";
 
 function Block({ className }: { className?: string }) {
   return <div className={cn("cine-mobile-skeleton-block", className)} />;
@@ -13,7 +13,7 @@ function TextLines() {
 export function MobileSkeleton({ variant, label = "Loading content" }: { variant: MobileSkeletonVariant; label?: string }) {
   const columns = variant === "catalog" || variant === "shelf";
   const player = variant === "watch" || variant === "episode";
-  const compact = variant === "shelf" || variant === "panel" || variant === "frame" || variant === "hero";
+  const compact = variant === "shelf" || variant === "panel" || variant === "frame" || variant === "hero" || variant === "title-detail";
 
   return (
     <div className={cn("cine-mobile-skeleton", !compact && !player && "cine-mobile-skeleton-page", variant === "frame" && "h-full")} role="status" aria-label={label} data-mobile-skeleton={variant}>
@@ -54,6 +54,22 @@ export function MobileSkeleton({ variant, label = "Loading content" }: { variant
               ))}
             </div>
           </>
+        ) : variant === "title-detail" ? (
+          <div className="cine-detail-content">
+            <div className="cine-detail-grid grid">
+              <Block className="aspect-[2/3] w-full rounded-xl" />
+              <div className="self-center space-y-3">
+                <Block className="h-7 w-4/5" />
+                <TextLines />
+              </div>
+              <Block className="col-span-full h-12 rounded-full" />
+              <div className="col-span-full grid grid-cols-2 gap-2">
+                <Block className="h-11 rounded-full" />
+                <Block className="h-11 rounded-full" />
+              </div>
+              <Block className="col-span-full h-24 rounded-xl" />
+            </div>
+          </div>
         ) : variant === "detail" ? (
           <><Block className="aspect-[16/9] w-full" /><Block className="h-8 w-3/4" /><TextLines /><Block className="h-12" /><Block className="h-24" /></>
         ) : variant === "home" ? (

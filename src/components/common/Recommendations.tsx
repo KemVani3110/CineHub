@@ -1,153 +1,95 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import useEmblaCarousel from "embla-carousel-react";
 import { useRecommendations } from "@/hooks/useRecommendations";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MovieCard } from "./MovieCard";
 import { TVShowCard } from "./TVShowCard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  RefreshCw,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-} from "lucide-react";
-import { TMDBMovie, TMDBTVShow } from "@/types/tmdb";
-import { useEffect, useRef, useState, useCallback } from "react";
-import useEmblaCarousel from "embla-carousel-react";
-
-interface Recommendation {
-  movie?: TMDBMovie;
-  tvShow?: TMDBTVShow;
-  reason: string;
-}
+import styles from "./Recommendations.module.css";
 
 const RECOMMENDATION_REFRESH_MS = 10 * 60 * 1000;
-const CAROUSEL_PAGE_SIZE = 5;
+const AUTOPLAY_INTERVAL_MS = 5500;
+const controlClass = "size-11 hover:bg-cinehub-accent/10";
 
 export function Recommendations() {
-  const { recommendations, isLoading, error, mode, refreshRecommendations } =
-    useRecommendations();
-  const shouldUseCarousel = recommendations.length >= 10;
+  const { recommendations, isLoading, error, mode, refreshRecommendations } = useRecommendations();
   const [emblaRef, emblaApi] = useEmblaCarousel({
-    loop: false,
+    loop: true,
     align: "start",
     containScroll: "trimSnaps",
     slidesToScroll: 1,
-    skipSnaps: false,
-    dragFree: false,
-    inViewThreshold: 0.7,
+    breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
   });
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    await refreshRecommendations({ randomize: true });
-    emblaApi?.scrollTo(0);
-    setTimeout(() => setIsRefreshing(false), 600);
-  };
-
-  const scrollPrev = useCallback(() => {
-    if (emblaApi && !isScrolling) {
-      setIsScrolling(true);
-      const snaps = emblaApi.scrollSnapList();
-      const selectedSnap = emblaApi.selectedScrollSnap();
-
-      if (emblaApi.canScrollPrev()) {
-        emblaApi.scrollTo(Math.max(selectedSnap - CAROUSEL_PAGE_SIZE, 0));
-      } else {
-        emblaApi.scrollTo(Math.max(snaps.length - 1, 0));
-      }
-
-      // Clear existing timeout
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-
-      // Set timeout to enable next scroll
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsScrolling(false);
-      }, 600); // 600ms debounce
-    }
-  }, [emblaApi, isScrolling]);
-
-  const scrollNext = useCallback(() => {
-    if (emblaApi && !isScrolling) {
-      setIsScrolling(true);
-      const snaps = emblaApi.scrollSnapList();
-      const selectedSnap = emblaApi.selectedScrollSnap();
-
-      if (emblaApi.canScrollNext()) {
-        emblaApi.scrollTo(
-          Math.min(selectedSnap + CAROUSEL_PAGE_SIZE, snaps.length - 1)
-        );
-      } else {
-        emblaApi.scrollTo(0);
-      }
-
-      // Clear existing timeout
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-
-      // Set timeout to enable next scroll
-      scrollTimeoutRef.current = setTimeout(() => {
-        setIsScrolling(false);
-      }, 600); // 600ms debounce
-    }
-  }, [emblaApi, isScrolling]);
+  const [navigation, setNavigation] = useState({ index: 0, previous: false, next: false });
 
   useEffect(() => {
-    if (!recommendations.length) return;
+    if (!emblaApi) return;
+    const updateNavigation = () => setNavigation({
+      index: emblaApi.selectedScrollSnap(),
+      previous: emblaApi.canScrollPrev(),
+      next: emblaApi.canScrollNext(),
+    });
 
-    const refreshInterval = setInterval(() => {
-      refreshRecommendations();
+    updateNavigation();
+    emblaApi.on("select", updateNavigation).on("reInit", updateNavigation);
+    return () => {
+      emblaApi.off("select", updateNavigation).off("reInit", updateNavigation);
+    };
+  }, [emblaApi]);
+
+  useEffect(() => {
+    if (!emblaApi || !navigation.next || isLoading) return;
+
+    const viewport = emblaApi.rootNode();
+    const region = viewport.closest('[data-slot="card"]') ?? viewport;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const hover = window.matchMedia("(hover: hover)");
+    let dragging = false;
+    const startDrag = () => { dragging = true; };
+    const endDrag = () => { dragging = false; };
+    emblaApi.on("pointerDown", startDrag).on("pointerUp", endDrag);
+
+    const timer = window.setInterval(() => {
+      if (motion.matches || document.hidden || dragging || region.querySelector(":focus-visible")) return;
+      if (hover.matches && region.matches(":hover")) return;
+      const { top, bottom } = viewport.getBoundingClientRect();
+      if (top < window.innerHeight && bottom > 0) emblaApi.scrollNext();
+    }, AUTOPLAY_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timer);
+      emblaApi.off("pointerDown", startDrag).off("pointerUp", endDrag);
+    };
+  }, [emblaApi, isLoading, navigation.index, navigation.next]);
+
+  useEffect(() => {
+    if (!recommendations.length || isLoading) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden && emblaApi?.selectedScrollSnap() === 0) void refreshRecommendations();
     }, RECOMMENDATION_REFRESH_MS);
 
-    return () => clearInterval(refreshInterval);
-  }, [recommendations.length, refreshRecommendations]);
+    return () => window.clearInterval(timer);
+  }, [emblaApi, recommendations.length, isLoading, refreshRecommendations]);
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (scrollTimeoutRef.current) {
-        clearTimeout(scrollTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  if (error) {
+  if (error && !recommendations.length) {
     return (
-      <Card className="bg-card-custom border-custom backdrop-blur-sm">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3 text-red-400">
-            <div className="w-2 h-2 rounded-full bg-red-400 animate-pulse" />
-            <p>Error loading recommendations: {error}</p>
-          </div>
+      <Card className="bg-card-custom border-custom">
+        <CardContent role="status" className="text-sm text-red-300">
+          Could not load recommendations.{" "}
+          <Button variant="outline" onClick={() => void refreshRecommendations()}>Try again</Button>
         </CardContent>
       </Card>
     );
   }
 
-  if (isLoading) {
+  if (isLoading && !recommendations.length) {
     return (
-      <Card className="bg-card-custom border-custom backdrop-blur-sm">
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex gap-1">
-              <div className="w-2 h-2 rounded-full bg-cinehub-accent animate-bounce" />
-              <div
-                className="w-2 h-2 rounded-full bg-cinehub-accent animate-bounce"
-                style={{ animationDelay: "0.1s" }}
-              />
-              <div
-                className="w-2 h-2 rounded-full bg-cinehub-accent animate-bounce"
-                style={{ animationDelay: "0.2s" }}
-              />
-            </div>
-            <p className="text-slate-300">
-              Crafting your perfect recommendations...
-            </p>
-          </div>
+      <Card className="bg-card-custom border-custom">
+        <CardContent role="status" className="text-sm text-slate-300">
+          Loading recommendations…
         </CardContent>
       </Card>
     );
@@ -199,170 +141,73 @@ export function Recommendations() {
   }
 
   return (
-    <Card className="bg-card-custom border-custom backdrop-blur-sm overflow-hidden">
-      <CardHeader className="flex flex-col md:flex-row items-start md:items-center justify-between pb-4 gap-3 md:gap-0">
-        <div className="flex flex-col md:flex-row items-start md:items-center gap-2 md:gap-3 w-full">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-slate-200 text-base md:text-lg whitespace-normal break-words">
-              Recommended for You
-            </CardTitle>
-          </div>
-          <p className="text-sm text-slate-400 mt-1 md:mt-0 md:ml-2">
-            {mode === "fallback"
-              ? `${recommendations.length} trending picks`
-              : `${recommendations.length} personalized picks`}
+    <Card className="bg-card-custom border-custom gap-4 py-4 sm:py-5">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6">
+        <div className="min-w-0 space-y-1">
+          <CardTitle className="text-base text-slate-200 md:text-lg">Recommended for You</CardTitle>
+          <p className="text-sm text-slate-400">
+            {recommendations.length} {mode === "fallback" ? "trending picks" : "personalized picks"}
           </p>
         </div>
-        <div className="flex items-center gap-2 w-full md:w-auto justify-end">
-          {shouldUseCarousel && (
+
+        <div className="flex items-center gap-1" role="group" aria-label="Recommendation controls">
+          {(navigation.previous || navigation.next) && (
             <>
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={scrollPrev}
-                disabled={isScrolling}
-                className="h-8 w-8 hover:bg-cinehub-accent/10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                title="Previous"
+                onClick={() => emblaApi?.scrollPrev()}
+                disabled={!navigation.previous}
+                className={controlClass}
+                aria-label="Previous recommendations"
               >
-                <ChevronLeft
-                  className={`h-4 w-4 transition-opacity ${
-                    isScrolling ? "opacity-50" : ""
-                  }`}
-                />
+                <ChevronLeft aria-hidden="true" />
               </Button>
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={scrollNext}
-                disabled={isScrolling}
-                className="h-8 w-8 hover:bg-cinehub-accent/10 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                title="Next"
+                onClick={() => emblaApi?.scrollNext()}
+                disabled={!navigation.next}
+                className={controlClass}
+                aria-label="Next recommendations"
               >
-                <ChevronRight
-                  className={`h-4 w-4 transition-opacity ${
-                    isScrolling ? "opacity-50" : ""
-                  }`}
-                />
+                <ChevronRight aria-hidden="true" />
               </Button>
             </>
           )}
           <Button
             variant="ghost"
             size="icon"
-            onClick={handleRefresh}
-            disabled={isRefreshing}
-            className="h-8 w-8 hover:bg-cinehub-accent/10 group cursor-pointer"
-            title="Randomize recommendations"
+            onClick={() => {
+              emblaApi?.scrollTo(0, true);
+              void refreshRecommendations({ randomize: true });
+            }}
+            disabled={isLoading}
+            className={controlClass}
+            aria-label="Shuffle recommendations"
+            title="Shuffle recommendations"
           >
-            <RefreshCw
-              className={`h-4 w-4 transition-transform duration-500 ${
-                isRefreshing ? "animate-spin" : "group-hover:rotate-180"
-              }`}
-            />
+            <RefreshCw aria-hidden="true" className={isLoading ? "motion-safe:animate-spin" : undefined} />
           </Button>
         </div>
       </CardHeader>
 
-      <CardContent className="px-6 pb-6">
-        {shouldUseCarousel ? (
-          <div
-            className="embla overflow-hidden cursor-pointer"
-            ref={emblaRef}
-          >
-            <div className="embla__container flex gap-4 md:gap-6">
-              {recommendations.map(({ movie, tvShow, reason }, index) => (
-                <div
-                  key={`${movie?.id || tvShow?.id}-${index}`}
-                  className="embla__slide w-[150px] md:w-[180px] flex-shrink-0 animate-fadeInUp"
-                  style={{
-                    animationDelay: `${index * 0.1}s`,
-                  }}
-                >
-                  <div className="space-y-2 h-full">
-                    {movie ? (
-                      <MovieCard movie={movie} />
-                    ) : tvShow ? (
-                      <TVShowCard show={tvShow} />
-                    ) : null}
-
-                    <div className="space-y-1">
-                      <div className="bg-slate-800/50 backdrop-blur-sm rounded-lg p-2 border border-slate-700/30">
-                        <div className="flex items-start gap-1.5">
-                          <div className="w-1 h-1 rounded-full bg-cinehub-accent mt-1.5 flex-shrink-0" />
-                          <p className="text-xs text-slate-300 leading-relaxed">
-                            {reason}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
-            {recommendations.map(({ movie, tvShow, reason }, index) => (
-              <div
-                key={`${movie?.id || tvShow?.id}-${index}`}
-                className="animate-fadeInUp"
-                style={{
-                  animationDelay: `${index * 0.1}s`,
-                }}
-              >
-                <div className="space-y-2 h-full">
-                  {movie ? (
-                    <MovieCard movie={movie} />
-                  ) : tvShow ? (
-                    <TVShowCard show={tvShow} />
-                  ) : null}
-
-                  <div className="space-y-1">
-                    <div className="bg-slate-800/50 backdrop-blur-sm rounded-lg p-2 border border-slate-700/30">
-                      <div className="flex items-start gap-1.5">
-                        <div className="w-1 h-1 rounded-full bg-cinehub-accent mt-1.5 flex-shrink-0" />
-                        <p className="text-xs text-slate-300 leading-relaxed">
-                          {reason}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+      <CardContent className="min-w-0 px-4 sm:px-6" aria-busy={isLoading}>
+        <div ref={emblaRef} className={styles.viewport}>
+          <div className={styles.track}>
+            {recommendations.map(({ movie, tvShow, reason }) => (
+              <div key={movie ? `movie:${movie.id}` : `tv:${tvShow?.id}`} className={styles.slide}>
+                {movie ? <MovieCard movie={movie} /> : tvShow && <TVShowCard show={tvShow} />}
+                <p className="flex flex-1 items-start gap-1.5 rounded-lg border border-border/65 bg-bg-main/25 p-2 text-xs leading-relaxed text-slate-300">
+                  <span aria-hidden="true" className="mt-1.5 size-1 shrink-0 rounded-full bg-cinehub-accent" />
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{reason}</span>
+                </p>
               </div>
             ))}
           </div>
-        )}
+        </div>
+        {error && <p role="status" className="mt-3 text-xs text-slate-300">Could not refresh recommendations.</p>}
       </CardContent>
-
-      <style jsx>{`
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        :global(.animate-fadeInUp) {
-          animation: fadeInUp 0.6s ease-out forwards;
-        }
-
-        .embla {
-          overflow: hidden;
-        }
-
-        .embla__container {
-          display: flex;
-        }
-
-        .embla__slide {
-          flex: 0 0 auto;
-          min-width: 0;
-        }
-      `}</style>
     </Card>
   );
 }

@@ -79,7 +79,7 @@ export default function TVShowDetail() {
     loadTVShow();
   }, [id]);
 
-  if (mobile && loading) return <MobileSkeleton variant="detail" />;
+  if (mobile && loading) return <MobileSkeleton variant="title-detail" />;
   if (loading) {
     return <DetailSkeleton type="tv" />;
   }
@@ -179,7 +179,7 @@ export default function TVShowDetail() {
             {/* TV Show Information */}
             <div className="cine-detail-info flex min-w-0 flex-col gap-3 text-center sm:gap-8 lg:col-span-8 xl:col-span-9 lg:text-left order-2 lg:order-2 lg:min-h-[calc(100vh-4rem)]">
               {/* Title and Basic Info */}
-              <div className="space-y-2 sm:space-y-4">
+              <div className="cine-detail-summary space-y-2 sm:space-y-4">
                 <div className="space-y-2">
                   <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl xl:text-7xl font-bold leading-tight text-white tracking-tight">
                     {tvShow.name}
@@ -192,7 +192,7 @@ export default function TVShowDetail() {
                 </div>
 
                 {/* TV Show Meta Info */}
-                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2 sm:gap-4 md:gap-6 text-slate-300">
+                <div className="cine-detail-meta flex flex-wrap items-center justify-center lg:justify-start gap-2 sm:gap-4 md:gap-6 text-slate-300">
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-[#4fd1c5]" />
                     <span className="text-base sm:text-lg font-medium">
@@ -255,7 +255,7 @@ export default function TVShowDetail() {
               </div>
 
               {/* Genre Tags */}
-              <div className="flex flex-wrap gap-2 sm:gap-3 justify-center lg:justify-start">
+              <div className="cine-detail-genres flex flex-wrap gap-2 sm:gap-3 justify-center lg:justify-start">
                 {tvShow.genres.slice(0, 4).map((genre: TMDBGenre) => (
                   <Badge
                     key={genre.id}
@@ -324,13 +324,13 @@ export default function TVShowDetail() {
             </div>
           </div>
         </div>
-        <div className="relative z-10 container mx-auto -mt-6 px-4 pb-4 sm:-mt-12 sm:px-6 lg:px-8">
+        <div className="cine-detail-tabs relative z-10 container mx-auto -mt-6 px-4 pb-4 sm:-mt-12 sm:px-6 lg:px-8">
           <DetailTabsNav tabs={tvTabs} value={activeTab} />
         </div>
       </DetailParallaxHero>
 
       <div className="bg-gradient-to-b from-slate-950 to-slate-900">
-        <div className="container mx-auto px-4 pt-4 pb-20 sm:px-6 sm:pt-6 lg:px-8">
+        <div className="cine-detail-panel container mx-auto px-4 pt-4 pb-20 sm:px-6 sm:pt-6 lg:px-8">
           {/* Tab Content */}
           <div className="bg-slate-900/30 backdrop-blur-sm rounded-2xl border border-slate-700/30 p-4 sm:p-6 md:p-8">
             <TabsContent value="overview" className="mt-0">
