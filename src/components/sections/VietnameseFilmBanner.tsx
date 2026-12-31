@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Clapperboard } from "lucide-react";
+import { Be_Vietnam_Pro } from "next/font/google";
 import Image from "next/image";
-import Link from "@/components/mobile/MobileNavigation";
+import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
+import { cn } from "@/lib/utils";
 
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -14,7 +16,15 @@ import {
   type VietnameseFilm,
 } from "@/lib/vietnamese-film-schedule";
 
+const vietnameseTitleFont = Be_Vietnam_Pro({
+  subsets: ["latin", "vietnamese"],
+  weight: "700",
+  display: "swap",
+  preload: false,
+});
+
 export default function VietnameseFilmBanner() {
+  const mobile = useMobileLayout();
   const [day, setDay] = useState(() => vietnamDay(Date.now()));
   const { data } = useQuery({
     queryKey: ["vietnamese-featured-film", day],
@@ -54,36 +64,61 @@ export default function VietnameseFilmBanner() {
   return (
     <section
       id="phim-viet"
-      lang="vi"
       aria-labelledby="vietnamese-film-title"
-      className="relative isolate flex min-h-72 scroll-mt-24 items-end overflow-clip rounded-2xl border border-amber-200/15 bg-[#171d18] text-white sm:min-h-80"
+      className={cn(
+        "scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-bg-card",
+        !mobile && "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
+      )}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-20">
+      <div className={cn(
+        "relative aspect-[16/9] bg-bg-main",
+        !mobile && "md:col-start-2 md:row-start-1 md:aspect-auto md:min-h-72 lg:min-h-80 xl:min-h-96",
+      )}>
         <Image
           src={"https://image.tmdb.org/t/p/original" + featuredFilm.backdrop}
           alt=""
           fill
-          sizes="(min-width: 1536px) 1500px, 100vw"
-          className="object-cover object-[62%_45%] sm:object-[center_32%]"
+          sizes={mobile
+            ? "(max-width: 720px) calc(100vw - 32px), 688px"
+            : "(min-width: 1536px) 900px, (min-width: 768px) 60vw, calc(100vw - 32px)"}
+          quality={85}
+          className="object-cover object-[center_38%]"
         />
+        <div aria-hidden="true" className={cn(
+          "absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-bg-card to-transparent",
+          !mobile && "md:inset-y-0 md:right-auto md:h-auto md:w-14 md:bg-linear-to-r",
+        )} />
       </div>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#111712]/95 via-[#111712]/65 to-[#111712]/5 sm:bg-gradient-to-r sm:from-[#111712]/95 sm:via-[#111712]/65 sm:to-[#111712]/10" />
-      <div className="max-w-xl space-y-3 p-6 sm:p-9 lg:p-12">
-        <h2 id="vietnamese-film-title" className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Phim Việt đáng xem
-        </h2>
-        <p className="text-sm leading-relaxed text-stone-200 sm:text-base">
-          <span className="font-semibold text-amber-200">{featuredFilm.title}</span>
-          {" · "}{featuredFilm.description}
+      <div className={cn(
+        "space-y-3 px-4 pt-1 pb-4",
+        !mobile && "md:col-start-1 md:row-start-1 md:self-center md:space-y-4 md:p-7 lg:p-10 xl:p-12",
+      )}>
+        <p className={cn("flex items-center gap-2 text-xs font-semibold text-cinehub-accent", !mobile && "md:text-sm")}>
+          <Clapperboard size={15} aria-hidden="true" /> Vietnamese Film Spotlight
         </p>
+        <h2 id="vietnamese-film-title" lang="vi" className={cn(
+          vietnameseTitleFont.className,
+          "wrap-anywhere text-2xl leading-tight font-bold tracking-tight text-white",
+          !mobile && "md:text-3xl lg:text-4xl xl:text-5xl",
+        )}>
+          {featuredFilm.title}
+        </h2>
+        {featuredFilm.englishDescription?.trim() && (
+          <p className={cn("text-sm leading-relaxed text-text-sub", !mobile && "md:text-base md:text-pretty")}>
+            {featuredFilm.englishDescription}
+          </p>
+        )}
         <Link
-          href={"/movie/" + featuredFilm.id}
-          aria-label={"Xem chi tiết phim " + featuredFilm.title}
-          className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-amber-100 px-4 text-sm font-semibold text-stone-950 transition-colors hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-200"
+          href={`/movie/${featuredFilm.id}`}
+          className={cn(
+            "inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-cinehub-accent px-3 text-sm font-bold text-bg-main hover:bg-cinehub-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cinehub-accent",
+            !mobile && "md:w-auto md:px-5",
+          )}
         >
-          Xem chi tiết <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          View film details <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>
     </section>
   );
+
 }

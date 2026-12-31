@@ -7,7 +7,7 @@
 <h3 align="center">A production-style movie and TV discovery platform built with Next.js, Firebase, Firestore, TMDB, and Vercel.</h3>
 
 <p align="center">
-  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.6.2-14b8a6?style=for-the-badge" /></a>
+  <a href="#"><img alt="Version" src="https://img.shields.io/badge/version-3.7.0-14b8a6?style=for-the-badge" /></a>
   <a href="#"><img alt="Next.js" src="https://img.shields.io/badge/Next.js-15.5.29-black?style=for-the-badge&logo=nextdotjs" /></a>
   <a href="#"><img alt="React" src="https://img.shields.io/badge/React-19.1.8-61dafb?style=for-the-badge&logo=react&logoColor=111827" /></a>
   <a href="#"><img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-f59e0b?style=for-the-badge&logo=firebase&logoColor=111827" /></a>
@@ -139,6 +139,7 @@ cinehub/
 - [Architecture](./doc/architecture.md)
 - [API Documentation](./doc/api.md)
 - [Feature Guide](./docs/FEATURE_GUIDE.md)
+- [CineHub 3.7.0 release notes](./docs/releases/3.7.0.md)
 - [CineHub 3.6.2 release notes](./docs/releases/3.6.2.md)
 - [CineHub 3.6.1 release notes](./docs/releases/3.6.1.md)
 - [CineHub 3.6.0 release notes](./docs/releases/3.6.0.md)
@@ -218,8 +219,10 @@ Full instructions are in [doc/deployment.md](./doc/deployment.md).
 ## Current Version
 
 ```text
-3.6.2
+3.7.0
 ```
+
+Version 3.7.0 adds profile activity filters, recommendation controls, and shareable search links. It also updates recommendation loading and the Vietnamese Film Spotlight on web and mobile.
 
 Version 3.6.2 updates the recommendation carousel, mobile detail layout, and Admin loading skeletons.
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth-helpers";
 import { adminDb, toIsoString } from "@/lib/firebase-admin";
+import { profileActivityHref, type ProfileActivityEvent, type ProfileActivityKind } from "@/lib/profile-activity";
 
 function latestDate(data: any) {
   return (
@@ -70,24 +71,28 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime())
       .slice(0, 4);
 
-    const recentActivity = [
+    const activity: ProfileActivityEvent[] = [
       ...historySnapshot.docs.map((doc) => {
         const data = doc.data();
+        const tv = data.media_type === "tv";
         return {
           id: doc.id,
-          type: data.marked_watched ? "Đã xem" : "Đã mở",
+          kind: "watch" as const,
+          type: data.marked_watched ? "Watched" : "Opened",
           title: data.title || "Untitled",
-          mediaType: data.media_type || "movie",
+          href: profileActivityHref(tv ? "tv" : "movie", tv ? data.tv_id : data.movie_id),
           date: latestDate(data),
         };
       }),
       ...watchlistSnapshot.docs.map((doc) => {
         const data = doc.data();
+        const tv = data.media_type === "tv";
         return {
           id: doc.id,
-          type: "Đã lưu",
+          kind: "watchlist" as const,
+          type: "Added to watchlist",
           title: data.title || "Untitled",
-          mediaType: data.media_type || "movie",
+          href: profileActivityHref(tv ? "tv" : "movie", tv ? data.tv_id : data.movie_id),
           date: latestDate(data),
         };
       }),
@@ -95,26 +100,35 @@ export async function GET(request: NextRequest) {
         const data = doc.data();
         return {
           id: doc.id,
-          type: "Đã lưu diễn viên",
+          kind: "actors" as const,
+          type: "Added to favorite actors",
           title: data.name || "Unknown actor",
-          mediaType: "actor",
+          href: profileActivityHref("actor", data.actor_id),
           date: latestDate(data),
         };
       }),
       ...ratingsSnapshot.docs.map((doc) => {
         const data = doc.data();
+        const tv = data.media_type === "tv";
         return {
           id: doc.id,
-          type: "Đã chấm sao",
+          kind: "ratings" as const,
+          type: "Rated",
           title: data.title || `${data.media_type === "tv" ? "TV" : "Movie"} #${data.tv_id || data.movie_id || ""}`,
-          mediaType: data.media_type || "movie",
+          href: profileActivityHref(tv ? "tv" : "movie", tv ? data.tv_id : data.movie_id),
           date: latestDate(data),
         };
       }),
     ]
       .filter((item) => item.date)
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-      .slice(0, 6);
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    const counts = new Map<ProfileActivityKind, number>();
+    const recentActivity = activity.filter(({ kind }) => {
+      const count = counts.get(kind) ?? 0;
+      if (count >= 6) return false;
+      counts.set(kind, count + 1);
+      return true;
+    });
 
     return NextResponse.json({
       watched: historySnapshot.size,

@@ -118,7 +118,7 @@ export default function Settings() {
   const passwordReady = passwordChecks.every((item) => item.valid) && Boolean(formData.currentPassword);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
       <Card className="border-[var(--border)]/70 bg-slate-950/55 shadow-xl">
         <CardHeader className="border-b border-[var(--border)]/60 p-5 sm:p-6">
           <CardTitle className="flex items-center gap-3 text-white">
@@ -217,12 +217,11 @@ export default function Settings() {
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="space-y-6 p-5 sm:p-6">
-          <div className="grid gap-4 lg:grid-cols-3">
-            {[
+        <CardContent className="@container/security space-y-6 p-5 sm:p-6">
+          <div className="grid gap-4 @min-[29rem]/security:grid-cols-2">
+            {([
               {
                 id: "currentPassword",
-                name: "currentPassword",
                 label: "Current password",
                 visible: showPasswords.current,
                 field: "current" as const,
@@ -230,7 +229,6 @@ export default function Settings() {
               },
               {
                 id: "newPassword",
-                name: "newPassword",
                 label: "New password",
                 visible: showPasswords.new,
                 field: "new" as const,
@@ -238,16 +236,15 @@ export default function Settings() {
               },
               {
                 id: "confirmPassword",
-                name: "confirmPassword",
                 label: "Confirm password",
                 visible: showPasswords.confirm,
                 field: "confirm" as const,
                 icon: Check,
               },
-            ].map((item) => {
+            ] as const).map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.id} className="space-y-3">
+                <div key={item.id} className={item.field === "current" ? "col-span-full min-w-0 space-y-2" : "min-w-0 space-y-2"}>
                   <Label htmlFor={item.id} className="flex items-center gap-2 text-sm font-semibold text-slate-200">
                     <Icon className="h-4 w-4 text-cinehub-accent" />
                     {item.label}
@@ -255,20 +252,20 @@ export default function Settings() {
                   <div className="relative">
                     <Input
                       id={item.id}
-                      name={item.name}
+                      name={item.id}
                       type={item.visible ? "text" : "password"}
-                      value={(formData as any)[item.name] || ""}
+                      autoComplete={item.field === "current" ? "current-password" : "new-password"}
+                      value={formData[item.id] ?? ""}
                       onChange={handleInputChange}
-                      className="min-h-12 rounded-xl border border-slate-700 bg-slate-950/70 px-4 pr-12 text-base text-white placeholder:text-slate-500 hover:border-slate-600 focus-visible:border-cinehub-accent focus-visible:ring-cinehub-accent/30"
-                      placeholder={item.label}
+                      className="h-13 rounded-xl border border-slate-700 bg-slate-950/70 px-4 pr-14 text-base text-white hover:border-slate-600 focus-visible:border-cinehub-accent focus-visible:ring-cinehub-accent/30 md:text-base"
                     />
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="absolute right-1 top-1/2 size-11 sm:right-2 sm:size-9 -translate-y-1/2 cursor-pointer rounded-lg text-slate-400 hover:bg-cinehub-accent/10 hover:text-cinehub-accent"
+                      className="absolute top-1/2 right-1 size-11 -translate-y-1/2 cursor-pointer rounded-lg text-slate-400 hover:bg-cinehub-accent/10 hover:text-cinehub-accent"
                       onClick={() => togglePasswordVisibility(item.field)}
-                      aria-label={`Toggle ${item.label.toLowerCase()} visibility`}
+                      aria-label={`${item.visible ? "Hide" : "Show"} ${item.label.toLowerCase()}`}
                     >
                       {item.visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>

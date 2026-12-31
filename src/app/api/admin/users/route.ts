@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, serverTimestamp } from "@/lib/firebase-admin";
+import { RECOMMENDATION_FEEDBACK_COLLECTION } from "@/lib/recommendation-feedback";
 import {
   deleteFirebaseAuthUser,
   findUserDocByNumericId,
@@ -117,6 +118,7 @@ export async function DELETE(request: NextRequest) {
       }
     );
 
+    await adminDb.recursiveDelete(targetDoc.ref.collection(RECOMMENDATION_FEEDBACK_COLLECTION));
     await Promise.all([
       targetDoc.ref.delete(),
       deleteFirebaseAuthUser(targetDoc.id),

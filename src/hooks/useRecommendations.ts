@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { TMDBMovie, TMDBTV, TMDBTVShow } from "@/types/tmdb";
 import {
   discoverMovies,
@@ -13,6 +13,7 @@ import { useWatchlistWithUser } from "@/store/watchlistStore";
 import { useHistory } from "@/hooks/useHistory";
 import { useAuth } from "@/hooks/useAuth";
 import { authenticatedFetch } from "@/lib/firebase-auth-api";
+import { recommendationFeedbackKey, type RecommendationFeedback } from "@/lib/recommendation-feedback";
 
 type MediaType = "movie" | "tv";
 type RecommendationMode = "personalized" | "fallback" | "empty" | "guest";
@@ -22,7 +23,7 @@ const MANUAL_RANDOM_BONUS = 90;
 const DIVERSITY_SCORE_WINDOW = 12;
 const RECOMMENDATION_LIMIT = 10;
 
-interface Recommendation {
+export interface Recommendation {
   movie?: TMDBMovie;
   tvShow?: TMDBTVShow;
   reason: string;
@@ -85,6 +86,7 @@ interface FavoriteActorSeed {
 interface RecommendationSignals {
   ratings: RatingSeed[];
   favoriteActors: FavoriteActorSeed[];
+  feedback: RecommendationFeedback[];
 }
 
 const mediaKey = (mediaType: MediaType, id: number) => `${mediaType}:${id}`;
@@ -111,39 +113,36 @@ const normalizeTVShow = (tvShow: TMDBTV): TMDBTVShow => ({
 const isMovieCredit = (credit: any) => credit?.media_type === "movie" && credit?.id && credit?.poster_path;
 const isTVShowCredit = (credit: any) => credit?.media_type === "tv" && credit?.id && credit?.poster_path;
 
-async function fetchRecommendationSignals(): Promise<RecommendationSignals> {
-  try {
-    const response = await authenticatedFetch("/api/recommendations/signals", {
-      cache: "no-store",
-    });
-
-    if (!response.ok) {
-      return { ratings: [], favoriteActors: [] };
-    }
-
-    const data = await response.json();
-    return {
-      ratings: Array.isArray(data.ratings) ? data.ratings : [],
-      favoriteActors: Array.isArray(data.favoriteActors) ? data.favoriteActors : [],
-    };
-  } catch {
-    return { ratings: [], favoriteActors: [] };
-  }
+async function fetchRecommendationSignals(uid?: string): Promise<RecommendationSignals> {
+  const response = await authenticatedFetch("/api/recommendations/signals", { cache: "no-store" }, uid);
+  if (!response.ok) throw new Error("Could not load recommendation preferences.");
+  const data = await response.json();
+  return {
+    ratings: Array.isArray(data.ratings) ? data.ratings : [],
+    favoriteActors: Array.isArray(data.favoriteActors) ? data.favoriteActors : [],
+    feedback: Array.isArray(data.feedback) ? data.feedback : [],
+  };
 }
 
 export function useRecommendations() {
-  const { user } = useAuth();
+  const { user, loading: isResolvingSession } = useAuth();
+  const owner = user?.uid ?? user?.email;
   const { items: watchlistItems } = useWatchlistWithUser();
   const { history } = useHistory();
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<RecommendationMode>("guest");
+  const [hidden, setHidden] = useState<{ owner?: string; keys: Record<string, boolean> }>({ keys: {} });
+  const currentOwner = useRef(owner);
+  const requestVersion = useRef(0);
 
   const fetchRecommendations = useCallback(async (options?: RefreshRecommendationsOptions) => {
+    const version = ++requestVersion.current;
     if (!user) {
       setRecommendations([]);
       setMode("guest");
+      setIsLoading(false);
       return;
     }
 
@@ -172,7 +171,7 @@ export function useRecommendations() {
         }))
         .filter((item) => Boolean(item.id));
 
-      const signals = await fetchRecommendationSignals();
+      const signals = await fetchRecommendationSignals(user.uid);
       const ratingSeeds: RatingSeed[] = signals.ratings
         .filter((item) => ["movie", "tv"].includes(item.mediaType) && item.mediaId)
         .slice(0, 5);
@@ -182,7 +181,13 @@ export function useRecommendations() {
         ...watchlistSeeds.map((item) => mediaKey(item.mediaType, item.id)),
         ...historySeeds.map((item) => mediaKey(item.mediaType, item.id)),
         ...ratingSeeds.map((item) => mediaKey(item.mediaType, item.mediaId)),
+        ...signals.feedback.map(recommendationFeedbackKey),
       ]);
+      const dismissedGenres = new Map<number, number>();
+      for (const entry of signals.feedback) {
+        if (entry.status !== "dismissed") continue;
+        for (const id of entry.genreIds) dismissedGenres.set(id, (dismissedGenres.get(id) ?? 0) + 1);
+      }
       const rotationSeed = options?.randomize
         ? Date.now() + Math.floor(Math.random() * 1_000_000)
         : Math.floor(Date.now() / RECOMMENDATION_REFRESH_MS);
@@ -208,9 +213,11 @@ export function useRecommendations() {
 
         const key = mediaKey(candidate.mediaType, candidate.id);
         const existing = candidateMap.get(key);
+        const genres = candidate.movie?.genre_ids ?? candidate.tvShow?.genre_ids ?? [];
+        const penalty = Math.min(12, genres.reduce((sum, id) => sum + (dismissedGenres.get(id) ?? 0) * 2, 0));
         const rotatedCandidate = {
           ...candidate,
-          score: candidate.score + stableRotationBonus(key, rotationSeed, rotationBonus),
+          score: candidate.score - penalty + stableRotationBonus(key, rotationSeed, rotationBonus),
         };
 
         if (!existing || rotatedCandidate.score > existing.score) {
@@ -448,6 +455,7 @@ export function useRecommendations() {
 
       const nextRecommendations = selectRecommendations(candidateMap.values());
 
+      if (version !== requestVersion.current) return;
       setRecommendations(nextRecommendations);
 
       if (watchlistSeeds.length || historySeeds.length || ratingSeeds.length || favoriteActorSeeds.length) {
@@ -456,28 +464,52 @@ export function useRecommendations() {
         setMode(nextRecommendations.length ? "fallback" : "empty");
       }
     } catch (error) {
+      if (version !== requestVersion.current) return;
       console.error("Error in fetchRecommendations:", error);
       setError(error instanceof Error ? error.message : "Failed to fetch recommendations");
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
   }, [history, user, watchlistItems]);
 
   useEffect(() => {
+    currentOwner.current = owner;
+    setHidden({ owner, keys: {} });
     setRecommendations([]);
     setError(null);
-    setMode(user ? "empty" : "guest");
-  }, [user?.email]);
+    setMode(owner ? "empty" : "guest");
+  }, [owner]);
 
   useEffect(() => {
     fetchRecommendations();
   }, [fetchRecommendations]);
 
+  async function saveFeedback(item: Omit<RecommendationFeedback, "status">, status: RecommendationFeedback["status"] | null) {
+    if (!owner || currentOwner.current !== owner) throw new Error("Sign in to update recommendations.");
+    const response = await authenticatedFetch("/api/recommendations/signals", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...item, status }),
+    }, user?.uid);
+    if (!response.ok || currentOwner.current !== owner) throw new Error("Could not update recommendation feedback.");
+
+    const key = recommendationFeedbackKey(item);
+    setHidden((previous) => ({ owner, keys: { ...(previous.owner === owner ? previous.keys : {}), [key]: status !== null } }));
+    void fetchRecommendations();
+  }
+
+  const visibleRecommendations = !owner ? [] : recommendations.filter(({ movie, tvShow }) => {
+    const key = movie ? mediaKey("movie", movie.id) : mediaKey("tv", tvShow?.id ?? 0);
+    return hidden.owner !== owner || !hidden.keys[key];
+  });
+
   return {
-    recommendations,
+    recommendations: visibleRecommendations,
     isLoading,
+    isResolvingSession,
     error,
     mode,
     refreshRecommendations: fetchRecommendations,
+    saveFeedback,
   };
 }

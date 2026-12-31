@@ -1,11 +1,16 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RefreshCw, Sparkles } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Ellipsis, EyeOff, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
-import { useRecommendations } from "@/hooks/useRecommendations";
+import { useRecommendations, type Recommendation } from "@/hooks/useRecommendations";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ToastAction } from "@/components/ui/toast";
+import { useToast } from "@/components/ui/use-toast";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { RecommendationFeedback } from "@/lib/recommendation-feedback";
 import { MovieCard } from "./MovieCard";
 import { TVShowCard } from "./TVShowCard";
 import styles from "./Recommendations.module.css";
@@ -14,8 +19,49 @@ const RECOMMENDATION_REFRESH_MS = 10 * 60 * 1000;
 const AUTOPLAY_INTERVAL_MS = 5500;
 const controlClass = "size-11 hover:bg-cinehub-accent/10";
 
+export function RecommendationsSkeleton() {
+  const block = "bg-slate-700/65 motion-reduce:animate-none";
+
+  return (
+    <Card role="status" aria-label="Loading recommendations" className="bg-card-custom border-custom gap-4 py-4 sm:py-5">
+      <CardHeader aria-hidden="true" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6">
+        <div className="space-y-1.5">
+          <Skeleton className={`${block} h-5 w-44`} />
+          <Skeleton className={`${block} h-3.5 w-26`} />
+        </div>
+        <div className="flex items-center gap-1">
+          {[0, 1, 2].map((index) => <div key={index} className="grid size-11 place-items-center"><Skeleton className={`${block} size-8 rounded-full`} /></div>)}
+        </div>
+      </CardHeader>
+      <CardContent aria-hidden="true" className="min-w-0 px-4 sm:px-6">
+        <div className={styles.viewport}>
+          <div className={styles.track}>
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className={styles.slide}>
+                <Skeleton className={`${block} aspect-[2/3] w-full rounded-2xl`} />
+                <div className="space-y-2 px-2 pt-1.5">
+                  <Skeleton className={`${block} h-4 w-[88%]`} />
+                  <Skeleton className={`${block} h-4 w-3/5`} />
+                  <Skeleton className={`${block} h-3.5 w-2/3`} />
+                </div>
+                <div className="mt-0.5 space-y-2 rounded-lg border border-border/65 bg-bg-main/25 p-2">
+                  <Skeleton className={`${block} h-3 w-[90%]`} />
+                  <Skeleton className={`${block} h-3 w-3/5`} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function Recommendations() {
-  const { recommendations, isLoading, error, mode, refreshRecommendations } = useRecommendations();
+  const { recommendations, isLoading, isResolvingSession, error, mode, refreshRecommendations, saveFeedback } = useRecommendations();
+  const { toast } = useToast();
+  const [feedbackMenuOpen, setFeedbackMenuOpen] = useState(false);
+  const [savingFeedback, setSavingFeedback] = useState(false);
   const [emblaRef, emblaApi] = useEmblaCarousel({
     loop: true,
     align: "start",
@@ -41,7 +87,7 @@ export function Recommendations() {
   }, [emblaApi]);
 
   useEffect(() => {
-    if (!emblaApi || !navigation.next || isLoading) return;
+    if (!emblaApi || !navigation.next || isLoading || feedbackMenuOpen || savingFeedback) return;
 
     const viewport = emblaApi.rootNode();
     const region = viewport.closest('[data-slot="card"]') ?? viewport;
@@ -63,7 +109,7 @@ export function Recommendations() {
       window.clearInterval(timer);
       emblaApi.off("pointerDown", startDrag).off("pointerUp", endDrag);
     };
-  }, [emblaApi, isLoading, navigation.index, navigation.next]);
+  }, [emblaApi, feedbackMenuOpen, isLoading, navigation.index, navigation.next, savingFeedback]);
 
   useEffect(() => {
     if (!recommendations.length || isLoading) return;
@@ -73,6 +119,28 @@ export function Recommendations() {
 
     return () => window.clearInterval(timer);
   }, [emblaApi, recommendations.length, isLoading, refreshRecommendations]);
+
+  async function recordFeedback({ movie, tvShow }: Recommendation, status: RecommendationFeedback["status"]) {
+    const media = movie ?? tvShow;
+    if (!media || savingFeedback) return;
+    const title = movie?.title ?? tvShow?.name ?? "Title";
+    const item = { mediaType: movie ? "movie" as const : "tv" as const, mediaId: media.id, genreIds: media.genre_ids ?? [], title };
+    setSavingFeedback(true);
+    try {
+      await saveFeedback(item, status);
+      toast({
+        title: status === "watched" ? "Marked as already watched" : "Removed from your recommendations",
+        description: title,
+        action: <ToastAction altText={`Undo feedback for ${title}`} onClick={() => {
+          void saveFeedback(item, null).catch(() => toast({ title: "Could not undo feedback", variant: "destructive" }));
+        }}>Undo</ToastAction>,
+      });
+    } catch {
+      toast({ title: "Could not save feedback. Try again.", variant: "destructive" });
+    } finally {
+      setSavingFeedback(false);
+    }
+  }
 
   if (error && !recommendations.length) {
     return (
@@ -85,14 +153,8 @@ export function Recommendations() {
     );
   }
 
-  if (isLoading && !recommendations.length) {
-    return (
-      <Card className="bg-card-custom border-custom">
-        <CardContent role="status" className="text-sm text-slate-300">
-          Loading recommendations…
-        </CardContent>
-      </Card>
-    );
+  if (!recommendations.length && (isLoading || isResolvingSession)) {
+    return <RecommendationsSkeleton />;
   }
 
   if (!recommendations.length) {
@@ -196,8 +258,25 @@ export function Recommendations() {
         <div ref={emblaRef} className={styles.viewport}>
           <div className={styles.track}>
             {recommendations.map(({ movie, tvShow, reason }) => (
-              <div key={movie ? `movie:${movie.id}` : `tv:${tvShow?.id}`} className={styles.slide}>
+              <div key={movie ? `movie:${movie.id}` : `tv:${tvShow?.id}`} className={`${styles.slide} relative`}>
                 {movie ? <MovieCard movie={movie} /> : tvShow && <TVShowCard show={tvShow} />}
+                <DropdownMenu modal={false} onOpenChange={setFeedbackMenuOpen}>
+                  <DropdownMenuTrigger asChild>
+                    <Button type="button" variant="ghost" size="icon" disabled={savingFeedback}
+                      className="absolute top-1.5 right-2 z-10 size-11 rounded-full bg-slate-950/90 text-white shadow-sm hover:bg-slate-800 hover:text-white"
+                      aria-label={`Recommendation options for ${movie?.title ?? tvShow?.name}`}>
+                      <Ellipsis aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="border-border bg-bg-card text-text-main">
+                    <DropdownMenuItem className="min-h-11" onSelect={() => void recordFeedback({ movie, tvShow, reason }, "dismissed")}>
+                      <EyeOff aria-hidden="true" /> Not interested
+                    </DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11" onSelect={() => void recordFeedback({ movie, tvShow, reason }, "watched")}>
+                      <Check aria-hidden="true" /> Already watched
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <p className="flex flex-1 items-start gap-1.5 rounded-lg border border-border/65 bg-bg-main/25 p-2 text-xs leading-relaxed text-slate-300">
                   <span aria-hidden="true" className="mt-1.5 size-1 shrink-0 rounded-full bg-cinehub-accent" />
                   <span className="min-w-0 [overflow-wrap:anywhere]">{reason}</span>

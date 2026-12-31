@@ -1,17 +1,18 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link, { useMobileHref, useMobileLayout } from "@/components/mobile/MobileNavigation";
 import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Compass, Film, Search, Tv, UserRound, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Clock3, Compass, Film, Link2, Search, Tv, UserRound, X } from "lucide-react";
 import Header from "@/components/common/Header";
 import Footer from "@/components/common/Footer";
 import { ActorCard } from "@/components/common/ActorCard";
 import { MovieCard } from "@/components/common/MovieCard";
 import { TVShowCard } from "@/components/common/TVShowCard";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { useSearch } from "@/hooks/useSearch";
 import { saveCatalogScroll, useCatalogScroll } from "@/hooks/useCatalogScroll";
@@ -81,18 +82,46 @@ function SearchContent() {
   const resolveHref = useMobileHref();
   const mobile = useMobileLayout();
   const params = useSearchParams();
-  const query = (params.get("query") || "").trim();
+  const query = (params.get("query") ?? params.get("q") ?? "").trim();
   const hasQuery = query.length >= 2;
   const type = types.find((entry) => entry.id === params.get("type"))?.id ?? "all";
   const page = Math.min(500, Math.max(1, Number.parseInt(params.get("page") || "1", 10) || 1));
   const sortParam = params.get("sort");
   const sort = sortParam && Object.hasOwn(sortOptions, sortParam) ? sortParam as SearchSort : "relevance";
   const [draft, setDraft] = useState(query);
+  const [shareFallback, setShareFallback] = useState("");
+  const { toast } = useToast();
+  const searchTimer = useRef<number | undefined>(undefined);
+  const editingEntry = useRef<string | undefined>(undefined);
+  const composing = useRef(false);
+  const urlKey = params.toString();
   const { searchHistory, addToHistory, clearHistory } = useSearchStore();
   const { data, isLoading, isError, refetch } = useSearch(query, type, page);
   const results = sort === "relevance" ? data?.results : data?.results.slice().sort(sortResults[sort]);
-  useCatalogScroll(Boolean(data), params.toString());
-  useEffect(() => setDraft(query), [query]);
+  useCatalogScroll(Boolean(data), urlKey);
+
+  const cancelDraft = useCallback(() => window.clearTimeout(searchTimer.current), []);
+
+  useEffect(() => {
+    if (editingEntry.current !== window.location.pathname + window.location.search) {
+      cancelDraft();
+      editingEntry.current = undefined;
+      setDraft(query);
+    }
+    setShareFallback("");
+  }, [cancelDraft, query, urlKey]);
+
+  useEffect(() => {
+    const onBackOrForward = () => {
+      cancelDraft();
+      editingEntry.current = undefined;
+    };
+    window.addEventListener("popstate", onBackOrForward);
+    return () => {
+      cancelDraft();
+      window.removeEventListener("popstate", onBackOrForward);
+    };
+  }, [cancelDraft]);
 
   const update = useCallback((nextQuery: string, nextType: SearchType = type, nextPage = 1, replace = false, nextSort: SearchSort = sort) => {
     const next = new URLSearchParams();
@@ -108,18 +137,40 @@ function SearchContent() {
         window.history.pushState(null, "", href);
       }
     }
+    return href;
   }, [type, sort, resolveHref]);
 
-  useEffect(() => {
-    if (query === draft.trim()) return;
-    const timer = window.setTimeout(() => update(draft, type, 1, true), 450);
-    return () => window.clearTimeout(timer);
-  }, [draft, query, type, update]);
+  function changeDraft(value: string) {
+    setDraft(value);
+    cancelDraft();
+    if (composing.current || query === value.trim()) return;
+    searchTimer.current = window.setTimeout(() => {
+      editingEntry.current = update(value, type, 1, Boolean(editingEntry.current));
+    }, 450);
+  }
+
+  function navigateSearch(value: string, filter = type, nextPage = 1, order = sort) {
+    cancelDraft();
+    editingEntry.current = undefined;
+    setDraft(value.trim());
+    update(value, filter, nextPage, false, order);
+  }
 
   function submit(value: string) {
-    setDraft(value);
     addToHistory(value.trim());
-    update(value);
+    navigateSearch(value);
+  }
+
+  async function copySearchLink() {
+    const url = new URL(window.location.href);
+    url.pathname = "/search";
+    url.hash = "";
+    try {
+      await navigator.clipboard.writeText(url.href);
+      toast({ title: "Search link copied" });
+    } catch {
+      setShareFallback(url.href);
+    }
   }
 
   return (
@@ -151,14 +202,16 @@ function SearchContent() {
               <input
                 aria-label="Search titles and actors"
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => changeDraft(event.target.value)}
+                onCompositionStart={() => { composing.current = true; cancelDraft(); }}
+                onCompositionEnd={(event) => { composing.current = false; changeDraft(event.currentTarget.value); }}
                 placeholder="Title or actor name"
                 className="min-w-0 flex-1 rounded-lg bg-transparent px-1.5 py-3 text-base text-white outline-none placeholder:text-slate-400 sm:px-2"
                 autoComplete="off"
                 enterKeyHint={mobile ? "search" : undefined}
               />
               {draft && (
-                <button type="button" aria-label="Clear search" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:size-10" onClick={() => { setDraft(""); update(""); }}>
+                <button type="button" aria-label="Clear search" className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white sm:size-10" onClick={() => navigateSearch("")}>
                   <X size={17} />
                 </button>
               )}
@@ -172,21 +225,30 @@ function SearchContent() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 sm:mt-5 sm:gap-3 sm:pb-4">
           <div className="grid w-full grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-[#111b2a] p-1 sm:flex sm:w-auto" role="group" aria-label="Filter search results">
             {types.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" aria-pressed={id === type} onClick={() => update(draft, id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl sm:min-h-10 px-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-teal-300 aria-pressed:bg-teal-300/15 aria-pressed:text-teal-200 sm:px-4">
+              <button key={id} type="button" aria-pressed={id === type} onClick={() => navigateSearch(draft, id)} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl sm:min-h-10 px-2.5 text-sm font-semibold text-slate-300 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-teal-300 aria-pressed:bg-teal-300/15 aria-pressed:text-teal-200 sm:px-4">
                 <Icon size={15} aria-hidden />{label}
               </button>
             ))}
           </div>
-          {query.length >= 2 && (
+          {hasQuery && <div className="flex min-w-0 flex-wrap items-center gap-2">
             <label className="flex items-center gap-2 text-sm text-slate-400">
               <span>Sort by</span>
-              <select aria-label="Sort results" value={sort} onChange={(event) => update(query, type, page, false, event.target.value as SearchSort)}
+              <select aria-label="Sort results" value={sort} onChange={(event) => navigateSearch(draft, type, draft.trim() === query ? page : 1, event.target.value as SearchSort)}
                 className="min-h-11 rounded-xl border border-white/10 bg-[#111b2a] sm:min-h-10 px-3 text-sm text-slate-200 focus-visible:outline-2 focus-visible:outline-teal-300">
                 {Object.entries(sortOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-          )}
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-10" onClick={() => void copySearchLink()}>
+              <Link2 aria-hidden="true" /> Copy link
+            </Button>
+          </div>}
         </div>
+        {shareFallback && (
+          <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+            Search link
+            <input readOnly value={shareFallback} onFocus={(event) => event.currentTarget.select()} className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-bg-card px-3" />
+          </label>
+        )}
 
         {query.length < 2 ? (
           <div className="mt-7 space-y-7">
@@ -252,13 +314,13 @@ function SearchContent() {
                   ))}
                 </div>
                 {data.total_pages > 1 && <nav aria-label="Search results pages" className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                  <Button variant="outline" disabled={page < 2} onClick={() => { update(query, type, page - 1); window.scrollTo(0, 0); }}><ArrowLeft size={16} /> Previous</Button>
+                  <Button variant="outline" disabled={page < 2} onClick={() => { navigateSearch(query, type, page - 1); window.scrollTo(0, 0); }}><ArrowLeft size={16} /> Previous</Button>
                   <span className="text-sm text-slate-400">{page} of {data.total_pages}</span>
-                  <Button variant="outline" disabled={page >= data.total_pages} onClick={() => { update(query, type, page + 1); window.scrollTo(0, 0); }}>Next <ArrowRight size={16} /></Button>
+                  <Button variant="outline" disabled={page >= data.total_pages} onClick={() => { navigateSearch(query, type, page + 1); window.scrollTo(0, 0); }}>Next <ArrowRight size={16} /></Button>
                 </nav>}
               </>
             ) : (
-              <div className="rounded-2xl border border-slate-800 p-6"><h3 className="font-semibold">No results found</h3><p className="mt-1 text-sm text-slate-400">Try a shorter title or select All results.</p>{type !== "all" && <Button variant="outline" className="mt-4" onClick={() => update(query, "all")}>Show all results</Button>}</div>
+              <div className="rounded-2xl border border-slate-800 p-6"><h3 className="font-semibold">No results found</h3><p className="mt-1 text-sm text-slate-400">Try a shorter title or select All results.</p>{type !== "all" && <Button variant="outline" className="mt-4" onClick={() => navigateSearch(query, "all")}>Show all results</Button>}</div>
             )}
           </section>
         )}

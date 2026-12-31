@@ -34,17 +34,17 @@ import HeroSection, { type WebHeroSeed } from "@/components/sections/HeroSection
 import VietnameseFilmBanner from "@/components/sections/VietnameseFilmBanner";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import BackToTop from "@/components/common/BackToTop";
-import Loading from "@/components/common/Loading";
 import Link, { useMobileLayout } from "@/components/mobile/MobileNavigation";
 import MobileContinueWatching from "@/components/mobile/MobileContinueWatching";
-import { Recommendations } from "@/components/common/Recommendations";
+import { RecommendationsSkeleton, Recommendations } from "@/components/common/Recommendations";
 
 // Wrap components with lazy loading
 const LazyHeader = withLazyLoading(Header, "Loading header...");
 const LazyFooter = withLazyLoading(Footer, "Loading footer...");
 const LazyRecommendations = withLazyLoading(
   Recommendations,
-  "Loading recommendations..."
+  "Loading recommendations...",
+  { skeleton: RecommendationsSkeleton },
 );
 const LazyPopularMovies = withLazyLoading(
   PopularMovies,
@@ -386,16 +386,7 @@ export default function HomePage({ initialHero }: { initialHero?: WebHeroSeed } 
                   >
                     Recommended for You
                   </SectionTitle>
-                  <React.Suspense
-                    fallback={
-                      <Loading
-                        message="Loading recommendations..."
-                        showBackdrop={false}
-                      />
-                    }
-                  >
-                    <LazyRecommendations />
-                  </React.Suspense>
+                  <LazyRecommendations />
                 </section>
 
                 <SectionDivider />
